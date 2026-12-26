@@ -122,9 +122,9 @@ def idle(t):
 def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
     p = Pose(); w = TAU * t
     A = v * st * T / 2
-    p.hip = V(-(.038 if not run else .012) * np.sin(w - .3), -.02 * run, -drop - bob * np.cos(2 * w + (.9 if run else .3)))
+    p.hip = V(-(.055 if not run else .012) * np.sin(w - .3), -.02 * run, -drop - bob * np.cos(2 * w + (.9 if run else .3)))
     tw = .13 * np.cos(w) * (1.4 if run else 1)
-    p.rel['hips'] = RZ(-tw * .6) @ RX(lean * .35)
+    p.rel['hips'] = RZ(-tw * .6) @ RX(lean * .35) @ RY((.055 if not run else 0) * np.sin(w - .3))
     torso(p, 0, lean, tw * 1.5, (.075 if not run else .03) * np.sin(w - .3))
     head(p, -tw * .7, -lean * .95, 0, .24 if not run else .16)
     ph = {}
@@ -144,7 +144,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
         if run:
             p.arm(sd, V(.40, .30 - .75 * s, -.85), V(.12 - .22 * s, -.80 - .10 * s, -.10 + .42 * s), V(.02 - .2 * s, -.85, .0 + .40 * s), V(.85, -.25, .35), .55, .02, .35)
         else:
-            p.arm(sd, V(.40, -.06 - armswing * s, -.92), V(.10, -.24 - armswing * .8 * s, -.97), V(.0, -.16 - armswing * .6 * s, -.98), V(.80, -.58, .08), .40, .10, .22, -.10)
+            p.arm(sd, V(.34, .10 - armswing * s, -.94), V(.02, -.16 - armswing * .8 * s, -.98), V(-.06, -.06 - armswing * .5 * s, -1), V(.95, -.28, .05), .30, .10, .15, -.14)      # loose at the hips, like a gunslinger
     wind = .10 if not run else .62
 
     def cloth(n, u, i):
@@ -158,7 +158,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
     return p
 
 
-walk = lambda t: gait(t, WALK_T, WALK_SPEED, .62, .075, .27, .020, .095, .26, 0)
+walk = lambda t: gait(t, WALK_T, WALK_SPEED, .62, .060, .17, .018, .080, .13, 0)
 run = lambda t: gait(t, RUN_T, RUN_SPEED, .30, .20, .42, .032, .10, 0, 1)
 
 
