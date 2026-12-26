@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { renderAll, hall } from './sounds.js';
 
 // the score is three layers of one piece, always playing together: loudness of each
-const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25;
+const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25, PRELUDE = 5.6;      // seconds of the opening chord before the piece begins
 // recordings of real animals, cut to length by tools/voices/build.py: loudness, then one file for each take
 const VOICES = {
   lionRoar: [1, 'lion-roar-1', 'lion-roar-2'], lionSnap: [0.8, 'lion-snap-1', 'lion-snap-2'], lionGrowl: [0.5, 'lion-growl-1', 'lion-growl-2', 'lion-growl-3'], lionDying: [0.8, 'lion-dying'],
   hurt: [0.6, 'owl-hurt-1', 'owl-hurt-2', 'owl-hurt-3'], down: [0.65, 'owl-down'], revive: [0.45, 'owl-revive'],
+  page: [0.14, 'page-1', 'page-2'], book: [0.4, 'book'], bell: [0.32, 'bell'],
 };
 // how each small enemy sounds next to the big gargoyle: pitch, loudness and any sounds of its own
 const KINDS = {
@@ -54,8 +55,13 @@ export class Audio {
   }
 
   async _score() {
-    const ac = this.ac, tracks = await Promise.all(Object.keys(SCORE).map(async (n) => [n, await this._load(`music/${n}`)]));
-    const start = ac.currentTime + 0.1;      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
+    const [opening, ...tracks] = await Promise.all(['opening', ...Object.keys(SCORE)].map(async (n) => [n, await this._load(`music/${n}`)]));
+    this.sounds.opening = { gain: 0.45, takes: [opening[1]] }; this.tracks = tracks;
+  }
+
+  /** Once the browser lets sound through: the opening chord, and the piece out of its echo. */
+  _begin() {
+    const ac = this.ac, tracks = this.tracks, start = ac.currentTime + PRELUDE; this.tracks = null; this.play('opening', null, { wet: 0, vary: 0 });      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
     for (const [n, buffer] of tracks) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + LOOP; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(start, PAD); this.loops[n] = { src, g, base: SCORE[n] }; }
     this.scored = true;
   }
@@ -81,16 +87,19 @@ export class Audio {
 
   // ---------------------------------------------------------------- playing
   /** at: where in the world, or nothing for a sound that is not in a place. */
-  play(name, at = null, { gain = 1, rate = 1, delay = 0, wet = 0.35, gap = 0.04 } = {}) {
+  play(name, at = null, { gain = 1, rate = 1, delay = 0, wet = 0.35, gap = 0.04, vary = 0.05 } = {}) {
     const s = this.sounds[name], ac = this.ac; if (!s || !this.on || !this.level || this.live > 36) return;
     const now = ac.currentTime; if (now - (this.lastAt[name] ?? -9) < gap) return; this.lastAt[name] = now;
     const src = ac.createBufferSource(), g = ac.createGain(), pan = ac.createStereoPanner?.(); let far = 1, tail = g;
-    src.buffer = s.takes[Math.floor(Math.random() * s.takes.length)]; src.playbackRate.value = rate * (0.95 + Math.random() * 0.1); src.connect(g);
+    src.buffer = s.takes[Math.floor(Math.random() * s.takes.length)]; src.playbackRate.value = rate * (1 + vary * (2 * Math.random() - 1)); src.connect(g);
     if (at) { const [k, x] = this._place(at); far = k; if (pan) { pan.pan.value = x; tail = g.connect(pan); } }
     g.gain.value = s.gain * gain * far; tail.connect(this.mix);
     if (wet) { const w = ac.createGain(); w.gain.value = wet * (1.6 - 0.6 * far); tail.connect(w).connect(this.room); }
     this.live++; src.onended = () => { this.live--; }; src.start(now + delay);
   }
+
+  /** For the menus. The press that switches the sound on is heard too, unless the browser takes too long over it. */
+  cue(name, o) { if (!this.ac) return; if (this.on) return this.play(name, null, o); const t = performance.now(); this.ac.resume().then(() => { if (performance.now() - t < 500) this.play(name, null, o); }).catch(() => {}); }
 
   /** Loudness and left-right position of a point, as heard from the camera. */
   _place(at) { const d = this.p.subVectors(at, this.ear), l = d.length(); return [NEAR / (NEAR + Math.max(0, l - NEAR) * 0.9), clamp(d.dot(this.side) / Math.max(l, 3), -1, 1) * 0.75]; }
@@ -104,6 +113,7 @@ export class Audio {
   /** Call once a frame, after everything has moved. */
   follow(hero, foe, fx, world, camera, guards = [], half = null) {
     if (!this.ac) return;
+    if (this.tracks && this.on) this._begin();
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
     this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half?.kind === 'greatlion') this._enemy(half, KINDS.greatlion); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
   }
@@ -124,7 +134,7 @@ export class Audio {
     if (h.launch?.primed || h.burst?.primed || h.swoop?.primed) this.play('primed', p); if (h.primed) this.play('primed', p, { rate: 0.7, gain: 1.6, gap: 0 });
     for (const s of ['L', 'R']) { const a = h.aim[s]; if (a.held && a.draw === 1 && (w[s] ?? 0) < 1) this.play('primed', p, { rate: s === 'L' ? 0.84 : 1.12 }); w[s] = a.draw; }
     if (h.hurtT < (w.hurtT ?? 9) && !h.down) this.play('hurt', p); if (fresh('down')) this.play('down', p); if (w.down && !h.down) this.play('revive');
-    if (!h.down && Math.random() < 0.3 * (h.t - (w.t ?? h.t))) this.play('zap', p, { gain: 0.5 + Math.random(), wet: 0.1 });      // the storm in his right hand never quite settles
+    if (!h.down && !this.still && Math.random() < 0.3 * (h.t - (w.t ?? h.t))) this.play('zap', p, { gain: 0.5 + Math.random(), wet: 0.1 });      // the storm in his right hand never quite settles
     for (const k of ['t', 'grounded', 'phase', 'beat', 'flapT', 'gliding', 'dash', 'swoop', 'hurtT', 'down']) w[k] = h[k];
   }
 
@@ -186,7 +196,7 @@ export class Audio {
   }
 
   /** For the pause screen: only the quiet organ and the wind go on. `follow` brings the rest back. */
-  hush() { if (!this.ac) return; this.mood = null; for (const n of Object.keys(this.loops)) if (n !== 'wind') this._bed(n, n === 'calm' ? 0.6 : n === 'drone' && !this.scored ? 1 : 0, 1, 0.25); }
+  hush() { if (!this.ac) return; this.mood = null; for (const n of Object.keys(this.loops)) if (n !== 'wind') this._bed(n, n === 'calm' ? 0.6 : 0, 1, 0.25); }
 
   _new(o) { if (this.seen.has(o)) return false; this.seen.add(o); return true; }
 
@@ -216,6 +226,6 @@ export class Audio {
     const air = h.grounded ? 0 : Math.hypot(h.speed, h.vy); this._bed('rush', h.swoop?.let && !h.swoop.hit ? 1 : (h.gliding ? 0.75 : 0.45) * smoothstep(air, 2, 11), 0.8 + 0.5 * smoothstep(air, 3, 18), 0.15);
     let bile = 0; if (f?.awake) { const at = f.position, k = f.state === 'spit' && f.st < 0.55 * f.dur.Spit ? f.st / (0.55 * f.dur.Spit) : f.state === 'fly' ? f.charge : 0; bile = Math.max(k * this._place(at)[0], ...f.shots.map((s) => 0.7 * this._place(s.p)[0])); }
     this._bed('bile', Math.min(1, bile), 0.9 + 0.4 * bile);
-    this._bed('wind', 1, 1, 1); this._bed('drone', this.scored ? 0 : 1, 1, 1.5);      // the drone only fills in until the music has loaded
+    this._bed('wind', 0.35, 1, 1);
   }
 }

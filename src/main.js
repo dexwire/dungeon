@@ -289,7 +289,7 @@ function advance(hero) {
   if (d.want && hero.position.z > d.at.z + (l === 'yard' ? 7.2 : 5.4)) { enterLevel(next); cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
 }
 // ---------------------------------------------------------------- pause, main menu, tutorial
-const menu = new Menu($('#menu'), { onKey: () => input._use('keyboard'), sound: (n) => audio.play('primed', null, n === 'go' ? { rate: 1.1, gain: 1.4, wet: 0.2 } : { rate: 1.7, gain: 0.6, wet: 0, gap: 0.03 }) });
+const menu = new Menu($('#menu'), { onKey: () => input._use('keyboard'), sound: (n) => audio.cue(n === 'go' ? 'book' : 'page', { wet: 0.15 }) });
 let begun = false;                                                        // false until the player first presses Play: the owl waits behind the main menu
 /** Whether the game stands still, with the last picture left on the screen. */
 const frozen = () => menu.on && (begun || !!lessons?.on);
@@ -306,7 +306,7 @@ function pause(hero) {
   else menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Restart checkpoint', act: () => { scenes.cut(); restart(hero); resume(); } }, { label: 'Menu', act: () => mainMenu(hero) }] });
 }
 function mainMenu(hero, note, won = false) {
-  const play = () => { begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
+  const play = () => { audio.cue('bell', { wet: 1.2, vary: 0 }); begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
   // everything beaten and opened lives in the page, so a new game loads it afresh
   const anew = () => { const u = new URL(location.href); u.searchParams.delete('level'); try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u); };
   menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items: won ? [{ label: 'New game', act: anew }, { label: 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
@@ -391,7 +391,7 @@ function play(hero, dt, held = false, device = input.device) {
   if (!lesson && !title) felled(hero, boss, half);
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
-  audio.follow(hero, boss, fx, world, camera, lesson ? [] : boss && reserve && guards ? [...guards.list, ...reserve.list] : guards?.list, half);
+  audio.still = title || scenes.on; audio.follow(hero, boss, fx, world, camera, lesson ? [] : boss && reserve && guards ? [...guards.list, ...reserve.list] : guards?.list, half);
   if (hero.smashed) input.rumble(1, 1, hero.smashed === 'both' ? 520 : 340); else if (hero.swoop?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -415,7 +415,7 @@ function felled(hero, boss, half) {
 /** The tutorial's part of a frame. */
 function learn(hero, dt) {
   const news = lessons.update(dt, input);
-  if (news === 'task') { audio.play('primed', null, { rate: 1.3, gain: 1.6 }); input.rumble(0.1, 0.4, 90); } else if (news === 'lesson') { audio.play('primed', null, { rate: 1, gain: 2.4, wet: 0.7 }); input.rumble(0.3, 0.7, 200); }
+  if (news === 'task') { audio.play('book'); input.rumble(0.1, 0.4, 90); } else if (news === 'lesson') { audio.play('bell', null, { gain: 0.7, wet: 1, vary: 0 }); input.rumble(0.3, 0.7, 200); }
   if (news === 'over') cam.over = true;      // after this frame is finished
 }
 
