@@ -7,7 +7,7 @@ const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25;
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
   lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
-  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', collapse: 'glassBreak' },
+  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', collapse: 'glassBreak', spit: 'fireShot' },
   greatlion: { size: 2.6, rate: 0.62, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite' },
 };
 
@@ -140,7 +140,7 @@ export class Audio {
       if (['fly', 'aim'].includes(s) && passed(w.fly, fly, DOWNBEAT, 1)) say('wing');
     }
     if (hp < w.hp) say('chip', { gap: 0.08 });
-    for (const shot of f.shots ?? []) if (this._new(shot)) this.play('spit', shot.p);
+    for (const shot of f.shots ?? []) if (this._new(shot)) this.play(as.spit ?? 'spit', shot.p);
     Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, hp });
   }
 

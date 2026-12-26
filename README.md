@@ -60,7 +60,7 @@ None of them casts real shadows. The shader works out candlelight, moonlight thr
 
 ## Cutscenes
 
-A short camera scene plays as each level begins and as each boss appears, once a visit. Any jump or attack button ends it, and so does the Skip button on screen. After the owl falls they are not repeated. They are listed in `src/scenes.js`: `LEVELS` holds the camera moves for each level, `BOSS` those for the gargoyle, and `HALVES` the names of the half-bosses, who bring their own camera (`shot` in `src/ghost.js` and `src/stonelion.js`). `?scenes=0` leaves out all but the half-bosses' own.
+A short camera scene plays as each level begins and as each boss appears, once a visit. Any jump or attack button ends it, and so does the Skip button on screen. The first chandelier to come alive has a scene of its own (`SPIDERS`), and the others wait until it is over. After the owl falls they are not repeated. They are listed in `src/scenes.js`: `LEVELS` holds the camera moves for each level, `BOSS` those for the gargoyle, and `HALVES` the names of the half-bosses, who bring their own camera (`shot` in `src/ghost.js` and `src/stonelion.js`). `?scenes=0` leaves out all but the half-bosses' own.
 
 ## The smaller enemies
 
@@ -80,10 +80,10 @@ The ten chandelier spiders of the first level hang from the vault until the owl 
 
 | Spider | Health | What it does |
 | --- | --- | --- |
-| Small, eight of them | 5 | Lands on whoever is below (9), stabs with its front legs (6), leaps from up to 6 m after its candles flare (9) |
-| Large, two of them | 14 | Lands on whoever is below (14) and stabs (10). Climbs back up on a thread, follows the owl and drops (14): leave the glowing ring, then strike while it gets up |
+| Small, eight of them | 5 | Lands on whoever is below (9), stabs with its front legs (6), leaps from up to 6 m after its candles flare (9). Spits a ball of fire from up to 14 m (7), also at an owl in the air |
+| Large, two of them | 14 | Lands on whoever is below (14) and stabs (10). Climbs back up on a thread, follows the owl and drops (14): leave the glowing ring, then strike while it gets up. Spits three balls of fire in a fan (8 each) |
 
-They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and have no animation clips: each leg places its own foot. When one dies its candles go out, and the hall grows darker.
+They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and have no animation clips: each leg places its own foot. At most two spit at the same time, and tables and columns stop the fire. When one dies its candles go out, and the hall grows darker.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 
