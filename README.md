@@ -57,7 +57,7 @@ A short camera scene plays as each level begins and as each boss appears, once a
 
 ## The smaller enemies
 
-Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Eight small ones line the nave in two groups, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
+Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
 
 | Enemy | Health | What it does |
 | --- | --- | --- |
@@ -67,9 +67,23 @@ Twelve statues stand in the yard in three groups of four, some small and some mi
 | Middle-sized gargoyle | 12 | Swipes (10), dives (13), and spits green fire from the air (9) |
 | Glass knight, two in the cathedral | 11 | The ghost's little brothers. They step out of the last two aisle windows when the rest are down, or once the owl is past them: sword (8), charge (11), three splinters (5 each). Numbers are in `SQUIRE` in `src/ghost.js` |
 
-The big gargoyle cannot be hurt or woken until all of them in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight.
+The big gargoyle cannot be hurt or woken until all of them in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those twelve and the glass knights.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+
+## The stone lion
+
+The half-boss of the level before the yard: a guardian lion in grey stone, over three metres tall on his feet, with jade fire inside. He sits on his plinth until that level's guardians are down, then breaks loose, roars and leaps to the floor. If the owl falls he goes back to his plinth, whole again, and wakes when the owl comes near. 30 health; below half he is quicker, stamps twice as many waves and charges twice.
+
+| His move | Answer |
+|---|---|
+| Bite (11) and a wide sweep of the paw (10) | Dash, or stay further off |
+| Rears up and stamps (18 beneath his paws), sending a green wave through the floor (11) | Jump over the wave |
+| Leaps from up to 13 m (15), with a smaller wave as he lands | Dash aside, then jump |
+| Scrapes the floor, then charges in a straight line (17) | Step aside. If he runs into a wall he is dazed for over two seconds and takes half as much damage again |
+| Roars three to five balls of green fire (9 each), mostly at an owl in the air | Keep moving |
+
+He is `src/stonelion.js` (numbers in `GREAT`). The half-bosses are listed by level in `halves` in `src/main.js` and share the same handles: `rise`, `skip`, `retry`, `clear`, `awake`, `entering`, `beaten` and `shot`.
 
 ## The stained glass ghost
 
@@ -158,4 +172,8 @@ python build.py ../../work ../../work/imp-raw.glb --reuse --small      # the sma
 cd tools/lion
 python build.py ../../work/lion ../../work/lion/raw.glb       # the work folder must exist
 ../gargoyle/optimize-small.sh ../../work/lion/raw.glb ../../assets/lion.glb 1024
+# the giant: a finer mesh, sharper maps and four moves of his own
+python build.py ../../work/great ../../work/great/raw.glb --great
+../gargoyle/optimize-small.sh ../../work/great/raw.glb ../../assets/lion-great.glb 2048
+../gargoyle/optimize-small.sh ../../work/great/raw.glb ../../assets/lion-great-lite.glb 1024
 ```

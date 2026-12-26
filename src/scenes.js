@@ -47,7 +47,7 @@ const BOSS = { kicker: 'Lord of the cathedral', name: 'The Gargoyle', title: [ST
   home(1.1, 1.3),
 ] };
 /** The half-bosses, by the level they end. title: when their name appears, counted from the start of their entrance, and for how long. */
-const HALVES = { yard: { kicker: 'Keeper of the great window', name: 'The Stained Glass Ghost', title: [3.9, 2.8] } };
+const HALVES = { yard: { kicker: 'Keeper of the great window', name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { kicker: 'Guardian of the crypt', name: 'The Stone Lion', title: [2.5, 2.5] } };
 
 const COUNT = ['One', 'Two', 'Three', 'Four', 'Five'];
 
@@ -72,7 +72,7 @@ export class Scenes {
     const s = this.now; if (!s) return false;
     if (s.half) {
       if (!s.half.entering) { this._stop(); return false; }
-      this.t = s.half.st; if (skip && this.t > 0.8) s.half.skip();
+      this.t = s.half.shown ?? s.half.st; if (skip && this.t > 0.8) s.half.skip();
     } else {
       this.t += dt; this.st += dt; if (skip && this.t > 0.4) { this._stop(); return false; }
       while (this.shot && this.st >= this.shot[0]) { const over = this.st - this.shot[0]; this._next(); this.st = over; } if (!this.shot) { this._stop(); return false; }

@@ -7,6 +7,7 @@ const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25;
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
   lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
+  greatlion: { size: 2.6, rate: 0.62, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite' },
 };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -88,10 +89,10 @@ export class Audio {
 
   // ---------------------------------------------------------------- listening to the game
   /** Call once a frame, after everything has moved. */
-  follow(hero, foe, fx, world, camera, guards = [], ghost = null) {
+  follow(hero, foe, fx, world, camera, guards = [], half = null) {
     if (!this.ac) return;
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (ghost) this._ghost(ghost); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? ghost, guards);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half?.kind === 'greatlion') this._enemy(half, KINDS.greatlion); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
   }
 
   _owl(h) {
@@ -123,6 +124,9 @@ export class Audio {
       else if (s === 'land') say('stomp', { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) say('grunt', { gain: 1.2 }); else if (s === 'dead') say('groan');
       else if (s === 'gone') say('collapse', { wet: 0.5 }); else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
     }
+    // only the giant lion does these
+    if (fresh) { if (s === 'stir') say('crumble', { gain: 0.9, rate: 1.1 }); else if (s === 'paw') say('growl', { gain: 1.1 }); else if (s === 'charge') say('roar', { gain: 0.9 }); else if (s === 'daze') { say('slam', { rate: 1.4, wet: 0.5 }); say('crumble', { gain: 0.7, rate: 1.5 }); } else if (s === 'spit' && as.size) say('roar', { gain: 0.8 }); }
+    if (s === 'charge') say('stomp', { gain: 1.2, gap: 0.24 });
     if (s === 'swipe' && f.st >= 0.30 * dur(f.clip) && (fresh || w.st < 0.30 * dur(f.clip))) say('swipe');
     if (s === 'wake' && let_go && !as.wake) say('roar', { wet: 0.6 });
     if (s === 'taunt' && let_go) say('roar', { gain: 0.8, wet: 0.6 });
