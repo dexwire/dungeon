@@ -8,14 +8,14 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 /** A small gargoyle: the boss's body at about half the size, quick and fragile. It swipes on the ground and dives from the air. */
 const IMP = {
   ...FOE, boss: false, hp: 5, scale: 0.60, ledge: 0.75, plinth: 1.15, wakeRange: 9, size: 0.5, tint: [0.66, 0.68, 0.74], dead: '1.10, 1.12, 1.20',
-  walk: 2.5, turn: 5, fly: 6, near: 1.35, body: 0.6, tall: 1.2, hover: 4.6, height: [1.7, 0.5],
+  walk: 3.0, strafe: 2.0, dodge: 0.45, hop: 2.4, turn: 5, fly: 6, near: 1.35, body: 0.6, tall: 1.2, hover: 4.6, height: [1.7, 0.5],
   swipe: { damage: 7, reach: 1.75, arc: 1.1, from: 1.8, combo: 0.35 }, slam: null, spit: null, dive: { damage: 9, reach: 1.15, speed: 12 },
   poise: 2, rubble: 34, dust: 0.45,
 };
 /** A guardian lion in jade-grey stone. It stays on the ground: gallops in, circles, bites, and pounces from a few metres off. */
 const LION = {
   ...IMP, hp: 6, scale: 1.0, ledge: 0.5, plinth: 1.35, size: 0.55, tint: [0.74, 0.74, 0.74], dead: '0.98, 1.10, 1.03', plain: 0.5, heat: [3.0, 1.7, 0.4], fx: 'fire',
-  walk: 1.5, run: 4.8, turn: 5, near: 1.5, body: 0.75, tall: 1.2, gait: { Walk: 0.95, Run: 3.6 },
+  walk: 1.7, run: 4.8, hop: 2.2, turn: 5, near: 1.5, body: 0.75, tall: 1.2, gait: { Walk: 0.95, Run: 3.6 },
   swipe: { damage: 8, reach: 2.0, arc: 0.9, from: 2.1 }, pounce: { damage: 11, reach: 1.15, from: [2.6, 6.8], air: 0.55 }, dive: null, color: 0x35463d,
 };
 /** The middle sizes: slower to fall, harder to stagger, longer in the arm. The gargoyle also spits fire from the air. */
@@ -33,28 +33,28 @@ class Imp extends Gargoyle { kind = 'imp'; }
 
 class Lion extends Gargoyle {
   kind = 'lion';
-  get aloftNow() { return this.state === 'fall' || (this.state === 'pounce' && this.done); }
+  get aloftNow() { return this.state === 'fall' || (['pounce', 'hop'].includes(this.state) && this.done); }
 
   _launch() { this._go('pounce', 'Pounce', 0.15); }                     // straight off the plinth once it has woken
 
   _act(dt, o) {
     const { hero, fx, h, p, flat, off, alive } = o, c = this.c, s = this.state, D = this.dur;
     if (s === 'stalk') {
-      this.think -= dt; const mine = alive && this.may(), low = h.y < 2.4, circle = !mine || !low || this.think > 0.5;
+      this.think -= dt; const mine = alive && this.may(), low = h.y < 2.4, circle = !mine || !low || this.think > 0.4;
+      if (alive && this._fidget(dt, fx, flat, off, circle)) return [c.turn, 0];
       if (alive && mine && this.think < 0 && Math.abs(off) < 0.6) {
         if (flat < c.swipe.from && h.y < 1.4) { this._go('swipe', 'Bite', 0.12); return [0, 0]; }
         if (flat > c.pounce.from[0] && flat < c.pounce.from[1] && h.y < 2) { this._go('pounce', 'Pounce', 0.15); return [0, 0]; }
       }
-      this.side ??= Math.random() < 0.5 ? -1 : 1;
-      const far = flat > 6.2, still = !alive || (!circle && flat < c.near), want = still ? 0 : far ? c.run : circle ? c.walk : c.walk * 1.5;
+      const far = flat > 6.2, still = !alive || (circle ? !this.way : flat < c.near), want = still ? 0 : far ? c.run : circle ? c.walk * (1.25 + 0.45 * Math.sin(this.t * 1.9)) : c.walk * 1.8;      // prowls in bursts, first one way and then the other
       const clip = still ? 'Idle' : this.speed > 2.6 ? 'Run' : 'Walk'; if (clip !== this.clip) { this.clip = clip; this.fade = 0.2; }
       if (this.w.Run > 0.5) this.clock.Walk = this.clock.Run / D.Run * D.Walk;                     // footfalls stay in step between the two
-      return [c.turn, want, far || !circle || still ? off : wrap(off + this.side * lerp(0.7, 1.75, clamp((5.5 - flat) / 3, 0, 1)))];
+      return [c.turn, want, far || !circle || still ? off : wrap(off + this.way * lerp(0.7, 1.75, clamp((5.5 - flat) / 3, 0, 1)))];
     }
     if (s === 'swipe') {
       const k = this.st / D.Bite;
       if (!this.done && k >= 0.43) { this.done = true; this._strike(hero, fx, c.swipe.damage, () => flat < c.swipe.reach && Math.abs(off) < c.swipe.arc && h.y - p.y < 1.4); }
-      if (k >= 1) this._stalk(0.9 + Math.random());
+      if (k >= 1) { const wait = 0.9 + Math.random(); if (alive && flat < 3.5 && Math.random() < 0.6) this._hop(this.heading + Math.PI + (Math.random() - 0.5), wait * 0.6); else this._stalk(wait); }
       return [k < 0.36 ? 6 : 0.5, k > 0.32 && k < 0.46 ? Math.min(4.5, Math.max(0, (flat - 0.9) * 8)) : 0];
     }
     if (s === 'pounce') {
@@ -71,7 +71,7 @@ class Lion extends Gargoyle {
     if (s === 'land') { this.vel.set(0, 0, 0); if (this.st > D.Land) this._stalk(1 + Math.random()); return [0, 0]; }
     if (s === 'hit' && this.st > D.Hit) { this._stalk(0.7); return [0, 0]; }
     if (s === 'fall') { this.vel.y -= G * dt; if (p.y <= 0.02) this._go('land', 'Land', 0.1); return [0, 0]; }
-    return super._act(dt, o);                                           // statue, waking and falling apart are the same as his
+    return super._act(dt, o);                                           // the statue, waking, hopping, roaring and falling apart are the same as his
   }
 }
 
