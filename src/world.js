@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { Cathedral } from './cathedral.js';
+import { Yard } from './yard.js';
+import { Doors } from './doors.js';
 import { Solids } from './solids.js';
+import { MOON } from './glow.js';
+import { ashlar } from './masonry.js';
+import { glassTexture } from './glass.js';
 
 const SKY = /* glsl */`
   varying vec3 d; uniform float time; uniform float flash; uniform vec3 flashDir; uniform float env;
@@ -70,16 +75,6 @@ function stoneTextures(size = 1024) {
   return { map: tex(col, true), normalMap: tex(nrm), roughnessMap: tex(rgh) };
 }
 
-function roughen(g, amt, f) {
-  const p = g.attributes.position, v = new THREE.Vector3();
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    const n = Math.sin(v.x * f + v.y * 2.1 * f) * Math.cos(v.z * f * 1.3 + v.y * f) + 0.5 * Math.sin(v.y * f * 3.7 + v.x * f * 2.9 + v.z * f * 3.1);
-    const k = 1 + n * amt; p.setXYZ(i, v.x * k, v.y + n * amt * 0.3, v.z * k);
-  }
-  g.computeVertexNormals(); return g;
-}
-
 export class World {
   constructor(scene, renderer) {
     this.uniforms = { time: { value: 0 }, flash: { value: 0 }, flashDir: { value: new THREE.Vector3(-0.3, 0.4, -0.8).normalize() }, env: { value: 0 } };
@@ -94,10 +89,17 @@ export class World {
     const stone = stoneTextures();
     const uvScale = (t, s) => { const c = t.clone(); c.repeat.set(s, s); c.needsUpdate = true; return c; };
     this.stone = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
-    this.solids = new Solids(); this.cathedral = new Cathedral(scene, this.uniforms, { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, this.solids);
+    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, panes: { value: glassTexture() }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
     // where the fight takes place, for whoever puts the enemies in
-    this.start = [0, 0]; this.ceiling = 22;
-    this.spawns = { boss: [0, 74], guards: [[-6, 16], [6, 16], [-8.5, 22], [8.5, 22], [-5, 31], [5, 31], [-8.5, 37], [8.5, 37]] };
+    this.ceiling = 22; this.starts = { yard: [0, -106], hall: [0, 0] };
+    const pair = (kind, x, z, team, mid = false) => [-x, x].map((X) => ({ kind, mid, team, at: [X, z] }));
+    this.spawns = {
+      boss: [0, 74],
+      yard: [...pair('lion', 4.4, -93, 0), ...pair('imp', 9, -89.5, 0), ...pair('lion', 9.5, -70, 1, true), ...pair('imp', 15.5, -64.5, 1), ...pair('imp', 10.5, -37, 2, true), ...pair('lion', 15.5, -31.5, 2)],
+      hall: [...pair('lion', 6, 16, 0), ...pair('imp', 8.5, 22, 0), ...pair('lion', 5, 31, 1), ...pair('imp', 8.5, 37, 1)],
+    };
+    this.solids = new Solids(); this.cathedral = new Cathedral(scene, shared, flags, cut, this.solids); this.yard = new Yard(scene, shared, flags, cut, this.solids, this.spawns.yard.map((s) => s.at)); this.doors = new Doors(scene, this.cathedral.wood, this.solids);
+    this.enter('yard');
     const rnd = (i, k) => { const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return s - Math.floor(s); };
 
     // embers and drifting motes
@@ -122,16 +124,22 @@ export class World {
     this.next = 2.5; this.strike = null;
   }
 
+  /** 'yard' is the way up to the cathedral, 'hall' the cathedral itself. */
+  enter(level) { this.level = level; this.start = this.starts[level]; if (level === 'hall') this.doors.shutBehind(); this._show(); }
+  /** Only what can be seen from here is drawn. While the doors stand open that is both levels. */
+  _show() { const both = this.doors.ajar || this.doors.want > 0; this.yard.group.visible = both || this.level === 'yard'; this.cathedral.group.visible = both || this.level === 'hall'; }
+
   /** Moves a body's feet back inside the walkable space, out of walls and piers. */
   confine(p, r = 0.5, h = 1.9) { this.solids.resolve(p, { r, h }); return p; }
 
   /** Lights and embers follow the hero; far sky strikes roll on their own clock. */
   update(t, dt, hero, bolts, camera) {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
-    this.sky.position.copy(camera.position); this.cathedral.px.value = this.px.value; this.uniforms.time.value = t; this.centre.value.copy(hero);
+    this.sky.position.copy(camera.position); this.cathedral.px.value = this.yard.px.value = this.px.value; this.doors.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
+    this.mid = this.level === 'hall' ? 50 : -50;
     if (t > this.next) {
-      const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 70, 20, 50 + Math.sin(a) * 70);        // outside the walls: seen through the broken roof and transept, and lighting the windows
+      const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 70, 20, this.mid + Math.sin(a) * 70);        // outside the walls: seen through the broken roof and transept, and lighting the windows
       this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.set(Math.cos(a) * 52, 40, Math.sin(a) * 52).normalize(); this.next = t + 2 + Math.random() * 5;
     }
     let f = 0;
@@ -140,7 +148,7 @@ export class World {
       if (k > 1) this.strike = null;
       else {
         f = Math.pow(1 - k, 2) * (0.55 + 0.45 * Math.sin(t * 70)); const p = this.strike.p;
-        bolts.bolt(new THREE.Vector3(p.x * 0.3, 85, 50 + (p.z - 50) * 0.3), p, { color: [0.18, 0.62, 1.5], width: 0.16, jag: 0.13, depth: 6, seed: this.strike.seed + Math.floor(k * 4), power: 1.6 * f + 0.2, forks: 5 });
+        bolts.bolt(new THREE.Vector3(p.x * 0.3, 85, this.mid + (p.z - this.mid) * 0.3), p, { color: [0.18, 0.62, 1.5], width: 0.16, jag: 0.13, depth: 6, seed: this.strike.seed + Math.floor(k * 4), power: 1.6 * f + 0.2, forks: 5 });
       }
     }
     this.uniforms.flash.value = f;

@@ -157,6 +157,7 @@ export class Audio {
   }
 
   _sky(world) {
+    const d = world.doors; if (d.moved) this.play('crumble', d.at, { gain: 2.4, rate: 0.55, wet: 0.6 }); if (d.shut) this.play('slam', d.at, { gain: 1.6, rate: 0.7, wet: 0.7 });
     const s = world.strike; if (!s || !this._new(s)) return;
     this.play('thunder', s.p, { gain: 2 + Math.random() * 1.5, delay: 0.5 + Math.random() * 1.3, wet: 0.5 });
   }

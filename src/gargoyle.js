@@ -76,7 +76,7 @@ export class Gargoyle {
   at(bone, out) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
 
   _plinth(mat) {
-    const g = new THREE.Group(), [x, z] = this.c.home, W = this.c.plinth / 2.3, H = this.c.ledge / 0.9, [sx, sz] = this.world.start;
+    const g = new THREE.Group(), [x, z] = this.c.home, W = this.c.plinth / 2.3, H = this.c.ledge / 0.9, [sx, sz] = this.c.face ?? this.world.starts.hall;
     for (const [w, h, y] of [[2.3 * W, 0.22 * H, 0.11 * H], [1.85 * W, 0.50 * H, 0.47 * H], [2.1 * W, 0.18 * H, 0.81 * H]]) {
       const b = new THREE.BoxGeometry(w, h, w, 6, 2, 6), p = b.attributes.position;
       for (let i = 0; i < p.count; i++) { const n = Math.sin(p.getX(i) * 7.1 + y * 9) * Math.cos(p.getZ(i) * 6.3) * 0.022; p.setXYZ(i, p.getX(i) * (1 + n), p.getY(i) + n * 0.5, p.getZ(i) * (1 - n)); }
@@ -139,7 +139,7 @@ export class Gargoyle {
       else if (this.aloft > 0.9 || (flat > 9 && this.think < 0) || this.st > (c.boss ? 14 : 7)) this._launch();
       else if (this.think < 0 && Math.abs(off) < 0.6 && may()) {
         if (flat < c.swipe.from && h.y < 1.8) { if (c.slam && Math.random() < 0.34) this._go('slam', 'Slam', 0.14); else { this.combo = Math.random() < c.swipe.combo ? 1 : 0; this._go('swipe', Math.random() < 0.5 ? 'SwipeR' : 'SwipeL', 0.12); } }
-        else if (flat > 4.5 && c.spit) { if (Math.random() < 0.6) this._go('spit', 'Spit', 0.15); else this.think = 0.8; }
+        else if (flat > 4.5 && c.spit && D.Spit) { if (Math.random() < 0.6) this._go('spit', 'Spit', 0.15); else this.think = 0.8; }
       }
     } else if (s === 'swipe') {
       const k = this.st / D[this.clip]; turn = k < 0.32 ? 5 : 0.6; if (k > 0.28 && k < 0.5) want = Math.min(4.2, Math.max(0, (flat - c.near * 0.55) * 6));
