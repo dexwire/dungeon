@@ -94,6 +94,7 @@ Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start 
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
 | `src/masonry.js` | Walls, arches, columns and vaults they are put together from |
 | `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
+| `src/warm.js` | Gets everything ready to be drawn before it is first seen |
 | `src/solids.js` | What stops the owl, enemies, missiles and the camera |
 | `src/world.js` | Sky, storm, character lights, and the enemy starting spots in `spawns` |
 
@@ -179,7 +180,9 @@ Browsers stay silent until the first click, tap or key press, and some do not co
 ## Run locally
 
 Any static server works: `python3 -m http.server` and open http://localhost:8000. There is no build step.
-`?quality=low` or `?quality=high` picks the lighter or fuller version.
+`?quality=low` or `?quality=high` picks the lighter or fuller version. The normal one lies in between: full textures, but softer edges, fewer sparks and somewhat fewer pixels than `high`.
+
+Whatever appears during play has to go through `ready` in `src/warm.js` while the game loads. It builds the shaders and draws the thing once out of sight, hidden parts included (rubble, rings, shadows). Otherwise the browser does that work the first time it is seen, and the game stops for a moment.
 
 ## The hero model
 
