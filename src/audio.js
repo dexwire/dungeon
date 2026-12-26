@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { renderAll, hall } from './sounds.js';
 
 // the score is three layers of one piece, always playing together: loudness of each
-const SCORE = { calm: 0.22, drive: 0.44, full: 0.52 }, LOOP = 16 * 4 * 60 / 138, PAD = 0.25;
+const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64 * 60 / 66, PAD = 0.25;
 // how each small enemy sounds next to the big gargoyle: pitch, loudness and any sounds of its own
 const KINDS = {
-  imp: { rate: 1.45, gain: 0.5 },
-  lion: { rate: 1.1, gain: 0.6, wake: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
+  imp: { size: 0.6, rate: 1.45, gain: 0.5 },
+  lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
 };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -40,7 +40,7 @@ export class Audio {
   }
 
   async _score() {
-    const ac = this.ac, tracks = await Promise.all(Object.keys(SCORE).map(async (n) => { const r = await fetch(`assets/music/${n}.mp3`); if (!r.ok) throw new Error(`${n}: ${r.status}`); return [n, await ac.decodeAudioData(await r.arrayBuffer())]; }));
+    const ac = this.ac, tracks = await Promise.all(Object.keys(SCORE).map(async (n) => { const r = await fetch(`assets/music/${n}.mp3`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${n}: ${r.status}`); return [n, await ac.decodeAudioData(await r.arrayBuffer())]; }));
     const start = ac.currentTime + 0.1;      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
     for (const [n, buffer] of tracks) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + LOOP; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(start, PAD); this.loops[n] = { src, g, base: SCORE[n] }; }
     this.scored = true;
@@ -115,8 +115,9 @@ export class Audio {
   /** Any stone enemy. `as` swaps in the sounds of a smaller kind. */
   _enemy(f, as = {}) {
     let w = this.foes.get(f); if (!w) this.foes.set(f, w = {});
+    const big = as.size && f.c?.scale ? Math.sqrt(f.c.scale / as.size) : 1;      // larger ones of a kind sound deeper and louder
     const p = f.position, s = f.state, dur = (n) => f.dur?.[n] ?? 1, clock = (n) => (f.clock?.[n] ?? 0) / dur(n), walk = clock('Walk'), fly = clock('Fly'), hp = f.target?.hp ?? 0;
-    const fresh = w.state !== undefined && (s !== w.state || f.st < w.st), let_go = f.done && !w.done, say = (name, o = {}) => this.play(as[name] ?? name, p, { ...o, gain: (o.gain ?? 1) * (as.gain ?? 1), rate: (o.rate ?? 1) * (as.rate ?? 1) });
+    const fresh = w.state !== undefined && (s !== w.state || f.st < w.st), let_go = f.done && !w.done, say = (name, o = {}) => this.play(as[name] ?? name, p, { ...o, gain: (o.gain ?? 1) * (as.gain ?? 1) * big, rate: (o.rate ?? 1) * (as.rate ?? 1) / big });
     if (fresh) {
       if (s === 'wake') { say('crumble'); if (as.wake) say('wake', { delay: 0.5 }); } else if (s === 'slam') say('growl'); else if (s === 'aim') say('screech'); else if (s === 'dive') say('wing', { rate: 1.3 }); else if (s === 'pounce') say('lionRoar');
       else if (s === 'land') say('stomp', { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) say('grunt', { gain: 1.2 }); else if (s === 'dead') say('groan');
@@ -137,9 +138,9 @@ export class Audio {
 
   /** Organ and a far choir while exploring, strings and drums in any fight, and everything for the boss. */
   _music(h, f, guards) {
-    if (!this.scored) return; const t = h.t; if (f?.awake) this.bossUp = t; if (f?.awake || guards.some((g) => g.awake)) this.fightUp = t;
+    if (!this.scored) return; const t = h.t; if (f?.awake) this.bossUp = t; if (f?.awake || guards.some((g) => g.awake)) this.fightUp = t; if (h.down) this.bossUp = this.fightUp = 0;
     const boss = !h.down && (f?.awake || (this.bossUp && t - this.bossUp < 1.5)), fight = !h.down && this.fightUp && t - this.fightUp < 3, mood = h.down ? 'down' : boss ? 'boss' : fight ? 'fight' : 'calm';
-    if (mood === this.mood) return; this.mood = mood; const [calm, drive, full] = { down: [0.5, 0, 0], calm: [1, 0, 0], fight: [0.35, 0.9, 0.7], boss: [0.3, 1.05, 1.2] }[mood], ease = mood === 'calm' ? 1.6 : 0.45;
+    if (mood === this.mood) return; this.mood = mood; const [calm, drive, full] = { down: [0.5, 0, 0], calm: [1, 0, 0], fight: [0.15, 0.8, 0.8], boss: [0.1, 1, 1.15] }[mood], ease = mood === 'calm' ? 2 : 0.7;
     this._bed('calm', calm, 1, ease); this._bed('drive', drive, 1, ease); this._bed('full', full, 1, ease);
   }
 
@@ -157,6 +158,7 @@ export class Audio {
   }
 
   _sky(world) {
+    if (world.doors?.moved) this.play('crumble', null, { gain: 1.3, rate: 0.6, wet: 0.6 }); if (world.doors?.shut) this.play('slam', null, { rate: 0.8, wet: 0.7 });
     const s = world.strike; if (!s || !this._new(s)) return;
     this.play('thunder', s.p, { gain: 2 + Math.random() * 1.5, delay: 0.5 + Math.random() * 1.3, wet: 0.5 });
   }

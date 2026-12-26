@@ -74,7 +74,7 @@ Enough damage in a row makes him flinch, or knocks him out of the sky. At zero h
 
 `src/sounds.js` holds a short recipe for every sound, rendered in the browser at start-up; the second number in each is its loudness. `src/audio.js` watches the owl, the gargoyle and the effects each frame and decides what to play, so the game code itself never mentions sound.
 
-The music is one 16-bar piece in three layers that play in step: `calm` (organ and a far choir), `drive` (strings and drums) and `full` (choir, brass and great drums). `audio.js` brings them in for exploring, a fight and the boss. The notes are in `tools/music/score.js`; `node tools/music/build.js` renders them to `assets/music` (needs Playwright and ffmpeg).
+The music is one slow piece in three layers that play in step: `calm` (a few monks, organ and bell), `drive` (low strings and drums) and `full` (the whole choir with brass, organ and bells). `audio.js` brings them in for exploring, a fight and the boss. The words are two verses of the 13th-century *Dies irae*, first as unison chant and then in four parts. `tools/music/score.json` has the words and notes, `choir.py` sings them, `score.js` is the orchestra, and `node tools/music/build.js` renders everything to `assets/music` (needs Playwright, ffmpeg, Python with numpy, and Festival with its two Italian voices).
 
 Browsers stay silent until the first click, tap or key press, and some do not count controller buttons, so a note appears when that is needed.
 
