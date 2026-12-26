@@ -122,9 +122,9 @@ def idle(t):
 def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
     p = Pose(); w = TAU * t
     A = v * st * T / 2
-    p.hip = V(-(.038 if not run else .012) * np.sin(w - .3), -.02 * run, -drop - bob * np.cos(2 * w + (.9 if run else .3)))
+    p.hip = V(-(.055 if not run else .012) * np.sin(w - .3), -.02 * run, -drop - bob * np.cos(2 * w + (.9 if run else .3)))
     tw = .13 * np.cos(w) * (1.4 if run else 1)
-    p.rel['hips'] = RZ(-tw * .6) @ RX(lean * .35)
+    p.rel['hips'] = RZ(-tw * .6) @ RX(lean * .35) @ RY((.055 if not run else 0) * np.sin(w - .3))
     torso(p, 0, lean, tw * 1.5, (.075 if not run else .03) * np.sin(w - .3))
     head(p, -tw * .7, -lean * .95, 0, .24 if not run else .16)
     ph = {}
@@ -144,7 +144,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
         if run:
             p.arm(sd, V(.40, .30 - .75 * s, -.85), V(.12 - .22 * s, -.80 - .10 * s, -.10 + .42 * s), V(.02 - .2 * s, -.85, .0 + .40 * s), V(.85, -.25, .35), .55, .02, .35)
         else:
-            p.arm(sd, V(.40, -.06 - armswing * s, -.92), V(.10, -.24 - armswing * .8 * s, -.97), V(.0, -.16 - armswing * .6 * s, -.98), V(.80, -.58, .08), .40, .10, .22, -.10)
+            p.arm(sd, V(.34, .10 - armswing * s, -.94), V(.02, -.16 - armswing * .8 * s, -.98), V(-.06, -.06 - armswing * .5 * s, -1), V(.95, -.28, .05), .30, .10, .15, -.14)      # loose at the hips, like a gunslinger
     wind = .10 if not run else .62
 
     def cloth(n, u, i):
@@ -158,7 +158,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
     return p
 
 
-walk = lambda t: gait(t, WALK_T, WALK_SPEED, .62, .075, .27, .020, .095, .26, 0)
+walk = lambda t: gait(t, WALK_T, WALK_SPEED, .62, .060, .17, .018, .080, .13, 0)
 run = lambda t: gait(t, RUN_T, RUN_SPEED, .30, .20, .42, .032, .10, 0, 1)
 
 
@@ -356,7 +356,29 @@ def dash(side):
     return fn
 
 
+def turn(A, B, k):
+    """Rotation k of the way from A to B."""
+    return np.array(Matrix(A.tolist()).to_quaternion().slerp(Matrix(B.tolist()).to_quaternion(), float(k)).to_matrix())
+
+
+def dash_between(a, b):
+    """A diagonal dash: halfway between two straight ones."""
+    def fn(t):
+        (A, _), (B, _), p = a(t).solve(), b(t).solve(), Pose()
+        p.hip = (a(t).hip + b(t).hip) / 2
+        p.abs = {n: turn(A[n], B[n], .5) for n in A if BONES[n][0] is not None}
+        return p
+    return fn
+
+
+# clip -> pose and travel (x toward his left, y forward)
+DASHES = {'DashForward': (dash_forward, (0, 1)), 'DashBack': (dash_back, (0, -1)), 'DashLeft': (dash(1), (1, 0)), 'DashRight': (dash(-1), (-1, 0)),
+          'DashForwardLeft': (dash_between(dash_forward, dash(1)), (1, 1)), 'DashForwardRight': (dash_between(dash_forward, dash(-1)), (-1, 1)),
+          'DashBackLeft': (dash_between(dash_back, dash(1)), (1, -1)), 'DashBackRight': (dash_between(dash_back, dash(-1)), (-1, -1))}
+
+
 # ---------------------------------------------------------------- wings
+# A wing is two parts: whum from the back to the one joint, and wfore beyond it. whand is only the fixed curve of the tip, so no clip bends it.
 FL = rig.flight_layout()
 WN = V(0, 1, 0)
 SEG = [norm(WING[i + 1] - WING[i]) for i in range(3)]
@@ -369,7 +391,6 @@ def wings_spread(t, flap=0.0):
     for sd in 'LR':
         p.side(sd, 'whum', RY(-a(0)) @ RZ(sweep))
         p.side(sd, 'wfore', RY(-a(1)) @ RZ(sweep * .4))
-        p.side(sd, 'whand', RY(-a(2)))
         for i, (n, *_r) in enumerate(FL):
             k = i / len(FL)
             p.side(sd, n, RY(-a(3) * (.25 + .4 * (1 - k)) + .008 * np.sin(w * 2 + i * .9)) @ RX((.02 * np.sin(w + i * .4)) if not flap else .30 * np.sin(w - .6) * (1 - .4 * k)))
@@ -378,11 +399,11 @@ def wings_spread(t, flap=0.0):
 
 def wings_folded(t):
     p = Pose(); w = TAU * t; b = .012 * np.sin(w)
-    tgt = [V(.34, .17 + b, -.66), V(.17 + b, -.03, 1.0), V(-.06, .16, -.70)]
-    nrm = [V(.35, .92, .25), V(.42, .90, .05), V(.42, .90, .1)]
+    tgt = [V(.42 + b, .34, .80), V(.30 + b, .06, -1)]              # up off the back to the one joint, then straight down
+    nrm = V(.42, .90, 0)
     for sd in 'LR':
-        for b_, d0, d1, n1 in zip(('whum', 'wfore', 'whand'), SEG, tgt, nrm):
-            p.side(sd, b_, aim(d0, WN, norm(d1), n1), True)
+        for b_, d0, d1 in zip(('whum', 'wfore'), SEG, tgt):
+            p.side(sd, b_, aim(d0, WN, norm(d1), nrm), True)
         for i, (n, par, r, d, L, W) in enumerate(FL):
             k = i / (len(FL) - 1)
             d1 = norm(V(lerp(.04, -.60, k), .12 + .06 * k + b, -1))
@@ -395,43 +416,40 @@ def wings_glide(t):
     p = Pose(); w = TAU * t
     for sd in 'LR':
         b = .035 * np.sin(w)
-        p.side(sd, 'whum', RY(.34 - b) @ RZ(.20)); p.side(sd, 'wfore', RY(.30 - b * .6) @ RZ(-.10)); p.side(sd, 'whand', RY(.05 - b))
+        p.side(sd, 'whum', RY(.34 - b) @ RZ(.20)); p.side(sd, 'wfore', RY(.30 - b * .6) @ RZ(-.10))
         for i, (n, *_r) in enumerate(FL):
             k = i / len(FL)
             p.side(sd, n, RY(-.10 * (1 - k) + .012 * np.sin(w * 3 + i * .8)) @ RX(.02 * np.sin(w * 2 + i * .5)))
     return p
 
 
-def wings_dash(side):
-    """One explosive beat: the trailing wing shoves, the leading wing tucks."""
+def wings_dash(name):
+    """Both wings stream out behind the dash, opposite to where he is going, whatever his body is doing underneath."""
+    body, (tx, ty) = DASHES[name]
+
     def fn(t):
-        p = Pose(); up = smooth(0, .16, t) * (1 - smooth(.16, .42, t)); dn = smooth(.18, .44, t) * (1 - smooth(.60, 1, t))
+        p = Pose(); C = body(t).solve()[0]['chest']; g = smooth(0, .20, t) * (1 - smooth(.60, 1, t))
         for sd in 'LR':
-            lead = (sd == 'L') == (side > 0); k = .55 if lead else 1.0
-            a = k * (-.55 * up + 1.05 * dn); sw = k * (.35 * up - .65 * dn)
-            p.side(sd, 'whum', RY(a * .8) @ RZ(sw)); p.side(sd, 'wfore', RY(a * .45 + (.35 * dn if lead else 0)) @ RZ(sw * .3)); p.side(sd, 'whand', RY(a * .35))
+            m = 1 if sd == 'L' else -1; s = norm(V(-tx * m, ty, 0))         # the stream, in this wing's own left-hand space (forward is -y)
+            inward, back = max(0, -s[0]), smooth(-.3, .3, s[1])
+            # a wing that has to cross the body goes round behind it, or up and over when the stream runs forward
+            d = norm(s + V(.42, 0, .32) + inward * V(.12, lerp(.25, .75, back), lerp(1.0, .22, back)))
+            hang = V(.35, 0, -.9) + .45 * s
+            for b, d0, bend in zip(('whum', 'wfore'), SEG, (V(.22, 0, .22), .15 * s)):
+                a = norm(d + bend); T = aim(d0, WN, a, norm(np.cross(a, hang)))
+                p.abs[f'{b}_{sd}'] = C.T @ turn(C, T if m > 0 else M @ T @ M, g)
             for i, (n, *_r) in enumerate(FL):
-                p.side(sd, n, RY(.16 * a * (1 - i / len(FL))) @ RX(-.25 * dn + .3 * up))
+                k = i / len(FL)
+                p.side(sd, n, RY(-.22 * (1 - k) * g) @ RX(.10 * np.sin(t * 22 - i * .35) * g))
         return p
     return fn
-
-
-def wings_dash_line(t):
-    """Both wings sweep together for a straight dash."""
-    p = Pose(); up = smooth(0, .16, t) * (1 - smooth(.16, .42, t)); dn = smooth(.18, .44, t) * (1 - smooth(.62, 1, t))
-    for sd in 'LR':
-        a, sw = -.35 * up + .70 * dn, -.45 * up + .75 * dn
-        p.side(sd, 'whum', RY(a * .8) @ RZ(sw)); p.side(sd, 'wfore', RY(a * .5) @ RZ(sw * .3)); p.side(sd, 'whand', RY(a * .4))
-        for i, (n, *_r) in enumerate(FL):
-            p.side(sd, n, RY(.18 * a * (1 - i / len(FL))) @ RX(-.2 * dn + .3 * up))
-    return p
 
 
 def wings_dive(t):
     p = Pose(); w = TAU * t
     for sd in 'LR':
         b = .02 * np.sin(w * 2)
-        p.side(sd, 'whum', RZ(.85 + b) @ RY(.12)); p.side(sd, 'wfore', RZ(.30)); p.side(sd, 'whand', RZ(.20))
+        p.side(sd, 'whum', RZ(.85 + b) @ RY(.12)); p.side(sd, 'wfore', RZ(.30))
         for i, (n, *_r) in enumerate(FL):
             p.side(sd, n, RY(.28 * (1 - i / len(FL)) + .015 * np.sin(w * 4 + i)))
     return p
@@ -442,7 +460,7 @@ def wings_flare(t):
     p = Pose(); g = smooth(0, .06, t); k = 1 - smooth(.60, 1, t); q = np.exp(-t / .10) * np.sin(t * 60) * .10
     for sd in 'LR':
         p.side(sd, 'whum', RX(-.85 * k) @ RY(-.10 * k + (1 - g) * .4 + q) @ RZ(-.18 * k), True)
-        p.side(sd, 'wfore', RY(.16 * k + q)); p.side(sd, 'whand', RY(-.14 * k))
+        p.side(sd, 'wfore', RY(.16 * k + q))
         for i, (n, *_r) in enumerate(FL):
             p.side(sd, n, RY((.5 - i / len(FL)) * -.20 * k))
     return p
@@ -457,10 +475,10 @@ def blink(t):
 
 is_wing = lambda b: b.startswith('w') or (b[0] in 'ps' and b[1].isdigit())
 CLIPS = {'Idle': (idle, 4.0, 'body'), 'Walk': (walk, WALK_T, 'body'), 'Run': (run, RUN_T, 'body'), 'Air': (air, 1.0, 'body'), 'Glide': (glide, 3.0, 'body'), 'Land': (land, 14 / FPS, 'body'),
-         'DashLeft': (dash(1), .60, 'body'), 'DashRight': (dash(-1), .60, 'body'), 'DashForward': (dash_forward, .60, 'body'), 'DashBack': (dash_back, .60, 'body'), 'Dive': (dive, 1.0, 'body'), 'Smash': (smash, 1.4, 'body'), 'Sweep': (sweep, 1.0, 'body'), 'Smite': (smite, 1.2, 'body'), 'BurstBoth': (burst_both, 46 / FPS, 'body'),
+         **{n: (fn, .60, 'body') for n, (fn, _) in DASHES.items()}, 'Dive': (dive, 1.0, 'body'), 'Smash': (smash, 1.4, 'body'), 'Sweep': (sweep, 1.0, 'body'), 'Smite': (smite, 1.2, 'body'), 'BurstBoth': (burst_both, 46 / FPS, 'body'),
          'AimL': (aim_arm('L'), .60, 'armL'), 'AimR': (aim_arm('R'), .60, 'armR'), 'DrawL': (draw_arm('L'), 1.0, 'armL'), 'DrawR': (draw_arm('R'), 1.0, 'armR'),
          'WingsSpread': (wings_spread, 4.0, 'wing'), 'WingsFolded': (wings_folded, 4.0, 'wing'), 'WingsFlap': (lambda t: wings_spread(t, 1.0), .8, 'wing'), 'WingsGlide': (wings_glide, 3.0, 'wing'),
-         'WingsDashLeft': (wings_dash(1), .60, 'wing'), 'WingsDashRight': (wings_dash(-1), .60, 'wing'), 'WingsDashLine': (wings_dash_line, .60, 'wing'), 'WingsDive': (wings_dive, 1.0, 'wing'), 'WingsFlare': (wings_flare, 1.4, 'wing'), 'Blink': (blink, 7 / FPS, 'lid')}
+         **{f'Wings{n}': (wings_dash(n), .60, 'wing') for n in DASHES}, 'WingsDive': (wings_dive, 1.0, 'wing'), 'WingsFlare': (wings_flare, 1.4, 'wing'), 'Blink': (blink, 7 / FPS, 'lid')}
 LOOPS = {'Idle', 'Walk', 'Run', 'Glide', 'Dive', 'WingsDive', 'WingsSpread', 'WingsFolded', 'WingsFlap', 'WingsGlide'}
 ARM_BONES = ('clavicle', 'upperarm', 'forearm', 'hand') + tuple(f'{n}{i}' for n in FNAME.values() for i in (1, 2, 3))
 
