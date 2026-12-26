@@ -16,6 +16,19 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #hints span { display: inline-flex; align-items: center; gap: 7px; }
 #hints kbd { font: 700 12px/1 inherit; font-family: inherit; min-width: 24px; padding: 6px 7px; text-align: center; border-radius: 6px; background: #0c1218cc; border: 1px solid #ffffff3a; color: #ffd27a; }
 #hints.pad kbd { border-radius: 14px; }
+.life i { display: block; height: 10px; border-radius: 5px; background: #0c1218cc; border: 1px solid #ffffff3a; overflow: hidden; }
+.life b { display: block; height: 100%; transform-origin: left; transition: transform .25s; }
+#hp { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); width: min(260px, 40vw); }
+#hp b { background: linear-gradient(#ffd27a, #f0862a); }
+#hp.low b { background: linear-gradient(#ff8a6a, #d5301e); }
+#hp[hidden] { display: none; }
+#foe { position: fixed; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 34px)); width: min(440px, 70vw); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
+#foe.on { opacity: 1; }
+#foe span { display: block; margin-bottom: 5px; color: #b9f5d6; font-weight: 650; }
+#foe b { background: linear-gradient(#8dffc9, #1f9a6a); }
+#hurt, #fade { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
+#hurt { background: radial-gradient(ellipse at center, #0000 45%, #8c1408b0); }
+#fade { background: #0c1218; }
 #touch { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #touch button { font: inherit; font-weight: 650; color: #ffe4b0; background: #0c1218b0; border: 1px solid #ffffff38; border-radius: 14px; width: 70px; height: 52px; padding: 4px; font-size: 12px; line-height: 1.15; touch-action: manipulation; }
 #touch button:active { background: #ffb02e; color: #0c1218; }

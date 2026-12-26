@@ -5,6 +5,7 @@ export const KINDS = {
   fire: { color: FIRE, light: 0xff7a2a, hot: [1.75, 0.66, 0.10], cool: [0.60, 0.05, 0.01], radius: 5, damage: 2 },
   bolt: { color: BLUE, light: 0x4a9dff, hot: [0.30, 0.90, 1.75], cool: [0.01, 0.07, 0.55], radius: 5, damage: 2 },
   both: { color: PURPLE, light: 0xa24bff, hot: [1.05, 0.32, 1.75], cool: [0.24, 0.01, 0.55], radius: 9, damage: 3 },
+  bile: { color: [0.16, 1.5, 0.75], light: 0x46ffa8, hot: [0.16, 1.05, 0.50], cool: [0.01, 0.28, 0.18], radius: 4, damage: 0 },      // the gargoyle's; never hurts his own side
 };
 const NOISE = `float h(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
@@ -106,7 +107,7 @@ export class Effects {
 
   smite(spot, kind = 'bolt', radius = 4.2) {
     this.strikes.push({ kind, p: spot.clone(), t: 0, life: 0.62, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, 1, kind === 'both');
-    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4) this._hurt(t, KINDS[kind].damage, kind);
+    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + (t.size ?? 0)) this._hurt(t, KINDS[kind].damage, kind);
   }
 
   _makeTargets() {
@@ -129,7 +130,7 @@ export class Effects {
       if (t.dead > 0) continue;
       const d = this._b.subVectors(t.pos, camera.position), l = d.length(), c = d.dot(f) / l, r = t.pos.distanceTo(from);
       if (c < 0.35 || r > 30) continue;
-      const s = c * 3 - r * 0.05 + (t === this.locked ? 0.12 : 0); if (s > score) { score = s; best = t; }
+      const s = c * 3 - r * 0.05 + (t === this.locked ? 0.12 : 0) + (t.awake ? 0.5 : 0); if (s > score) { score = s; best = t; }
     }
     return (this.locked = best);
   }
@@ -160,10 +161,11 @@ export class Effects {
       this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + radius * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
-    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4) this._hurt(t, big ? K.damage : damage, kind);
+    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + (t.size ?? 0)) this._hurt(t, big ? K.damage : damage, kind);
   }
 
   _hurt(t, dmg, kind) {
+    if (!dmg) return; if (t.onHurt) { t.onHurt(dmg, kind); return; }
     t.hp -= dmg; t.hit = 1; if (t.hp > 0) return;
     t.dead = 4; t.o.visible = false; const p = t.pos, K = KINDS[kind];
     for (let i = 0; i < 70; i++) this.sparks.add(p.x + rand(0.2), p.y + rand(0.5), p.z + rand(0.2), rand(5), rand(5) + 1.5, rand(5), 0.6 + Math.random() * 0.7, 0.05, i % 3 ? K.hot : [2, 0.5, 0.7], K.cool, { drag: 1.2, rise: -6 });
@@ -174,6 +176,7 @@ export class Effects {
   update(dt, camera, solids) {
     this.t += dt; const tick = Math.floor(this.t * 20);
     for (const t of this.targets) {
+      if (t.foe) continue;                                               // enemies move themselves
       if (t.dead > 0) { t.dead -= dt; if (t.dead <= 0) { t.hp = 2; t.o.visible = true; t.born = this.t; } continue; }
       t.hit = Math.max(0, t.hit - dt * 3); const a = this.t * 0.35 + t.i * 2;
       t.pos.set(t.home.x + Math.sin(a) * 1.1, t.home.y + Math.sin(this.t * 1.3 + t.i) * 0.16, t.home.z + Math.cos(a * 0.8) * 0.9);
@@ -195,7 +198,7 @@ export class Effects {
         for (let i = 0; i < 5; i++) this.bolts.bolt(s.p, this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(0.38 + 0.6 * s.power).add(s.p), { color: K.color, width: 0.005, jag: 0.35, depth: 3, seed: tick + i * 7, power: 1.2, forks: 0 });
         this.bolts.bolt(s.p, this._a.copy(s.v).multiplyScalar(-0.075).add(s.p), { color: K.color, width: 0.010, jag: 0.22, depth: 4, seed: tick, power: 1.2, forks: 2 });
       }
-      const near = s.target && s.p.distanceTo(s.target.pos) < 0.55 + sp * dt * 0.5, wall = solids.some(([x, z, r]) => Math.hypot(s.p.x - x, s.p.z - z) < r - 0.45 && s.p.y < 4);
+      const near = s.target && s.p.distanceTo(s.target.pos) < (s.target.size ?? 0.55) + sp * dt * 0.5, wall = solids.some(([x, z, r]) => Math.hypot(s.p.x - x, s.p.z - z) < r - 0.45 && s.p.y < 4);
       if (near || wall || s.p.y < 0.05 || s.age > 2.6) { s.done = true; s.p.y = Math.max(0.1, s.p.y); if (s.ball) s.ball.visible = false; this.explode(s.kind, s.p, 1.1 + 2.1 * s.power, false, 1 + Math.round(2 * s.power)); this.kick = Math.max(this.kick, 0.3 + 0.7 * s.power); }
     }
     this.shots = this.shots.filter((s) => !s.done);
@@ -238,7 +241,7 @@ export class Effects {
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
     const r = this.reticle, t = this.locked; r.visible = !!t && t.dead <= 0 && !this.hideReticle;
-    if (r.visible) { r.position.copy(t.pos); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
+    if (r.visible) { r.position.copy(t.pos); r.scale.setScalar(t.foe ? 1.5 : 1); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
   }
 }
 const K2 = (k) => KINDS[k].light;

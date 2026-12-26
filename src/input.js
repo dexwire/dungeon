@@ -141,6 +141,9 @@ export class Input {
     this._now = this._hits; this._hits = new Set();
   }
 
+  /** Swallow this frame's movement and buttons; the camera stays free. */
+  still() { this.move.x = this.move.y = 0; this._now = new Set(); }
+
   /** True while any button bound to the action stays down. */
   held(action) {
     return this._touchHeld.has(action) || (KEY_ACTIONS[action] ?? []).some((c) => this._keys.has(c)) || (PAD_ACTIONS[action] ?? []).some((i) => this._padPrev[i]);

@@ -21,12 +21,25 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |
 | Portrait camera | View | C |
-| Camera behind | R3 | R |
+| Camera behind, or onto the gargoyle in a fight | R3 | R |
 | Zoom | D-pad up / down | Wheel |
 | Show or hide help | Menu | H |
 
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
+
+## The gargoyle
+
+He sits on the plinth ahead of the start as a statue, and wakes when the owl comes close or hits him. All of the owl's attacks work on him.
+
+| His move | Answer |
+|---|---|
+| Claw swipes, one or two in a row | Dash, or step back |
+| Two-fisted ground slam | Jump or fly over it |
+| Green fire, on the ground or in the air | Dash sideways |
+| Dive from the air, after a short hang | Dash when he stops in the air |
+
+Enough damage in a row makes him flinch, or knocks him out of the sky. At zero health he turns to stone and breaks apart, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
 
 ## Run locally
 
@@ -57,6 +70,16 @@ pip install bpy==5.3.1 numpy scipy scikit-image pillow      # Python 3.13
 mkdir -p work && cd tools/owl
 python build.py ../../work ../../work/raw.glb                # add --reuse to redo only the rig and clips
 ./optimize.sh ../../work/raw.glb ../../assets
+```
+
+## The gargoyle model
+
+`assets/gargoyle.glb` (4K) and `assets/gargoyle-lite.glb` (2K) are made by `tools/gargoyle`, which borrows helpers from `tools/owl`: `bones.py` (skeleton), `body.py` (sculpt, horns, claws, wings), `clips.py` (poses and moves), `model.py` (materials), `build.py` (bake and export).
+
+```sh
+cd tools/gargoyle
+python build.py ../../work ../../work/gargoyle-raw.glb       # add --reuse to redo only the rig and clips
+./optimize.sh ../../work/gargoyle-raw.glb ../../assets
 ```
 
 `vendor/three` is three.js r188 (MIT).

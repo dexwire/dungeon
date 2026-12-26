@@ -17,6 +17,8 @@ export const TUNE = {
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
   chord: 0.16,                                                          // both bumpers within this window = the big blast
   shotCooldown: 0.24,
+  health: 100, regen: 5, regenWait: 6,                                  // heals this much a second once left alone
+  mercy: 0.7, knock: 7,                                                 // safe time after a hit; how hard it shoves
 };
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -73,6 +75,7 @@ export class Hero {
     const p = this.root.position; p.set(0, 0, 0);
     Object.assign(this, { heading: 0, turn: 0, speed: 0, phase: 0, t: 0, vy: 0, grounded: true, airTime: 0, still: 9, wingsOpen: true, blinkIn: 2, jumpHeld: 0, dashCool: 0, landT: 9, flapT: 9, squash: 0 });
     this.w = { move: 0, run: 0, air: 0, glide: 0, fold: 0, flap: 0, dash: 0 };
+    this.hp = TUNE.health; this.hurtT = 9; this.struck = false; this.down = null; this.downW = 0; this.knock = new THREE.Vector3();
     this.dash = null; this.burst = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.lastTap = -9; this.beat = 0; this.pitch = 0;
     this.lights = [['cast_socket_L', 0xff8a3a, 0.55], ['cast_socket_R', 0x5a7dff, 0.55], ['gem_socket', 0xff4a4a, 0.35]].map(([b, c, i]) => {
       const l = new THREE.PointLight(c, i, 3, 1.7); l.userData = { bone: this.bones[b], i }; return l;
@@ -83,6 +86,20 @@ export class Hero {
   _action(name, clip) { const a = this.mixer.clipAction(clip); a.play(); a.paused = true; a.setEffectiveWeight(0); this.act[name] = a; }
   at(bone, out) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
   get position() { return this.root.position; }
+
+  /** Takes a hit unless he is dashing, smashing or was just hit. Returns whether it landed. */
+  hurt(damage, from) {
+    if (this.down || this.dash || this.swoop || this.hurtT < TUNE.mercy) return false;
+    const p = this.position, d = this.knock.set(p.x - from.x, 0, p.z - from.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
+    d.normalize().multiplyScalar(TUNE.knock * Math.min(1.3, damage / 15)); this.hp = Math.max(0, this.hp - damage); this.hurtT = 0; this.struck = true;
+    if (this.burst && !this.burst.fired) this.burst = null;
+    if (this.hp <= 0) { this.down = { t: 0 }; this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
+    return true;
+  }
+
+  revive() {
+    this.position.set(0, 0, 0); this.down = null; this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = 0; this.grounded = true;
+  }
 
   // ---------------------------------------------------------------- commands
   jump() {
@@ -134,6 +151,8 @@ export class Hero {
   update(dt, dir, solids, ctl) {
     const sw = this.swoop; this.smashed = false; if (sw) { sw.t += dt; if (sw.hit && sw.t > this.dur.Smash) this.swoop = null; }
     const mag = this.swoop ? 0 : Math.min(1, dir.length()), p = this.position, w = this.w;
+    this.hurtT += dt; if (this.down) this.down.t += dt; else if (this.hurtT > TUNE.regenWait) this.hp = Math.min(TUNE.health, this.hp + TUNE.regen * dt);
+    p.x += this.knock.x * dt; p.z += this.knock.z * dt; this.knock.multiplyScalar(Math.exp(-6 * dt));
     this.t += dt; this.dashCool -= dt; this.landT += dt; this.flapT += dt;
     // steering
     const charging = this.burst && !this.burst.fired, aiming = (this.aim.L.w > 0.1 && this.aim.L.idle < 0.5) || (this.aim.R.w > 0.1 && this.aim.R.idle < 0.5);
@@ -206,13 +225,15 @@ export class Hero {
     const sw = this.swoop, near = sw && !sw.hit ? clamp(1 - (this.position.y - 0.25) / 1.3, 0, 1) : 0;
     w.dive = sw && !sw.hit ? damp(w.dive ?? 0, 1, 14, dt) : 0; const smashW = sw?.hit ? Math.min(1, (D.Smash - sw.t) / 0.15) : near, smashT = sw?.hit ? sw.t : 0;
     const airT = (this.flying ? 0.55 + 0.18 * Math.sin(this.beat * 6.283 + 0.6) : clamp(0.5 - this.vy / 9, 0, 1)) * D.Air;
+    // hits rock him back; at zero health he drops to one knee
+    this.downW = damp(this.downW, this.down && this.grounded ? 1 : 0, 7, dt); const hurtW = this._d || this.down ? 0 : clamp(1 - this.hurtT / 0.4, 0, 1) * 0.85;
     for (const g of Object.keys(GROUPS)) {
       const arm = g === 'armL' ? 'L' : g === 'armR' ? 'R' : null; let rem = 1;
       const layer = (n, k, time) => { k = clamp(k, 0, 1); put(`${n}:${g}`, rem * k, time); rem *= 1 - k; };
       if (arm) { const a = this._aim(arm, dt, ctl), n = a.draw > 0 ? `Draw${arm}` : `Aim${arm}`; put(n, a.w, (a.draw > 0 ? a.draw : Math.min(a.t, 1)) * D[n]); rem -= a.w; }
       // legs keep running or hanging while the upper body lets fly
       layer(bn, g === 'legs' ? burstW * (1 - w.move) * (1 - w.air) : burstW, bt);
-      layer('Smash', smashW, smashT); layer('Dive', w.dive, loop('Dive')); layer(dn, dashW, dt2); layer('Glide', w.glide, loop('Glide')); layer('Air', w.air, airT); layer('Land', landW, Math.min(this.landT, D.Land));
+      layer('Smash', Math.max(smashW, this.downW), smashW > 0 ? smashT : D.Smash * 0.38); layer('Dive', w.dive, loop('Dive')); if (hurtW > 0) layer('DashBack', g === 'legs' ? hurtW * 0.3 : hurtW, 0.2); else layer(dn, dashW, dt2); layer('Glide', w.glide, loop('Glide')); layer('Air', w.air, airT); layer('Land', landW, Math.min(this.landT, D.Land));
       layer('Run', w.move * w.run, this.phase * D.Run); layer('Walk', w.move * (w.run < 1 ? 1 : 0), this.phase * D.Walk); layer('Idle', 1, loop('Idle'));
     }
     // wings: dash beat, flap, glide, else spread or folded. They tuck in on the move to keep the view clear.
