@@ -154,8 +154,8 @@ export class Ghost {
     const torso = joint('torso', hips, 0, 0.06, 0, (g) => {
       g.loft([[0, 0.24, 0.18], [0.20, 0.30, 0.23, 0.01], [0.46, 0.44, 0.31, 0.03], [0.66, 0.42, 0.27, 0.01], [0.78, 0.20, 0.17]], 10, (j, i) => (j === 0 ? 'violet' : j === 3 ? 'amber' : (i + j) % 3 === 0 ? 'teal' : i % 2 ? 'blue' : 'violet'));
       for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832, b = a + 1.0472, y = 0.46, z = 0.365, at = (q, r) => v3(Math.sin(q) * r, y + Math.cos(q) * r, z - r * 0.25); g.pane([v3(0, y, z + 0.05), at(a, 0.11), at(a + 0.5236, 0.16), at(b, 0.11)], jewel(i % 2 ? 'ruby' : 'amber'), { inside: v3(0, y, 0), glow: 0.9 }); }      // a small rose over the heart
-      if (this.c.boss !== false) roseSheet(g, 0.62, -0.20, { y: 1.12, inner: 0.40, petals: 14 });      // his halo is a rose window
     });
+    if (this.c.boss !== false) this.halo = joint('halo', torso, 0, 1.12, -0.20, (g) => roseSheet(g, 0.62, 0, { inner: 0.40, petals: 14 }));      // his halo is a rose window, always turning
     joint('head', torso, 0, 0.82, 0.01, (g) => {
       g.loft([[0.02, 0.15, 0.17, 0.02], [0.14, 0.19, 0.22, 0.02], [0.25, 0.195, 0.23, 0.02]], 8, (j, i) => (i % 2 ? 'blue' : 'violet'), { turn: 0, caps: false });
       g.loft([[0.31, 0.195, 0.23, 0.02], [0.42, 0.18, 0.20, 0.01], [0.53, 0.09, 0.10], [0.60, 0, 0]], 8, (j, i) => (j === 0 ? 'amber' : i % 2 ? 'blue' : 'violet'), { turn: 0, caps: false });
@@ -407,7 +407,7 @@ export class Ghost {
   _pose(dt) {
     const quick = { cutR: 24, cutL: 24, thrust: 22, hit: 14 }[this.pose] ?? 7, f = 1 - Math.exp(-quick * dt), t = this.t, breathe = Math.sin(t * 1.6) * 0.04, J = this.joint;
     for (const [n, r] of Object.entries(POSE[this.pose])) { const q = J[n].rotation, sway = n === 'shL' || n === 'shR' ? breathe : n === 'torso' ? breathe * 0.6 : 0; q.x += (r[0] + sway - q.x) * f; q.y += (r[1] - q.y) * f; q.z += (r[2] + (n === 'shR' ? -sway : sway) - q.z) * f; }
-    this.moons.rotation.y = t * 0.55; this.moons.position.y = 1.25 + 0.05 * Math.sin(t * 1.3);
+    if (this.halo && this.state !== 'dead') this.halo.rotation.z = t * 1.2; this.moons.rotation.y = t * 0.55; this.moons.position.y = 1.25 + 0.05 * Math.sin(t * 1.3);
     const v = this.vel, ahead = v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading), across = v.x * Math.cos(this.heading) - v.z * Math.sin(this.heading); this.lean = damp(this.lean, clamp(ahead * 0.055, -0.3, 0.6), 7, dt); this.roll = damp(this.roll ?? 0, clamp(-across * 0.05, -0.25, 0.25), 5, dt);
     this.root.rotation.set(this.lean, this.heading, this.roll, 'YXZ');
   }
