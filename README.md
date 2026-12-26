@@ -16,9 +16,10 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Glide on or off, in the air (on the ground it holds the run) | L3 | T |
 | Dash, eight directions with the stick | X | Q |
 | Swoop into a purple ground smash (in the air) | B | E |
-| Fire sweep: a quarter ring rolls out ahead | LB | 1 |
-| Call lightning down in front | RB | 2 |
+| Fire sweep: a quarter ring rolls out at the target, without turning | LB | 1 |
+| Call lightning down on a target near by, or in front; works in the air | RB | 2 |
 | Purple blast (large area) | LB + RB | 3 |
+| Purple homing shot | Charge LT and RT together, then let go | Hold F and G |
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |
 | Portrait camera | View | C |
@@ -52,11 +53,11 @@ There are no audio files. `src/sounds.js` holds a short recipe for every sound, 
 ## Run locally
 
 Any static server works: `python3 -m http.server` and open http://localhost:8000. There is no build step.
-`?quality=low` or `?quality=high` picks the 2K or 4K hero.
+`?quality=low` or `?quality=high` picks the lighter or fuller version.
 
 ## The hero model
 
-`assets/owl.glb` (4K) and `assets/owl-lite.glb` (2K) are standard glTF: skinned mesh, PBR textures, metres, Y up, facing +Z.
+`assets/owl.glb` (2K) and `assets/owl-lite.glb` (1K) are standard glTF: skinned mesh, PBR textures, metres, Y up, facing +Z.
 
 - They use WebP textures and meshopt compression, so a DCC tool may need those glTF extensions. The build below also writes an uncompressed `raw.glb`.
 - Body, wing, aiming-arm and blink clips each key only their own bones, so they can be layered.

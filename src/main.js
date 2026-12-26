@@ -32,12 +32,13 @@ renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200);
 const world = new World(scene, renderer);
+world.lights[0].shadow.mapSize.setScalar(low ? 1024 : 1536);
 const bolts = new Lightning(scene);
 const fx = new Effects(scene, bolts);
 const input = new Input(canvas);
 const audio = new Audio();
 
-const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: devicePixelRatio > 1.4 ? 2 : 4 });
 const composer = new EffectComposer(renderer, target);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.5, 1.0);
@@ -52,7 +53,7 @@ composer.addPass(new ShaderPass({
     c=mix(c,c*c*(3.-2.*c),.25); vec2 p=u-.5; c*=1.-dot(p,p)*.62; gl_FragColor=vec4(c,1.); }`,
 }));
 
-let dpr = Math.min(devicePixelRatio, low ? 1.5 : 2);
+let dpr = Math.min(devicePixelRatio, low ? 1.2 : 1.6);
 function resize() {
   const w = innerWidth, h = innerHeight;
   camera.aspect = w / h; camera.fov = w < h ? 52 : 38; camera.updateProjectionMatrix();
@@ -63,10 +64,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Purple blast'], ['LT + RT', 'Charge both: purple shot'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Purple blast'], ['L2 + R2', 'Charge both: purple shot'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Purple blast'], ['ZL + ZR', 'Charge both: purple shot'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Purple blast'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
 };
 const hints = $('#hints');
 function showHints(device, name = '') {
@@ -91,9 +92,10 @@ const fwd = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vec
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Target camera: the boss unless another was picked by hand, and back to him when that one falls. Returns the target while the camera is on one. */
-function lockOn(hero) {
+function lockOn(hero, dt) {
   if (!cam.focus || cam.portrait) return (fx.focus = null);
-  if (!(fx.focus?.dead <= 0)) { fx.focus = null; cam.manual = false; }
+  if (fx.focus && fx.focus.dead > 0 && fx.targets.includes(fx.focus) && (cam.mourn = (cam.mourn ?? 0) + dt) < (fx.focus.boss || fx.focus === foe?.target ? 5 : 1)) return fx.focus;      // watch a fallen enemy break apart before moving on
+  cam.mourn = 0; if (!(fx.focus?.dead <= 0)) { fx.focus = null; cam.manual = false; }
   if (!cam.manual) fx.focus = fx.autoTarget(hero.position);
   const way = input.flick ?? (input.pressed('nextTarget') ? { x: 1, y: 0 } : null), next = way && fx.focus ? fx.nextTarget(camera, way) : null;
   if (next) { fx.focus = next; cam.manual = true; input.rumble(0.05, 0.3, 60); }
@@ -107,7 +109,7 @@ function updateCamera(dt, hero, t) {
     if (cam.portrait) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; cam.focus = true; } else cam.focus = !cam.focus;
     cam.manual = false; input.rumble(0.05, 0.35, 70);
   }
-  const aimed = lockOn(hero);
+  const aimed = lockOn(hero, dt);
   if (cam.portrait && Math.hypot(input.move.x, input.move.y) > 0.1) { cam.portrait = 0; if (cam.blend > 0.9) { cam.yaw = hero.heading; cam.pitch = 0.16; } }
   if (!aimed && (!cam.portrait || Math.abs(lk.x) + Math.abs(lk.y) > 0)) {
     cam.yaw = wrap(cam.yaw - lk.x); cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.y, -0.32, 1.15);
@@ -219,6 +221,7 @@ function step(hero, dt) {
   if (hero.fired) input.rumble(0.25, 0.6, 90);
   if (hero.burstFired) input.rumble(1, 0.8, hero.burstFired === 'both' ? 520 : 300);
   else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.05, 0.15 + 0.5 * hero.burst.t, 130); } }
+  if (hero.primed) input.rumble(0.3, 0.9, 140);
   const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw, hero.launch && !hero.launch.fired ? hero.launch.power : 0);
   if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
@@ -226,7 +229,7 @@ function step(hero, dt) {
 }
 
 const file = low ? 'assets/owl-lite.glb' : 'assets/owl.glb';
-Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.loaded / (e.total || 14e6))}%`; }).then(async (hero) => {
+Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.loaded / (e.total || 8e6))}%`; }).then(async (hero) => {
   scene.add(hero.root, ...hero.lights);
   showHints(input.device);
   step(hero, 1 / 60);
