@@ -18,6 +18,8 @@ export const TUNE = {
   launchTap: 0.22, launchCharge: 0.75,                                  // B on the ground: hold this long past a tap for the purple blast
   launchUp: 11, launchHigh: 17,                                         // take-off speeds, about 5 m and 12 m up
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
+  burstTap: 0.22, burstCharge: 1.0,                                     // a bumper held past a tap charges for this long
+  launchSafe: 0.6,                                                      // from letting go of B until this share of the launch, nothing can hit him
   chord: 0.16,                                                          // both bumpers within this window = the big blast
   shotCooldown: 0.24, fuse: 0.85,                                       // both triggers charged past this share become one purple shot
   boltReach: 11, boltAhead: 4.6,                                        // called lightning lands on a target this near, else this far ahead
@@ -34,9 +36,9 @@ const GROUPS = {
 // eighths of a turn from straight ahead, going round toward his left
 const DASH = ['DashForward', 'DashForwardLeft', 'DashLeft', 'DashBackLeft', 'DashBack', 'DashBackRight', 'DashRight', 'DashForwardRight'];
 const BODY = ['Idle', 'Walk', 'Run', 'Air', 'Glide', 'Land', ...DASH, 'Dive', 'Smash', 'Sweep', 'Smite', 'BurstBoth', 'Launch'];
-// clip, playback rate, and the moment (0..1) the energy is let go
 const LAUNCH = [0.30, 0.38];      // where the Launch clip holds while charging, and where the blast goes off
-const BURST = { fire: ['Sweep', 1.15, 0.40], bolt: ['Smite', 1.25, 0.55], both: ['BurstBoth', 1.25, 0.60] };
+// clip, playback rate, the moment (0..1) the energy is let go, and where the wind-up waits while the button is held
+const BURST = { fire: ['Sweep', 1.15, 0.40, 0.22], bolt: ['Smite', 1.25, 0.55, 0.40], both: ['BurstBoth', 1.25, 0.60, 0.45] };
 
 /** A soft two-tone edge light, cool on one side and warm on the other, for a painted look. */
 function painterly(m) {
@@ -94,9 +96,9 @@ export class Hero {
   at(bone, out) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
   get position() { return this.root.position; }
 
-  /** Takes a hit unless he is dashing, smashing or was just hit. Returns whether it landed. */
+  /** Takes a hit unless he is dashing, smashing, launching or was just hit. Returns whether it landed. */
   hurt(damage, from) {
-    if (this.down || this.dash || this.swoop || this.hurtT < TUNE.mercy) return false;
+    if (this.down || this.dash || this.swoop || this.hurtT < TUNE.mercy || (this.launch?.let && this.launch.t < TUNE.launchSafe)) return false;
     const p = this.position, d = this.knock.set(p.x - from.x, 0, p.z - from.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     d.normalize().multiplyScalar(TUNE.knock * Math.min(1.3, damage / 15)); this.hp = Math.max(0, this.hp - damage); this.hurtT = 0; this.struck = true;
     if (this.burst && !this.burst.fired) this.burst = null; if (!this.launch?.fired) this.launch = null;
@@ -120,7 +122,8 @@ export class Hero {
 
   /** Crouch for the ground launch, which goes off when the button is let go. */
   startLaunch() {
-    if (!this.grounded || this.swoop || this.launch || this.dash || this.down || (this.burst && !this.burst.fired)) return false;
+    if (!this.grounded || this.swoop || this.launch || this.dash || this.down || (this.burst && !this.burst.fired && !this.burst.held)) return false;
+    if (!this.burst?.fired) this.burst = null;      // a charging bumper gives way to the escape
     this.launch = { t: 0, real: 0, hold: 0, power: 0, let: false, fired: false }; for (const a of Object.values(this.aim)) a.held = a.pending = false; return true;
   }
 
@@ -145,12 +148,13 @@ export class Hero {
     this.swoop = { t: 0, hit: false, from: this.position.y }; this.flying = this.gliding = false; this.dash = null; this.burst = null; this.launch = null; this.noFly = true; this.vy = Math.max(this.vy, 1.5); return true;
   }
 
+  /** Winds up a bumper attack. It goes off at once after a tap; held, it waits and charges. A second bumper turns a charging one into the big blast. */
   startBurst(kind) {
     if (this.swoop || (this.launch && !this.launch.fired)) return false;
     const b = this.burst;
-    if (b && !b.fired && b.kind !== 'both' && b.kind !== kind && b.real < TUNE.chord) { this.burst = { kind: 'both', t: 0.04, real: 0 }; return true; }
+    if (b && !b.fired && b.kind !== 'both' && b.kind !== kind && (b.held || b.real < TUNE.chord)) { this.burst = { kind: 'both', t: 0.04, real: b.real, power: b.power, held: true }; return true; }
     if (b && b.t < 0.72) return false;
-    this.burst = { kind, t: 0, real: 0 }; return true;
+    this.burst = { kind, t: 0, real: 0, power: 0, held: true }; return true;
   }
 
   shoot(side) {
@@ -180,7 +184,7 @@ export class Hero {
     p.x += this.knock.x * dt; p.z += this.knock.z * dt; this.knock.multiplyScalar(Math.exp(-6 * dt));
     this.t += dt; this.dashCool -= dt; this.landT += dt; this.flapT += dt;
     // steering
-    const charging = this.burst && !this.burst.fired, aiming = (this.aim.L.w > 0.1 && this.aim.L.idle < 0.5) || (this.aim.R.w > 0.1 && this.aim.R.idle < 0.5);
+    const charging = this.burst && !this.burst.fired, aiming = (charging && this.burst.power > 0) || (this.aim.L.w > 0.1 && this.aim.L.idle < 0.5) || (this.aim.R.w > 0.1 && this.aim.R.idle < 0.5);
     // stick behind him: he backs up first and only turns if it stays there (while aiming he never turns away)
     const ang = Math.atan2(dir.x, dir.z), rear = mag > 0.03 && !this.gliding && Math.abs(wrap(ang - this.heading)) > (this.backing ? 1.7 : 1.95);
     if (!rear && !this.dash) this.backT = 0;
@@ -252,7 +256,9 @@ export class Hero {
     const landW = this.landT < D.Land ? (1 - this.landT / D.Land) * (this.landed ?? 0) * (1 - w.move * 0.7) : 0;
     let burstW = 0, bn = 'Sweep', bt = 0; this.burstFired = null;
     if (this.burst) {
-      const b = this.burst, [clip, rate, rel] = BURST[b.kind]; b.t += dt * rate / D[clip]; b.real += dt; bn = clip; bt = b.t * D[clip];
+      const b = this.burst, [clip, rate, rel, wait] = BURST[b.kind], was = b.power; b.t += dt * rate / D[clip]; b.real += dt; b.held &&= !b.fired && ctl.burstHeld[b.kind];
+      if (b.held) { b.t = Math.min(b.t, wait); b.power = clamp((b.real - TUNE.burstTap) / TUNE.burstCharge, 0, 1); }
+      b.primed = b.power === 1 && was < 1; bn = clip; bt = (b.t + (b.held && b.t === wait ? 0.006 * b.power * Math.sin(this.t * 60) : 0)) * D[clip];
       if (!b.fired && b.t >= rel) { b.fired = true; this.burstFired = b.kind; }
       burstW = Math.max(0, Math.min(1, b.t / 0.09, (1 - b.t) / 0.16)); if (b.t >= 1) { this.burst = null; burstW = 0; }
     }
@@ -329,8 +335,9 @@ export class Hero {
   // ---------------------------------------------------------------- energy
   /** Ambient arcs, wind-up glow, and the launch of anything released this frame. */
   energy(bolts, fx, ctl, dt) {
-    const v = this._v, t = this.t, tick = Math.floor(t * 17), b = this.burst, sw = this.swoop, charge = b && !b.fired ? Math.min(1, b.t / BURST[b.kind][2]) : 0;
+    const v = this._v, t = this.t, tick = Math.floor(t * 17), b = this.burst, sw = this.swoop, charge = b && !b.fired ? Math.min(1, b.t / BURST[b.kind][2]) : 0, power = b?.power ?? 0;
     const flick = (k) => 0.55 + 0.45 * Math.sin(t * 31 + k * 9) * Math.sin(t * 13.7 + k * 4);
+    if (charge && power > 0) fx.gather(b.kind, this.position, power);
     const tips = ['thumb3', 'index3', 'middle3', 'ring3', 'pinky3'], P = 1 + charge;
     const tint = b?.kind === 'both' ? KINDS[b.kind].color : null;
     for (const [sd, c0, c1] of [['L', FIRE, FIRE], ['R', BLUE, PURPLE]]) {
@@ -344,7 +351,7 @@ export class Hero {
         const e = this.at(`forearm_${sd}`, v[3]), h = this.at(`hand_${sd}`, v[4]), out = v[5].set(Math.sin(tick * 2.1) * 0.13, Math.cos(tick * 1.3) * 0.12, Math.sin(tick * 3.7) * 0.13);
         if (tick % 7 < 5) bolts.bolt(h, e, { color: c2, width: 0.0042, jag: 0.24, depth: 5, seed: (tick >> 1) + (sd === 'L' ? 9 : 77), power: 0.85 * P * flick(6), forks: 2, sag: out });
       }
-      if (charge && ((b.kind === 'fire' && sd === 'L') || (b.kind === 'bolt' && sd === 'R'))) fx.charge(b.kind, palm, charge, 0.12);
+      if (charge && ((b.kind === 'fire' && sd === 'L') || (b.kind === 'bolt' && sd === 'R'))) fx.charge(b.kind, palm, charge, 0.12 + 0.13 * power);
       const a = this.aim[sd], kind = sd === 'L' ? 'fire' : 'bolt', la = this.launch;
       if (la && !la.fired) fx.charge(la.power === 1 ? 'both' : kind, palm, 0.35 + 0.65 * la.power, 0.10 + 0.07 * la.power);
       if (a.held || a.pending) fx.charge(this.fused ? 'both' : kind, palm, 0.3 + 0.7 * a.draw, 0.06 + 0.12 * a.draw);
@@ -352,23 +359,23 @@ export class Hero {
       else if (a.fire && sd === 'R') { this.fired = 'both'; this.at('cast_socket_L', v[1]).add(palm).multiplyScalar(0.5); fx.shoot('both', v[1], v[2].subVectors(ctl.aimPoint, v[1]).normalize(), ctl.targetRef, 1); }
     }
     const fwd = v[4].set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
-    if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
+    if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17 + 0.15 * power); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
     if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.smite(p.clone(), 'both', 6.5); }
     if (sw && !sw.hit) { const f = this.at('hand_R', v[0]).clone(); fx.charge('both', f, Math.min(1, sw.t * 2.5), 0.15); for (const n of ['p1_L', 'p1_R', 's3_L', 's3_R']) bolts.bolt(this.at(n, v[1]), f, { color: PURPLE, width: 0.006, jag: 0.2, depth: 5, seed: tick + n.charCodeAt(1) + (n[3] === 'L' ? 9 : 0), power: 0.9, forks: 1 }); }
     if (sw?.hit && sw.t < 0.8) for (let i = 0; i < 4; i++) { const a = tick * 1.9 + i * 1.571, f = this.at('middle1_R', v[0]); f.y = 0.05; bolts.bolt(f, v[1].set(f.x + Math.cos(a) * 1.6, 0.03, f.z + Math.sin(a) * 1.6), { color: PURPLE, width: 0.008, jag: 0.2, depth: 5, seed: tick + i * 9, power: 1 - sw.t, forks: 2 }); }
     const front = v[5].copy(this.position).addScaledVector(fwd, TUNE.boltAhead).setY(0).clone(), T = ctl.target;
     if (T && Math.hypot(T.x - this.position.x, T.z - this.position.z) < TUNE.boltReach) front.set(T.x, 0, T.z);
-    if (charge && b.kind === 'bolt') fx.omen(this.at('cast_socket_R', v[0]), front, charge);
+    if (charge && b.kind === 'bolt') fx.omen(this.at('cast_socket_R', v[0]), front, charge, power);
     const la = this.launch;
-    if (this.launched) fx.geyser(...['L', 'R'].map((s) => { const q = this.at(`cast_socket_${s}`, new THREE.Vector3()); return q.setY(0.15); }), this.launched === 'both');
+    if (this.launched) fx.geyser(...['L', 'R'].map((s) => { const q = this.at(`cast_socket_${s}`, new THREE.Vector3()); return q.setY(0.15); }), la.power);
     if (la?.fired && la.t < 0.66) for (const s of 'LR') {      // jets under the hands push him up
       const q = this.at(`cast_socket_${s}`, v[0]), kind = this.launchKind(s), K = KINDS[kind], k = 1 - (la.t - LAUNCH[1]) / 0.28;
       for (let i = 0; i < 5; i++) fx.sparks.add(q.x, q.y - i * 0.06, q.z, (Math.random() - 0.5) * 1.4, -7 - Math.random() * 6, (Math.random() - 0.5) * 1.4, 0.18 + Math.random() * 0.25, kind === 'bolt' ? 0.08 : 0.16, K.hot, K.cool, { drag: 1 });
       if (kind !== 'fire') for (let i = 0; i < 2; i++) bolts.bolt(q, v[1].set(q.x + Math.sin(tick * 2.3 + i * 3) * 0.5, Math.max(0.03, q.y - 3.2), q.z + Math.cos(tick * 1.7 + i * 2) * 0.5), { color: K.color, width: 0.010, jag: 0.16, depth: 5, seed: tick + i * 21, power: k, forks: 2 });
     }
-    if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius, true);
-    else if (this.burstFired === 'fire') { const t = ctl.target, p = this.at('chest', v[0]).clone(); fx.wave(p, t ? Math.atan2(t.x - p.x, t.z - p.z) : this.heading, this.position.y, t); }
-    else if (this.burstFired) fx.smite(front);
+    if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius + 4 * power, true, KINDS.both.damage + Math.round(5 * power));
+    else if (this.burstFired === 'fire') { const t = ctl.target, p = this.at('chest', v[0]).clone(); fx.wave(p, t ? Math.atan2(t.x - p.x, t.z - p.z) : this.heading, this.position.y, t, power); }
+    else if (this.burstFired) fx.smite(front, 'bolt', 4.2 + 2 * power, power);
     // purple charge spilling from the gem across the chest, blue-violet to one arm and ember to the other
     const gem = this.at('gem_socket', v[0]), chest = v[2].copy(gem); chest.y -= 0.17;
     for (let i = 0; i < 3; i++) if ((tick + i * 3) % 8 < 6) bolts.bolt(gem, chest, { color: PURPLE, width: 0.0045, jag: 0.38, depth: 4, seed: tick + i * 91, power: flick(i + 2) * 1.1, forks: 2 });

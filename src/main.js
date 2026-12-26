@@ -65,10 +65,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Purple blast'], ['LT + RT', 'Charge both: purple shot'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Purple blast'], ['L2 + R2', 'Charge both: purple shot'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Purple blast'], ['ZL + ZR', 'Charge both: purple shot'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Purple blast'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep, hold to charge'], ['RB', 'Call lightning, hold to charge'], ['LB + RB', 'Purple blast, hold to charge'], ['LT + RT', 'Charge both: purple shot'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep, hold to charge'], ['R1', 'Call lightning, hold to charge'], ['L1 + R1', 'Purple blast, hold to charge'], ['L2 + R2', 'Charge both: purple shot'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep, hold to charge'], ['R', 'Call lightning, hold to charge'], ['L + R', 'Purple blast, hold to charge'], ['ZL + ZR', 'Charge both: purple shot'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep, hold to charge'], ['2', 'Call lightning, hold to charge'], ['3', 'Purple blast, hold to charge'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
 };
 const hints = $('#hints');
 function showHints(device, name = '') {
@@ -214,7 +214,7 @@ function step(hero, dt) {
   fx.hideReticle = cam.blend > 0.4;
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
-  const ctl = { jumpHeld: input.held('jump'), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') } };
+  const ctl = { jumpHeld: input.held('jump'), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') }, burstHeld: { fire: input.held('fireBurst'), bolt: input.held('boltBurst'), both: input.held('bothBurst') || (input.held('fireBurst') && input.held('boltBurst')) } };
   hero.update(dt, dir, world.solids, ctl);
   updateCamera(dt, hero, time);
   bolts.begin(camera); fx.begin();
@@ -232,8 +232,8 @@ function step(hero, dt) {
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
   if (hero.burstFired) input.rumble(1, 0.8, hero.burstFired === 'both' ? 520 : 300);
-  else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.05, 0.15 + 0.5 * hero.burst.t, 130); } }
-  if (hero.primed) input.rumble(0.3, 0.9, 140);
+  else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * hero.burst.power, 0.15 + 0.5 * hero.burst.t + 0.2 * hero.burst.power, 130); } }
+  if (hero.primed || hero.burst?.primed) input.rumble(0.3, 0.9, 140);
   const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw, hero.launch && !hero.launch.fired ? hero.launch.power : 0);
   if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
