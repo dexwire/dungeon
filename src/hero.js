@@ -401,12 +401,14 @@ export class Hero {
   energy(bolts, fx, ctl, dt) {
     const v = this._v, t = this.t, tick = Math.floor(t * 17), b = this.burst, sw = this.swoop, charge = b && !b.fired ? Math.min(1, b.t / BURST[b.kind][2]) : 0, power = b?.power ?? 0;
     const flick = (k) => 0.55 + 0.45 * Math.sin(t * 31 + k * 9) * Math.sin(t * 13.7 + k * 4);
-    if (charge && power > 0) fx.gather(b.kind, this.position, power);
+    // both bumpers: fire on his left and lightning on his right, until the charge is full and it all turns purple
+    const pure = b?.kind === 'both' && power === 1, twin = b?.kind === 'both' && !pure, left = twin ? new THREE.Vector3(Math.cos(this.heading), 0, -Math.sin(this.heading)) : undefined;
+    if (charge && power > 0) fx.gather(b.kind, this.position, power, left);
     const tips = ['thumb3', 'index3', 'middle3', 'ring3', 'pinky3'], P = 1 + charge;
-    const tint = b?.kind === 'both' ? KINDS[b.kind].color : null;
+    const tint = pure ? PURPLE : null;
     for (const [sd, c0, c1] of [['L', FIRE, FIRE], ['R', BLUE, PURPLE]]) {
       const palm = this.at(`cast_socket_${sd}`, v[0]), c = tint ?? c0, c2 = tint ?? c1;
-      if (sd === 'L' && !tint) this._burn(fx, palm, dt, charge && b.kind === 'fire' ? 1 : 0);
+      if (sd === 'L' && !tint) this._burn(fx, palm, dt, charge && (twin || b.kind === 'fire') ? 1 : 0);
       else {
         for (let i = 0; i < 4; i++) {
           const s = tick + i * 31 + (sd === 'L' ? 0 : 500); if ((s * 7919) % 10 < 3 && !charge) continue;
@@ -415,7 +417,7 @@ export class Hero {
         const e = this.at(`forearm_${sd}`, v[3]), h = this.at(`hand_${sd}`, v[4]), out = v[5].set(Math.sin(tick * 2.1) * 0.13, Math.cos(tick * 1.3) * 0.12, Math.sin(tick * 3.7) * 0.13);
         if (tick % 7 < 5) bolts.bolt(h, e, { color: c2, width: 0.0042, jag: 0.24, depth: 5, seed: (tick >> 1) + (sd === 'L' ? 9 : 77), power: 0.85 * P * flick(6), forks: 2, sag: out });
       }
-      if (charge && ((b.kind === 'fire' && sd === 'L') || (b.kind === 'bolt' && sd === 'R'))) fx.charge(b.kind, palm, charge, 0.12 + 0.13 * power);
+      if (charge && (twin || (b.kind === 'fire' && sd === 'L') || (b.kind === 'bolt' && sd === 'R'))) fx.charge(sd === 'L' ? 'fire' : 'bolt', palm, charge, (twin ? 0.07 : 0.12) + 0.13 * power);
       const a = this.aim[sd], kind = sd === 'L' ? 'fire' : 'bolt', la = this.launch;
       if (la && !la.fired) fx.charge(la.power === 1 ? 'both' : kind, palm, 0.35 + 0.65 * la.power, 0.10 + 0.07 * la.power);
       if (a.held || a.pending) fx.charge(this.fused ? 'both' : kind, palm, 0.3 + 0.7 * a.draw, 0.06 + 0.12 * a.draw);
@@ -428,7 +430,7 @@ export class Hero {
       for (let i = this.cleansed ? 60 : 2 + Math.random(); i > 1; i--) { const q = this.at(from[Math.floor(Math.random() * from.length)], v[0]); fx.sparks.add(q.x + r() * 0.8, q.y + r() * 0.4, q.z + r() * 0.8, r() * out, 0.3 + r() * out, r() * out, 0.35 + Math.random() * 0.4, A.size, A.hot, A.cool, { rise: A.rise, drag: 1.4 }); }
     }
     const fwd = v[4].set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
-    if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17 + 0.15 * power); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
+    if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17 + 0.15 * power, left); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
     if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.quake(p.clone(), v[1].set(-Math.cos(this.heading), 0, Math.sin(this.heading)), sw.power); }
     if (sw && !sw.hit) {
       const f = this.at('hand_R', v[0]).clone(), k = sw.let ? Math.min(1, 0.4 + sw.t * 2.5) : 0.35 + 0.65 * sw.power, size = 0.10 + 0.07 * sw.power, full = sw.power === 1;
@@ -446,7 +448,7 @@ export class Hero {
       for (let i = 0; i < 5; i++) fx.sparks.add(q.x, q.y - i * 0.06, q.z, (Math.random() - 0.5) * 1.4, -7 - Math.random() * 6, (Math.random() - 0.5) * 1.4, 0.18 + Math.random() * 0.25, kind === 'bolt' ? 0.08 : 0.16, K.hot, K.cool, { drag: 1 });
       if (kind !== 'fire') for (let i = 0; i < 2; i++) bolts.bolt(q, v[1].set(q.x + Math.sin(tick * 2.3 + i * 3) * 0.5, Math.max(0.03, q.y - 3.2), q.z + Math.cos(tick * 1.7 + i * 2) * 0.5), { color: K.color, width: 0.010, jag: 0.16, depth: 5, seed: tick + i * 21, power: k, forks: 2 });
     }
-    if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius + 4 * power, true, KINDS.both.damage + Math.round(5 * power), false, { grand: true });
+    if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius + 4 * power, true, KINDS.both.damage + Math.round(5 * power), false, { grand: true, side: left });
     else if (this.burstFired === 'fire') { const t = ctl.target, p = this.at('chest', v[0]).clone(); fx.wave(p, t ? Math.atan2(t.x - p.x, t.z - p.z) : this.heading, this.position.y, t, power); }
     else if (this.burstFired) fx.smite(front, 'bolt', 4.2 + 2 * power, power);
     // purple charge spilling from the gem across the chest, blue-violet to one arm and ember to the other

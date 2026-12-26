@@ -45,7 +45,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #deck .fill { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 0 200; opacity: 0; } #deck .live .fill { opacity: 1; stroke: var(--i); }
 #deck .key rect { fill: #0c1218; stroke: #ffffff4d; }
 #deck .cooling .icon { opacity: .42; } #deck .cooling .ring { stroke-opacity: .45; } #deck .cooling .glow { opacity: 0; }
-#deck .live .glow { opacity: 1; } #deck .full .fill, #deck .fused .fill { stroke: #fff; } #deck .fused { --c: #b469ff; --i: #dfc2ff; }
+#deck .live .glow { opacity: 1; } #deck .full .fill, #deck .fused .fill { stroke: #fff; } #deck [data-ability=both] .icon { fill: url(#twin); } #deck .twin.full, #deck [data-ability=both].full .icon { --c: #b469ff; --i: #dfc2ff; fill: #dfc2ff; }
+#deck .fused { --c: #b469ff; --i: #dfc2ff; }
 #deck .off { opacity: .5; } #deck .off .glow { opacity: 0; } #deck .body { transform-box: view-box; }
 #deck .join path { fill: none; stroke: url(#mix); stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; opacity: .95; } #deck .join .halo { stroke-width: 9; opacity: .16; transition: opacity .15s; }
 #deck .join.live path { stroke-width: 3; opacity: 1; } #deck .join.live .halo { stroke-width: 11; opacity: .5; } #deck .join.full path:not(.halo) { stroke: #ead6ff; }
