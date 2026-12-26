@@ -2,7 +2,7 @@
 
 PIPES: the GrandOrgue demo organ (Debian package grandorgue-demo; unzip the .orgue file and wvunpack every sample), recorded by Lars Palo.
 SOUNDFONT: MuseScore_General (package musescore-general-soundfont) for the timpani and bells.
-Needs numpy, fluidsynth and ffmpeg. Writes the three layers to assets/music."""
+Needs numpy, fluidsynth and ffmpeg. Writes the opening chord and the three layers to assets/music."""
 import glob, json, os, struct, subprocess, sys, tempfile, wave
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
@@ -171,7 +171,17 @@ def layer(name):
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return name, len(keys), os.path.getsize(out)
 
 
+def opening():
+    """Before the piece begins: one low pipe, then a chord of D minor that builds upwards and is let go into the echo."""
+    keys = [(0, 6.4, 38, 'pedal', .8), (.9, 6.4, 50, 'soft', .5), (1.7, 6.3, 57, 'soft', .5), (2.5, 6.3, 62, 'soft', .5), (3.2, 6.2, 65, 'flute', .5), (3.9, 6.2, 69, 'flute', .55), (4.5, 6.1, 74, 'oboe', .4)]; dry = np.zeros((N, 2))
+    for a in enumerate(keys):
+        for at, x, l, r in ring(a): e = min(N, at + len(x)); dry[at:e, 0] += x[:e - at] * l; dry[at:e, 1] += x[:e - at] * r
+    y = voice(place(dry, 1.0, .28))[:11 * SR]; y *= .6 / np.abs(y).max(); y[-3 * SR:] *= np.linspace(1, 0, 3 * SR)[:, None] ** 2; out = os.path.join(HERE, '../../assets/music/opening.mp3')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return 'opening', len(keys), os.path.getsize(out)
+
+
 if __name__ == '__main__':
     for d in sorted(glob.glob(os.path.join(PIPES, '*8')) + glob.glob(os.path.join(PIPES, '*2'))): RANKS[os.path.basename(d)] = [Pipe(f) for f in sorted(glob.glob(d + '/*.wav'))]
+    print(*opening())
     with ProcessPoolExecutor(3) as ex:
         for r in ex.map(layer, ['calm', 'drive', 'full']): print(*r)

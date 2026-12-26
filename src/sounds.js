@@ -1,4 +1,4 @@
-// Every sound in the game except the music and the voices of the owl and the lions, written as a small recipe of oscillators, filtered noise and grains.
+// Every sound in the game except the music, the menu and the voices of the owl and the lions, written as a small recipe of oscillators, filtered noise and grains.
 // They are rendered once at start-up into audio buffers, so there is nothing to download.
 // Envelopes are lists of [seconds, value] points joined by exponential curves.
 
@@ -145,7 +145,6 @@ const LOOPS = {
   bile: [3, 0.40, (k) => { k.grains({ rate: 38, f: [180, 800], len: [0.015, 0.05], noise: 0, bend: 0.5, gain: 0.7 }); k.hiss('bandpass', 700, 0.8, 0.22); k.hiss('lowpass', 200, 0.7, 0.8, { brown: true }); }],
   rush: [5, 0.42, (k) => { k.hiss('bandpass', 640, 0.5, 0.6); k.hiss('lowpass', 420, 0.6, 1.2, { brown: true }); }],
   wind: [14, 0.16, (k) => { for (const [f, q, g, w] of [[260, 1.6, 0.9, 0.11], [520, 3, 0.4, 0.17], [900, 5, 0.12, 0.23]]) { const a = k.gain(g * 0.6), b = k.filter('bandpass', f, q, a), l = k.ac.createOscillator(); l.frequency.value = w; l.connect(k.gain(g * 0.4, a.gain)); l.connect(k.gain(f * 0.35, b.frequency)); l.start(); k.hiss('allpass', 1000, 0.7, 1.6, { to: b }); } }, 2],
-  drone: [16, 0.17, (k, side) => { const f = k.filter('lowpass', 340, 0.7), d = side ? 0.13 : -0.13; for (const [q, g] of [[36.7, 0.5], [55, 0.4], [73.4, 0.3], [87.3, 0.13], [110, 0.10]]) k.tone(q + d, g, { type: 'sawtooth', to: f, wob: [0.12 + q * 0.001, 0.35] }); }, 2],
 };
 
 const FADE = 0.6;                                                        // seconds of a loop's tail folded back over its start
