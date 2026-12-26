@@ -12,7 +12,7 @@ const VOICES = {
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
   lion: { size: 1, rate: 1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite', chip: 'jade' },
-  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', spit: 'fireShot' },
+  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', poof: 'glassBreak', spit: 'fireShot' },
   greatlion: { size: 2.6, rate: 0.78, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite' },
 };
 
@@ -137,7 +137,7 @@ export class Audio {
     if (fresh) {
       if (s === 'wake') { say('crumble'); if (as.wake) say('wake', { delay: 0.5 }); } else if (s === 'slam') say('growl'); else if (s === 'aim') say('screech'); else if (s === 'dive') say('wing', { rate: 1.3 }); else if (s === 'pounce') say('lionRoar');
       else if (s === 'land') say('stomp', { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) say('grunt', { gain: 1.2 }); else if (s === 'dead') say('groan');
-      else if (s === 'gone') { if (w.state === 'dead') say('poof', { wet: 0.5, gain: 1.6 }); } else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
+      else if (s === 'gone') { if (w.state === 'dead') { say('poof', { wet: 0.5, gain: 1.6 }); if (as.crash) say('crash', { wet: 0.5, gain: 0.6, rate: 1.3 }); } } else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
     }
     // only the giant lion does these
     if (fresh) { if (s === 'stir') say('crumble', { gain: 0.9, rate: 1.1 }); else if (s === 'paw') say('growl', { gain: 1.1 }); else if (s === 'charge') say('roar', { gain: 0.9 }); else if (s === 'daze') { say('slam', { rate: 1.4, wet: 0.5 }); say('crumble', { gain: 0.7, rate: 1.5 }); } else if (s === 'spit' && as.size) say('roar', { gain: 0.8 }); }

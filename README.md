@@ -108,7 +108,7 @@ Each kill gets a moment of its own, during which the player stays in control (`s
 
 ## The smaller enemies
 
-Eight small statues stand in the crypt in two groups. Twelve stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most three attack at the same time. A beaten enemy keeps moving the way it was going and then goes up in a puff of smoke, which drifts on with it (`src/poof.js`). The glass knights and the stained glass ghost shatter instead, and their shards fly on the same way until they slide to rest or meet a wall.
+Eight small statues stand in the crypt in two groups. Twelve stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most three attack at the same time. A beaten enemy keeps moving the way it was going and then goes up in a puff of smoke, which drifts on with it (`src/poof.js`). The glass knights, the stained glass ghost and the chandelier spiders shatter instead, and their shards fly on the same way until they slide to rest or meet a wall.
 
 | Enemy | Health | What it does |
 | --- | --- | --- |

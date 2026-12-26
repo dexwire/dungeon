@@ -9,7 +9,7 @@ import { flameMesh } from './glow.js';
  * When the owl comes near it shakes, falls, unfolds and gives chase. It is built by code and has no animation clips: the legs plant their own feet.
  */
 const SMALL = {
-  boss: false, hp: 6, pace: 0.85, scale: 0.80, size: 0.55, wakeRange: 8.5, near: 1.7, body: 0.75, tall: 1.1, poise: 3, dust: 0.45, smoke: [[0.44, 0.33, 0.20], [0.34, 0.27, 0.22], [0.52, 0.42, 0.28]], end: 0.35, gone: 14, fx: 'fire',
+  boss: false, hp: 6, pace: 0.85, scale: 0.80, size: 0.55, wakeRange: 8.5, near: 1.7, body: 0.75, tall: 1.1, poise: 3, dust: 0.45, end: 0.35, gone: 14, fx: 'fire',
   tint: [1, 1, 1], dead: '0.80, 0.62, 0.40', edge: 0.35, heat: [0.9, 0.4, 0.1], gait: {}, ledge: 0, dodge: 0.3, hop: 2.2,
   walk: 2.2, run: 4.6, turn: 6, crush: { damage: 10, radius: 1.5 },        // crush: standing under one as it lands
   swipe: { damage: 7, reach: 2.2, arc: 0.9, from: 2.2 }, pounce: { damage: 10, reach: 1.1, from: [2.8, 6], air: 0.5 },
@@ -24,27 +24,35 @@ const FEMUR = 1.0, TIBIA = 1.32, HIP = 0.24, DROP = 1.28, TALL = 0.80, G = 22;  
 const LEGS = Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) * Math.PI / 4, front = Math.cos(a); return { a, foot: v3(Math.sin(a) * 1.62, 0, front * 1.55 + Math.sign(front) * 0.12) }; });      // clockwise from ahead
 const FOLD = [0.10, -2.02], CURL = [0.95, -2.75];                       // hip and knee as a chandelier, and when it dies
 const BRASS = [0.44, 0.23, 0.065], DULL = [0.12, 0.068, 0.032], IRON = [0.03, 0.028, 0.034], TALLOW = [1.0, 0.88, 0.66], AMBER = [1.15, 0.33, 0.045], CLEAR = [0.62, 0.52, 0.44], EYE = [1.9, 0.07, 0.03];
+const GLINT = [[1.5, 1.2, 0.9], [0.5, 0.35, 0.2]];
 const DURATION = { Wake: 1, Taunt: 1.1, Hop: 0.55, Hit: 0.45, Land: 0.35, Swipe: 0.75, Spit: 1.15, Walk: 1, Fly: 1, Perch: 1, Idle: 1 };
 
 // ---------------------------------------------------------------- the model: one metal and one crystal piece, shared by all of them
 let model = null;
 function build() {
   const names = ['chest', 'head', 'tail0', 'stem', 'mouth_socket', ...LEGS.flatMap((_, i) => [`thigh${i}`, `shin${i}`, `cup${i}`])], metal = [], glass = [];
-  const put = (list, geo, colour, bone) => { const g = geo.index ? geo.toNonIndexed() : geo; if (list === glass) g.computeVertexNormals(); const n = g.attributes.position.count, out = new THREE.BufferGeometry(); out.setAttribute('position', g.attributes.position); out.setAttribute('normal', g.attributes.normal); out.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => colour).flat(), 3)); out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(Array.from({ length: n }, () => [names.indexOf(bone), 0, 0, 0]).flat(), 4)); out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(Array.from({ length: n }, () => [1, 0, 0, 0]).flat(), 4)); list.push(out); };
+  // cut: how a part breaks when the spider does, a name for the piece that the point [x, y, z] belongs to; without one it stays whole
+  const put = (list, geo, colour, bone, cut = () => 0) => {
+    const g = geo.index ? geo.toNonIndexed() : geo; if (list === glass) g.computeVertexNormals(); const p = g.attributes.position, n = p.count, out = new THREE.BufferGeometry(), fill = (k, w, type, f) => { const a = new type(n * w); for (let i = 0; i < n; i++) a.set(f(i), i * w); out.setAttribute(k, new THREE.BufferAttribute(a, w)); }, bits = new Map(), of = [];
+    for (let i = 0; i < n; i += 3) { const c = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3), key = cut(...c); let b = bits.get(key); if (!b) bits.set(key, b = { sum: [0, 0, 0], n: 0, seed: [Math.random(), Math.random(), Math.random()] }); c.forEach((x, k) => { b.sum[k] += x; }); b.n++; of.push(b); }
+    out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [names.indexOf(bone), 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
+    fill('mid', 3, Float32Array, (i) => { const b = of[Math.floor(i / 3)]; return b.sum.map((x) => x / b.n); }); fill('seed', 3, Float32Array, (i) => of[Math.floor(i / 3)].seed); list.push(out);
+  };
+  const wedge = (n, tall = 9) => (x, y, z) => `${Math.floor((Math.atan2(z, x) / 6.2832 + 1) * n)} ${Math.round(y / tall)}`, along = (l) => (x) => Math.floor(x / l), level = (l) => (x, y) => Math.floor(y / l);
   const lathe = (pts, seg = 14) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg), gem = (r, h) => lathe([[0, -h * 0.62], [r, 0], [r * 0.55, h * 0.26], [0, h * 0.38]], 6);
-  put(metal, lathe([[0, -0.20], [0.16, -0.20], [0.24, -0.12], [0.33, -0.04], [0.33, 0.05], [0.25, 0.10], [0.27, 0.15], [0.17, 0.22], [0, 0.24]], 20), BRASS, 'chest'); put(metal, new THREE.TorusGeometry(0.32, 0.035, 6, 24).rotateX(Math.PI / 2), DULL, 'chest');
-  put(metal, lathe([[0, 0], [0.12, 0], [0.09, 0.08], [0.05, 0.14], [0.13, 0.26], [0.13, 0.32], [0.05, 0.42], [0.04, 0.52], [0.08, 0.58], [0.03, 0.66], [0, 0.68]], 12), BRASS, 'stem'); put(metal, new THREE.TorusGeometry(0.07, 0.02, 6, 14).translate(0, 0.74, 0), IRON, 'stem');
+  put(metal, lathe([[0, -0.20], [0.16, -0.20], [0.24, -0.12], [0.33, -0.04], [0.33, 0.05], [0.25, 0.10], [0.27, 0.15], [0.17, 0.22], [0, 0.24]], 20), BRASS, 'chest', wedge(5, 0.2)); put(metal, new THREE.TorusGeometry(0.32, 0.035, 6, 24).rotateX(Math.PI / 2), DULL, 'chest', wedge(4));
+  put(metal, lathe([[0, 0], [0.12, 0], [0.09, 0.08], [0.05, 0.14], [0.13, 0.26], [0.13, 0.32], [0.05, 0.42], [0.04, 0.52], [0.08, 0.58], [0.03, 0.66], [0, 0.68]], 12), BRASS, 'stem', level(0.24)); put(metal, new THREE.TorusGeometry(0.07, 0.02, 6, 14).translate(0, 0.74, 0), IRON, 'stem');
   // the abdomen: a cut drop in a cage of brass
-  put(glass, lathe([[0, -1.08], [0.13, -0.92], [0.34, -0.66], [0.41, -0.46], [0.33, -0.22], [0.15, -0.08], [0, -0.06]], 9), AMBER, 'tail0'); put(metal, new THREE.TorusGeometry(0.42, 0.028, 6, 24).rotateX(Math.PI / 2).translate(0, -0.46, 0), BRASS, 'tail0'); put(metal, lathe([[0, 0.02], [0.17, 0], [0.19, -0.08], [0.12, -0.13], [0, -0.14]], 12), BRASS, 'tail0');
-  for (let i = 0; i < 6; i++) put(metal, sweep([[0.10, -0.06], [0.36, -0.22], [0.44, -0.46], [0.37, -0.68], [0.16, -0.95], [0.02, -1.13]].map(([r, y]) => v3(Math.cos(i * 1.0472) * r, y, Math.sin(i * 1.0472) * r)), 0.018, v3(-Math.sin(i * 1.0472), 0, Math.cos(i * 1.0472)), 4), BRASS, 'tail0'); put(glass, gem(0.07, 0.2).translate(0, -1.2, 0), CLEAR, 'tail0');
+  put(glass, lathe([[0, -1.08], [0.13, -0.92], [0.34, -0.66], [0.41, -0.46], [0.33, -0.22], [0.15, -0.08], [0, -0.06]], 9), AMBER, 'tail0', wedge(9, 0.24)); put(metal, new THREE.TorusGeometry(0.42, 0.028, 6, 24).rotateX(Math.PI / 2).translate(0, -0.46, 0), BRASS, 'tail0', wedge(5)); put(metal, lathe([[0, 0.02], [0.17, 0], [0.19, -0.08], [0.12, -0.13], [0, -0.14]], 12), BRASS, 'tail0');
+  for (let i = 0; i < 6; i++) put(metal, sweep([[0.10, -0.06], [0.36, -0.22], [0.44, -0.46], [0.37, -0.68], [0.16, -0.95], [0.02, -1.13]].map(([r, y]) => v3(Math.cos(i * 1.0472) * r, y, Math.sin(i * 1.0472) * r)), 0.018, v3(-Math.sin(i * 1.0472), 0, Math.cos(i * 1.0472)), 4), BRASS, 'tail0', level(0.5)); put(glass, gem(0.07, 0.2).translate(0, -1.2, 0), CLEAR, 'tail0');
   // the head: a brass mask with eight eyes and two fangs
-  put(metal, new THREE.SphereGeometry(0.21, 14, 10).scale(1, 0.82, 1.05).translate(0, 0, 0.14), DULL, 'head'); put(metal, new THREE.TorusGeometry(0.17, 0.022, 5, 16, Math.PI).translate(0, 0.02, 0.24), BRASS, 'head');
+  put(metal, new THREE.SphereGeometry(0.21, 14, 10).scale(1, 0.82, 1.05).translate(0, 0, 0.14), DULL, 'head', wedge(4, 0.2)); put(metal, new THREE.TorusGeometry(0.17, 0.022, 5, 16, Math.PI).translate(0, 0.02, 0.24), BRASS, 'head');
   for (const s of [-1, 1]) { for (const [x, y, z, r] of [[0.065, 0.045, 0.345, 0.050], [0.145, 0.065, 0.285, 0.036], [0.05, 0.125, 0.300, 0.028], [0.185, 0.0, 0.225, 0.026]]) put(glass, new THREE.IcosahedronGeometry(r, 1).translate(s * x, y, z), EYE, 'head'); const f = new THREE.ConeGeometry(0.045, 0.30, 6).rotateX(Math.PI - 0.35).translate(s * 0.085, -0.20, 0.32); put(metal, f, IRON, 'head'); put(metal, new THREE.SphereGeometry(0.07, 8, 6).translate(s * 0.085, -0.07, 0.29), BRASS, 'head'); }
   // each leg along x: a scrolled arm, a blade below the knee, and the candle that stays upright on it
   LEGS.forEach((_, i) => {
-    const T = `thigh${i}`, S = `shin${i}`, U = `cup${i}`; put(metal, sweep([[0, 0], [0.22, -0.10], [0.45, -0.17], [0.68, -0.14], [0.86, -0.06], [1.0, 0]].map(([x, y]) => v3(x, y, 0)), 0.046, v3(0, 0, 1), 7), BRASS, T); put(metal, new THREE.SphereGeometry(0.08, 8, 6), DULL, T); put(metal, new THREE.TorusGeometry(0.10, 0.02, 5, 14, 5).translate(0.50, -0.04, 0), DULL, T); put(metal, new THREE.TorusGeometry(0.065, 0.016, 5, 12, 5).translate(0.76, 0.02, 0), DULL, T);
-    put(metal, new THREE.SphereGeometry(0.072, 8, 6), BRASS, S); put(metal, lathe([[0, 0], [0.055, 0.04], [0.035, 0.12], [0.062, 0.26], [0.045, 0.60], [0.022, 1.05], [0, TIBIA]], 6).rotateZ(-Math.PI / 2), DULL, S); put(metal, new THREE.TorusGeometry(0.062, 0.016, 5, 12).rotateY(Math.PI / 2).translate(0.27, 0, 0), BRASS, S); put(glass, gem(0.05, 0.17).rotateZ(Math.PI / 2).translate(0.44, -0.08, 0), CLEAR, S);
-    put(metal, lathe([[0, 0.02], [0.05, 0.03], [0.05, 0.07], [0.17, 0.10], [0.19, 0.15], [0.17, 0.14], [0.05, 0.11], [0, 0.11]], 12), BRASS, U); put(metal, new THREE.CylinderGeometry(0.036, 0.042, 0.27, 8).translate(0, 0.24, 0), TALLOW, U); for (let j = 0; j < 4; j++) put(glass, gem(0.028, 0.15).translate(Math.cos(j * 1.571 + 0.4) * 0.17, 0.02, Math.sin(j * 1.571 + 0.4) * 0.17), CLEAR, U);
+    const T = `thigh${i}`, S = `shin${i}`, U = `cup${i}`; put(metal, sweep([[0, 0], [0.22, -0.10], [0.45, -0.17], [0.68, -0.14], [0.86, -0.06], [1.0, 0]].map(([x, y]) => v3(x, y, 0)), 0.046, v3(0, 0, 1), 7), BRASS, T, along(0.36)); put(metal, new THREE.SphereGeometry(0.08, 8, 6), DULL, T); put(metal, new THREE.TorusGeometry(0.10, 0.02, 5, 14, 5).translate(0.50, -0.04, 0), DULL, T); put(metal, new THREE.TorusGeometry(0.065, 0.016, 5, 12, 5).translate(0.76, 0.02, 0), DULL, T);
+    put(metal, new THREE.SphereGeometry(0.072, 8, 6), BRASS, S); put(metal, lathe([[0, 0], [0.055, 0.04], [0.035, 0.12], [0.062, 0.26], [0.045, 0.60], [0.022, 1.05], [0, TIBIA]], 6).rotateZ(-Math.PI / 2), DULL, S, along(0.45)); put(metal, new THREE.TorusGeometry(0.062, 0.016, 5, 12).rotateY(Math.PI / 2).translate(0.27, 0, 0), BRASS, S); put(glass, gem(0.05, 0.17).rotateZ(Math.PI / 2).translate(0.44, -0.08, 0), CLEAR, S);
+    put(metal, lathe([[0, 0.02], [0.05, 0.03], [0.05, 0.07], [0.17, 0.10], [0.19, 0.15], [0.17, 0.14], [0.05, 0.11], [0, 0.11]], 12), BRASS, U, wedge(3)); put(metal, new THREE.CylinderGeometry(0.036, 0.042, 0.27, 8, 2).translate(0, 0.24, 0), TALLOW, U, level(0.24)); for (let j = 0; j < 4; j++) put(glass, gem(0.028, 0.15).translate(Math.cos(j * 1.571 + 0.4) * 0.17, 0.02, Math.sin(j * 1.571 + 0.4) * 0.17), CLEAR, U);
   });
   return { names, metal: mergeGeometries(metal), glass: mergeGeometries(glass) };
 }
@@ -52,12 +60,31 @@ function build() {
 /** A chain hanging l metres down from its own top. */
 function chain(l) { const n = Math.ceil(l / 0.15); return mergeGeometries(Array.from({ length: n }, (_, i) => new THREE.TorusGeometry(0.075, 0.018, 4, 8).scale(0.62, 1.2, 1).rotateY(i % 2 ? Math.PI / 2 : 0).translate(0, -(i + 0.5) / n * l, 0))); }
 
+/** Lets a material fly apart. broke: seconds since then. heart: the middle of the burst. carry: how the spider was moving, which its pieces go on with. stop: how far they get before a wall. */
+function brittle(m, u) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${key} brittle`;
+  m.onBeforeCompile = (s) => {
+    base(s); Object.assign(s.uniforms, { broke: u.broke, heart: u.heart, carry: u.carry, stop: u.stop });
+    s.vertexShader = `attribute vec3 mid, seed; uniform float broke, stop; uniform vec3 heart, carry; vec3 spin(vec3 p, vec3 k, float a){ return p*cos(a)+cross(k,p)*sin(a)+k*dot(k,p)*(1.-cos(a)); }\n${s.vertexShader}`.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      if(broke>0.){
+        vec3 m=(modelMatrix*(bindMatrixInverse*(boneMatX*(bindMatrix*vec4(mid,1.))))).xyz, o=(modelMatrix*vec4(transformed,1.)).xyz-m, k=normalize(seed-.5+vec3(.01));
+        vec3 v=normalize(m-heart+k*.35)*(1.+3.2*seed.x)+vec3(k.x*1.4,1.2+2.6*seed.y+carry.y,k.z*1.4);
+        // down to the floor, one short bounce, and then it slides to rest
+        float y0=max(0.,m.y-.05), hit=sqrt(v.y*v.y+22.*y0), land=(v.y+hit)/11., up=min(3.,hit*.34), rest=land+up/5.5, t=min(broke,rest), b=clamp(broke-land,0.,up/5.5), f=min(broke,land);
+        float y=min(m.y,.05)+y0+v.y*f-5.5*f*f+up*b-5.5*b*b, slide=(1.-exp(-5.*max(0.,broke-rest)))/5.;
+        float go=(t+slide)*(.75+.45*seed.z), far=length(carry.xz)*go; m.xz+=v.xz*(t+slide*.5)*.8; if(far>0.) m.xz+=carry.xz*go*min(1.,stop*(.7+.3*seed.x)/far); m.y=y;
+        float turn=(t+slide*.6)*(5.+9.*seed.z); o=spin(o,k,turn)*(1.-smoothstep(4.2+seed.x,5.4+seed.x,broke)); vec3 w=m+o; w.y=max(w.y,.02);
+        transformed=(inverse(modelMatrix)*vec4(w,1.)).xyz; vNormal=normalize((viewMatrix*vec4(spin(inverseTransformDirection(vNormal,viewMatrix),k,turn),0.)).xyz);
+      }`);
+  };
+}
+
 /** A body in the shape Gargoyle expects from a loaded model. */
 function body() {
   model ??= build(); const bones = model.names.map((n) => { const b = new THREE.Bone(); b.name = n; return b; }), get = (n) => bones[model.names.indexOf(n)], scene = new THREE.Group(); scene.add(get('chest')); for (const n of ['head', 'tail0', 'stem']) get('chest').add(get(n)); get('head').add(get('mouth_socket'));
   get('head').position.set(0, -0.02, 0.24); get('mouth_socket').position.set(0, -0.12, 0.35); get('tail0').position.set(0, -0.12, 0); get('stem').position.set(0, 0.2, 0);
   LEGS.forEach(({ a }, i) => { const t = get(`thigh${i}`); t.position.set(Math.sin(a) * HIP, 0, Math.cos(a) * HIP); t.rotation.order = 'YXZ'; get('chest').add(t); for (const n of ['shin', 'cup']) { const b = get(n + i); b.position.x = FEMUR; t.add(b); } });
-  const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: 0.9, roughness: 0.34 }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1 });
+  const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: 0.9, roughness: 0.34, side: THREE.DoubleSide }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide });
   for (const [g, m] of [[model.metal, metal], [model.glass, glass]]) { const s = new THREE.SkinnedMesh(g, m); s.bind(skeleton, new THREE.Matrix4()); scene.add(s); } return { scene, animations: [] };
 }
 
@@ -67,6 +94,7 @@ export class Spider extends Gargoyle {
   constructor(world, at, large, lamp) {
     super(body(), null, { ...(large ? LARGE : SMALL), home: at }, world); this.group.name = 'spider'; this.lamp = lamp; Object.assign(this.dur, DURATION); this.clock = { Walk: 0, Fly: 0 }; this.w = {};
     this.glow.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float face = clamp(dot(normalize(vViewPosition), normal), 0., 1.); outgoingLight = (outgoingLight - totalEmissiveRadiance) * .3 + (totalEmissiveRadiance * vColor.rgb) * (.18 + .82 * pow(face, 2.2)) + vec3(.40, .20, .10) * pow(1. - face, 3.) * totalEmissiveRadiance;\n#include <opaque_fragment>').replace('#include <emissivemap_fragment>', ''); }; this.glow.customProgramCacheKey = () => 'lustre';
+    Object.assign(this.u, { broke: { value: 0 }, heart: { value: v3(0, 0, 0) }, carry: { value: v3(0, 0, 0) }, stop: { value: 0 } }); for (const m of this.meshes) brittle(m.material, this.u);
     this.feet = LEGS.map(() => ({ p: v3(0, 0, 0), from: v3(0, 0, 0), to: v3(0, 0, 0), t: 1 })); this.legs = LEGS.map((_, i) => ({ thigh: this.bones[`thigh${i}`], shin: this.bones[`shin${i}`], cup: this.bones[`cup${i}`] }));
     this.px = { value: 1 }; this.flames = flameMesh(LEGS.map(() => [0, 0, 0, 1.5 * this.c.scale]), { time: world.uniforms.time }, this.px); this.flames.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage); this.group.add(this.flames);
     this.thread = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 1, 5).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xb9b4c4 })); this.thread.frustumCulled = false; this.group.add(this.thread);
@@ -81,7 +109,7 @@ export class Spider extends Gargoyle {
   }
 
   reset() {
-    if (!this.ready) return; super.reset(); this.position.y = this.up - DROP * this.c.scale; this.u.stone.value = 0; this.open = this.curl = this.flare = this.twitch = this.stabbing = this.crouch = this.snap = 0; this.lit = 1; this.wait = 0; this.staged = false; this.embers = 0.5 + Math.random() * 2; this.fallen = false; this.rocking = 0.3 + Math.random() * 0.5; this.thread.visible = this.ring.visible = false; this.chain.scale.y = 1; this.flames.visible = true; this._pose(1 / 60);
+    if (!this.ready) return; super.reset(); this.broken = false; this.u.broke.value = 0; this.position.y = this.up - DROP * this.c.scale; this.u.stone.value = 0; this.open = this.curl = this.flare = this.twitch = this.stabbing = this.crouch = this.snap = 0; this.lit = 1; this.wait = 0; this.staged = false; this.embers = 0.5 + Math.random() * 2; this.fallen = false; this.rocking = 0.3 + Math.random() * 0.5; this.thread.visible = this.ring.visible = false; this.chain.scale.y = 1; this.flames.visible = true; this._pose(1 / 60);
   }
 
   seal(on) { super.seal(on); if (!on && this.state === 'statue') this.target.dead = 0; }
@@ -152,16 +180,25 @@ export class Spider extends Gargoyle {
     if (s === 'land') { this.open = Math.min(1, this.open + 3 * dt); if (this.st > D.Land && this.open === 1) this._stalk(0.8 + Math.random()); return [0, 0]; }
     if (s === 'dead') {
       this.curl = smoothstep(this.st, 0, 0.32); this.lit = 1 - smoothstep(this.st, 0.05, 0.35);
-      if (this.st > c.end) { this._poof(fx); this._go('gone', null); } return [0, 0];
+      if (this.st > c.end) { this._shatter(fx); this._go('gone', null); } return [0, 0];
     }
     return super._act(dt, o);                                             // hopping, showing off, being hurt and lying in pieces are the same as the others'
   }
+
+  /** Flies to pieces, which go on the way it was moving as far as there is room. They lie there for a while after it is gone. */
+  _shatter(fx) {
+    const u = this.u, v = this.vel, at = this.at('chest', u.heart.value), l = Math.hypot(v.x, v.z), far = l * 1.6 + 1, s = this.c.scale; this.broken = true; u.broke.value = 1e-3; u.carry.value.copy(v);
+    u.stop.value = l > 0.1 ? Math.max(0, far * this.world.solids.sight(at, this._v[1].set(at.x + v.x / l * far, at.y, at.z + v.z / l * far)) - 0.3) : 0; fx.kick = Math.max(fx.kick, 0.3 * s);
+    for (let i = 0; i < 46 * s * fx.rich; i++) { const a = Math.random() * 6.283, q = (1.5 + Math.random() * 4) * s, [hot, cool] = i % 3 ? [this.K.hot, this.K.cool] : GLINT; fx.sparks.add(at.x + rand(0.4) * s, at.y + rand(0.4) * s, at.z + rand(0.4) * s, Math.cos(a) * q + v.x, rand(3) + 2 + v.y * 0.5, Math.sin(a) * q + v.z, 0.4 + Math.random() * 0.7, 0.05, hot, cool, { drag: 1.2, rise: -8 }); }
+  }
+
+  _cull(camera, dist) { super._cull(camera, dist); if (this.broken) for (const m of this.meshes) { m.visible = true; m.castShadow = false; } }      // the pieces are spread wide, and their shadow would still be the whole spider's
 
   /** Once unfolded it shows off for the cutscene: rears up with fire in its jaws. */
   _launch() { if (this.staged) this._go('taunt', 'Taunt'); else this._stalk(0.4 + Math.random() * 0.6); }
 
   update(dt, hero, fx, solids, camera) {
-    const was = this.state; super.update(dt, hero, fx, solids, camera); if (this.state === 'hit' && was !== 'hit') this.stabbing = 0;
+    const was = this.state; super.update(dt, hero, fx, solids, camera); if (this.broken) { this.u.broke.value = Math.max(1e-3, this.st); this.glow.emissiveIntensity = 0.3 + 0.7 * Math.exp(-1.5 * this.st); if (this.st > 6.5) { this.broken = false; this.root.visible = false; } } if (this.state === 'hit' && was !== 'hit') this.stabbing = 0;
     const warn = this.state === 'aim' || (this.state === 'drop' && !this.done), p = this.position, y = this._v[4]; this.ring.visible = warn; if (warn) { this.ring.position.x = p.x; this.ring.position.z = p.z; this.ring.scale.setScalar(this.c.crush.radius); this.ring.material.uniforms.k.value = this.state === 'drop' ? 1 : clamp(this.lock / this.c.web.warn, 0, 1); }
     this.thread.visible = this.state === 'climb' || this.state === 'aim'; if (this.thread.visible) { this.at('stem', y); this.thread.position.copy(y); this.thread.scale.y = Math.max(0.1, solids.ceiling(p.x, p.z) - y.y); }
     if (this.snap > 0) { this.snap = Math.max(0, this.snap - dt * 0.5); this.chain.scale.y = 1 - 0.28 * smoothstep(1 - this.snap, 0, 0.06) + 0.10 * Math.sin(this.snap * 60) * this.snap ** 3; this.chain.rotation.set(0.22 * Math.sin(this.t * 4) * this.snap, 0, 0.28 * Math.sin(this.t * 4.6) * this.snap); }
@@ -216,6 +253,6 @@ export class Spider extends Gargoyle {
       if (this.curl) { p1 = lerp(p1, CURL[0], this.curl); p2 = lerp(p2, CURL[1], this.curl); } if (this.twitch && open < 1) { const w = this.twitch * (1 - open) * Math.sin(this.t * 31 + i * 2.4) * (this.state === 'wake' || (i * 5 + Math.floor(this.t / 3)) % 8 < 3 ? 1 : 0); p1 += 0.10 * w; p2 += 0.28 * w; }
       l.thigh.rotation.set(0, yaw, p1); l.shin.rotation.z = p2; l.cup.rotation.z = -p1 * (1 - this.curl * 0.6);
     });
-    this.root.updateMatrixWorld(true); this.at('chest', this.target.pos); const life = this.lit * (1 + 0.12 * Math.sin(this.t * 9) + 0.8 * this.flare); this.glow.emissiveIntensity = 1.0 * life; this.u.fire.value = life * open;
+    this.root.updateMatrixWorld(true); this.at('chest', this.target.pos); const life = this.lit * (1 + 0.12 * Math.sin(this.t * 9) + 0.8 * this.flare); this.glow.emissiveIntensity = this.state === 'dead' ? 1 : life; this.u.fire.value = life * open;
   }
 }
