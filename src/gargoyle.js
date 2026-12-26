@@ -4,8 +4,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KINDS } from './effects.js';
 
 export const FOE = {
-  hp: 44, scale: 1.12, home: [-2.7, 10.4], ledge: 0.9,                  // where he perches, and how high
-  wakeRange: 7.5, walk: 2.1, turn: 3.6, fly: 7, diveSpeed: 17,
+  hp: 44, scale: 1.12, home: [0, 74], ledge: 0.9,                  // where he perches, and how high
+  wakeRange: 22, walk: 2.1, turn: 3.6, fly: 7, diveSpeed: 17,
   swipe: { damage: 12, reach: 3.0, arc: 1.15 }, slam: { damage: 22, radius: 3.9 }, dive: { damage: 20, reach: 1.7 }, spit: { damage: 14, radius: 1.5, speed: 11 },
   poise: 6,                                                             // damage in quick succession that makes him flinch
   gone: 14,                                                             // seconds before a new statue takes the plinth
@@ -73,7 +73,7 @@ export class Gargoyle {
       for (let i = 0; i < p.count; i++) { const n = Math.sin(p.getX(i) * 7.1 + y * 9) * Math.cos(p.getZ(i) * 6.3) * 0.022; p.setXYZ(i, p.getX(i) * (1 + n), p.getY(i) + n * 0.5, p.getZ(i) * (1 - n)); }
       b.computeVertexNormals(); const m = new THREE.Mesh(b, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m);
     }
-    g.position.set(x, 0, z); this.homeYaw = Math.atan2(-x, -z); g.rotation.y = this.homeYaw; this.group.add(g); this.solid = [x, z, 1.55];
+    g.position.set(x, 0, z); this.homeYaw = Math.atan2(-x, -z); g.rotation.y = this.homeYaw; this.group.add(g); this.solid = [x, z, 1.55, 1.3];
   }
 
   _rubble() {
@@ -174,8 +174,7 @@ export class Gargoyle {
     if (air) p.addScaledVector(this.vel, dt); else if (this.awake) { p.x += Math.sin(this.heading) * this.speed * dt; p.z += Math.cos(this.heading) * this.speed * dt; }
     if (air) p.y = Math.max(0, p.y);
     if (this.awake && this.state !== 'wake') {
-      const R = Math.hypot(p.x, p.z); if (R > 40) { p.x *= 40 / R; p.z *= 40 / R; }
-      if (p.y < 4) for (const [x, z, r] of solids) { if (p.y > 1.2 && x === this.solid[0]) continue; const a = p.x - x, b = p.z - z, l = Math.hypot(a, b), q = r + 0.45; if (l < q && l > 0) { p.x = x + a / l * q; p.z = z + b / l * q; } }
+      solids.resolve(p, { r: 0.95, h: 2.6, skip: p.y > 1.2 ? this.solid : null });
       // he is solid too
       const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (Math.abs(h.y - p.y) < 1.9 && l < 1.05 && l > 0 && alive) { h.x = p.x + a / l * 1.05; h.z = p.z + b / l * 1.05; }
     }
@@ -213,7 +212,7 @@ export class Gargoyle {
       if (s.age < 0.9 && !hero.down) { a.subVectors(b, s.p).normalize().multiplyScalar(FOE.spit.speed); s.v.lerp(a, 1 - Math.exp(-1.5 * dt)); }     // bends a little, so a dash beats it
       s.p.addScaledVector(s.v, dt); fx.frameBalls.push(['bile', s.p.clone(), 0.24, 1]);
       for (let i = 0; i < 3; i++) fx.sparks.add(s.p.x + rand(0.08), s.p.y + rand(0.08), s.p.z + rand(0.08), rand(0.8), rand(0.8), rand(0.8), 0.3 + Math.random() * 0.4, 0.17, K.hot, K.cool, { rise: 1.2, grow: 0.5 });
-      if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || solids.some(([x, z, r]) => Math.hypot(s.p.x - x, s.p.z - z) < r - 0.45 && s.p.y < (x === this.solid[0] ? 1 : 4))) {
+      if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || solids.hits(s.p)) {
         s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode('bile', s.p, FOE.spit.radius, false, 0); this._strike(hero, fx, FOE.spit.damage, () => near < FOE.spit.radius, s.p);
       }
     }

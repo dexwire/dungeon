@@ -16,9 +16,10 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Glide on or off, in the air (on the ground it holds the run) | L3 | T |
 | Dash, eight directions with the stick | X | Q |
 | Swoop into a purple ground smash (in the air) | B | E |
-| Fire sweep: a quarter ring rolls out ahead | LB | 1 |
-| Call lightning down in front | RB | 2 |
+| Fire sweep: a quarter ring rolls out at the target, without turning | LB | 1 |
+| Call lightning down on a target near by, or in front; works in the air | RB | 2 |
 | Purple blast (large area) | LB + RB | 3 |
+| Purple homing shot | Charge LT and RT together, then let go | Hold F and G |
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |
 | Portrait camera | View | C |
@@ -32,9 +33,22 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
+## The cathedral
+
+The map is built by code when the game starts; there is no model file. It is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
+
+| File | Does |
+|---|---|
+| `src/cathedral.js` | Layout (`PLAN`), stonework, lighting shader, candles, banners and wall collision |
+| `src/glass.js` | Paints the stained glass and banners |
+| `src/solids.js` | What stops the owl, enemies, missiles and the camera |
+| `src/world.js` | Sky, storm, character lights, and the enemy starting spots in `spawns` |
+
+The building casts no real shadows. Its shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
+
 ## The gargoyle
 
-He sits on the plinth ahead of the start as a statue, and wakes when the owl comes close or hits him. All of the owl's attacks work on him.
+He sits on a plinth below the apse windows as a statue, and wakes when the owl comes close or hits him. All of the owl's attacks work on him.
 
 | His move | Answer |
 |---|---|
@@ -47,16 +61,20 @@ Enough damage in a row makes him flinch, or knocks him out of the sky. At zero h
 
 ## Sound
 
-There are no audio files. `src/sounds.js` holds a short recipe for every sound, rendered in the browser at start-up; the second number in each is its loudness. `src/audio.js` watches the owl, the gargoyle and the effects each frame and decides what to play, so the game code itself never mentions sound. Browsers stay silent until the first click, tap or key press, and some do not count controller buttons, so a note appears when that is needed.
+`src/sounds.js` holds a short recipe for every sound, rendered in the browser at start-up; the second number in each is its loudness. `src/audio.js` watches the owl, the gargoyle and the effects each frame and decides what to play, so the game code itself never mentions sound.
+
+The music is one 16-bar piece in three layers that play in step: `calm` (organ and a far choir), `drive` (strings and drums) and `full` (choir, brass and great drums). `audio.js` brings them in for exploring, a fight and the boss. The notes are in `tools/music/score.js`; `node tools/music/build.js` renders them to `assets/music` (needs Playwright and ffmpeg).
+
+Browsers stay silent until the first click, tap or key press, and some do not count controller buttons, so a note appears when that is needed.
 
 ## Run locally
 
 Any static server works: `python3 -m http.server` and open http://localhost:8000. There is no build step.
-`?quality=low` or `?quality=high` picks the 2K or 4K hero.
+`?quality=low` or `?quality=high` picks the lighter or fuller version.
 
 ## The hero model
 
-`assets/owl.glb` (4K) and `assets/owl-lite.glb` (2K) are standard glTF: skinned mesh, PBR textures, metres, Y up, facing +Z.
+`assets/owl.glb` (2K) and `assets/owl-lite.glb` (1K) are standard glTF: skinned mesh, PBR textures, metres, Y up, facing +Z.
 
 - They use WebP textures and meshopt compression, so a DCC tool may need those glTF extensions. The build below also writes an uncompressed `raw.glb`.
 - Body, wing, aiming-arm and blink clips each key only their own bones, so they can be layered.

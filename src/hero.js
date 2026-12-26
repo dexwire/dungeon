@@ -19,7 +19,8 @@ export const TUNE = {
   launchUp: 11, launchHigh: 17,                                         // take-off speeds, about 5 m and 12 m up
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
   chord: 0.16,                                                          // both bumpers within this window = the big blast
-  shotCooldown: 0.24,
+  shotCooldown: 0.24, fuse: 0.85,                                       // both triggers charged past this share become one purple shot
+  boltReach: 11, boltAhead: 4.6,                                        // called lightning lands on a target this near, else this far ahead
   health: 100, regen: 5, regenWait: 6,                                  // heals this much a second once left alone
   mercy: 0.7, knock: 7,                                                 // safe time after a hit; how hard it shoves
 };
@@ -61,7 +62,7 @@ export class Hero {
       if (!o.isMesh) return;
       o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
       const m = o.material;
-      for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8;
+      for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4;
       if (m.normalMap) { m.normalScale.setScalar(0.7); painterly(m); }
       if (m.name === 'Feathers') { m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.envMapIntensity = 0.7; m.color.setRGB(0.84, 1.0, 1.04); }
       if (m.name === 'Eyes') this.eyes = m;
@@ -195,6 +196,7 @@ export class Hero {
     this.focusYaw = ctl.focus ? Math.atan2(ctl.focus.x - p.x, ctl.focus.z - p.z) : null;      // with the camera on a target he squares up to it at rest, and dashes around it
     let face = null, rate = this.gliding ? 3.2 : 10;
     if (this.dash) { face = this.dash.face; rate = 16; } else if (mag > 0.03) face = this.backing ? this.heading : ang; else if (charging) face = ctl.camYaw; else if (this.focusYaw !== null && !this.gliding && !this.swoop && !this.down) face = this.focusYaw;
+    if (charging && this.burst.kind !== 'both' && ctl.target && !this.dash) { face = Math.atan2(ctl.target.x - p.x, ctl.target.z - p.z); rate = 14; }      // squares up to what he is about to hit
     if (aiming && !this.dash) { const q = ctl.target ? Math.atan2(ctl.target.x - p.x, ctl.target.z - p.z) : ctl.camYaw; if (face === null || Math.abs(wrap(q - face)) > 0.9) { face = q; rate = 12; } }
     const err = face === null ? 0 : wrap(face - this.heading);
     this.heading = wrap(this.heading + err * (1 - Math.exp(-rate * dt))); this.turn = damp(this.turn, clamp(err, -1, 1), 7, dt);
@@ -257,6 +259,7 @@ export class Hero {
     const sw = this.swoop, near = sw && !sw.hit ? clamp(1 - (this.position.y - 0.25) / 1.3, 0, 1) : 0;
     w.dive = sw && !sw.hit ? damp(w.dive ?? 0, 1, 14, dt) : 0; const smashW = sw?.hit ? Math.min(1, (D.Smash - sw.t) / 0.15) : near, smashT = sw?.hit ? sw.t : 0;
     const airT = (this.flying ? 0.55 + 0.18 * Math.sin(this.beat * 6.283 + 0.6) : clamp(0.5 - this.vy / 9, 0, 1)) * D.Air;
+    this._fuse();
     // hits rock him back; at zero health he drops to one knee
     this.downW = damp(this.downW, this.down && this.grounded ? 1 : 0, 7, dt); const hurtW = this._d || this.down ? 0 : clamp(1 - this.hurtT / 0.4, 0, 1) * 0.85;
     const la = this.launch, launchW = la ? Math.min(1, la.real / 0.09, (1 - la.t) / 0.22) : 0, launchT = la ? (la.t + (la.let || la.t < LAUNCH[0] ? 0 : 0.008 * la.power * (Math.sin(this.t * 60) - 1))) * D.Launch : 0;
@@ -281,6 +284,14 @@ export class Hero {
     for (const n in A) if (!hit[n]) A[n].setEffectiveWeight(0);
     this.mixer.update(0); this.root.updateMatrixWorld(true);
     this._steer(ctl);
+  }
+
+  /** Both arms drawn back and charged: the next release throws one purple shot from between the hands. */
+  _fuse() {
+    const { L, R } = this.aim, was = this.fused; this.primed = false;
+    if (L.held && R.held) { this.fused = Math.min(L.draw, R.draw) >= TUNE.fuse; this.primed = this.fused && !was; }
+    else if (this.fused && (L.held || R.held)) { for (const a of [L, R]) { a.power = 1; if (a.held) { a.held = false; a.pending = true; } } }
+    else if (!L.pending && !R.pending) this.fused = false;
   }
 
   /** Tap: the arm snaps straight and fires. Hold: it draws back and charges, then shoots forward on release. */
@@ -335,15 +346,17 @@ export class Hero {
       if (charge && ((b.kind === 'fire' && sd === 'L') || (b.kind === 'bolt' && sd === 'R'))) fx.charge(b.kind, palm, charge, 0.12);
       const a = this.aim[sd], kind = sd === 'L' ? 'fire' : 'bolt', la = this.launch;
       if (la && !la.fired) fx.charge(la.power === 1 ? 'both' : kind, palm, 0.35 + 0.65 * la.power, 0.10 + 0.07 * la.power);
-      if (a.held || a.pending) fx.charge(kind, palm, 0.3 + 0.7 * a.draw, 0.06 + 0.12 * a.draw);
-      if (a.fire) { this.fired = kind; fx.shoot(kind, palm, v[1].subVectors(ctl.aimPoint, palm).normalize(), ctl.targetRef, a.power); }
+      if (a.held || a.pending) fx.charge(this.fused ? 'both' : kind, palm, 0.3 + 0.7 * a.draw, 0.06 + 0.12 * a.draw);
+      if (a.fire && !this.fused) { this.fired = kind; fx.shoot(kind, palm, v[1].subVectors(ctl.aimPoint, palm).normalize(), ctl.targetRef, a.power); }
+      else if (a.fire && sd === 'R') { this.fired = 'both'; this.at('cast_socket_L', v[1]).add(palm).multiplyScalar(0.5); fx.shoot('both', v[1], v[2].subVectors(ctl.aimPoint, v[1]).normalize(), ctl.targetRef, 1); }
     }
     const fwd = v[4].set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
     if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
     if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.smite(p.clone(), 'both', 6.5); }
     if (sw && !sw.hit) { const f = this.at('hand_R', v[0]).clone(); fx.charge('both', f, Math.min(1, sw.t * 2.5), 0.15); for (const n of ['p1_L', 'p1_R', 's3_L', 's3_R']) bolts.bolt(this.at(n, v[1]), f, { color: PURPLE, width: 0.006, jag: 0.2, depth: 5, seed: tick + n.charCodeAt(1) + (n[3] === 'L' ? 9 : 0), power: 0.9, forks: 1 }); }
     if (sw?.hit && sw.t < 0.8) for (let i = 0; i < 4; i++) { const a = tick * 1.9 + i * 1.571, f = this.at('middle1_R', v[0]); f.y = 0.05; bolts.bolt(f, v[1].set(f.x + Math.cos(a) * 1.6, 0.03, f.z + Math.sin(a) * 1.6), { color: PURPLE, width: 0.008, jag: 0.2, depth: 5, seed: tick + i * 9, power: 1 - sw.t, forks: 2 }); }
-    const front = v[5].copy(this.position).addScaledVector(fwd, 4.6).setY(0).clone();
+    const front = v[5].copy(this.position).addScaledVector(fwd, TUNE.boltAhead).setY(0).clone(), T = ctl.target;
+    if (T && Math.hypot(T.x - this.position.x, T.z - this.position.z) < TUNE.boltReach) front.set(T.x, 0, T.z);
     if (charge && b.kind === 'bolt') fx.omen(this.at('cast_socket_R', v[0]), front, charge);
     const la = this.launch;
     if (this.launched) fx.geyser(...['L', 'R'].map((s) => { const q = this.at(`cast_socket_${s}`, new THREE.Vector3()); return q.setY(0.15); }), this.launched === 'both');
@@ -353,7 +366,7 @@ export class Hero {
       if (kind !== 'fire') for (let i = 0; i < 2; i++) bolts.bolt(q, v[1].set(q.x + Math.sin(tick * 2.3 + i * 3) * 0.5, Math.max(0.03, q.y - 3.2), q.z + Math.cos(tick * 1.7 + i * 2) * 0.5), { color: K.color, width: 0.010, jag: 0.16, depth: 5, seed: tick + i * 21, power: k, forks: 2 });
     }
     if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius, true);
-    else if (this.burstFired === 'fire') fx.wave(this.at('chest', v[0]).clone(), this.heading, this.position.y);
+    else if (this.burstFired === 'fire') { const t = ctl.target, p = this.at('chest', v[0]).clone(); fx.wave(p, t ? Math.atan2(t.x - p.x, t.z - p.z) : this.heading, this.position.y, t); }
     else if (this.burstFired) fx.smite(front);
     // purple charge spilling from the gem across the chest, blue-violet to one arm and ember to the other
     const gem = this.at('gem_socket', v[0]), chest = v[2].copy(gem); chest.y -= 0.17;

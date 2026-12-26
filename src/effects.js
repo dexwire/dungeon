@@ -92,10 +92,12 @@ export class Effects {
   }
 
   /** Quarter ring of fire rolling out from the hero. */
-  wave(from, heading, floor) {
+  /** Rolls out along the heading it is given and never turns; aimed at a target, it climbs or falls toward its height and carries as far as it needs to. */
+  wave(from, heading, floor, target = null) {
     const mesh = this.waveMeshes.find((m) => !m.visible); if (!mesh) return;
     mesh.visible = true; mesh.position.set(from.x, floor + 1.15, from.z); mesh.rotation.y = heading;
-    this.waves.push({ mesh, heading, t: 0, life: 0.95, hit: new Set(), p: mesh.position }); this.kick = Math.max(this.kick, 0.7);
+    const y = floor + 1.15, d = target ? Math.max(1, Math.hypot(target.x - from.x, target.z - from.z)) : 0, reach = Math.min(16, Math.max(10, d + 1.5));
+    this.waves.push({ mesh, heading, y, slope: target ? Math.max(-1.5, Math.min(1.5, (target.y - y) / d)) : 0, reach, t: 0, life: 0.95 * Math.sqrt(reach / 10), hit: new Set(), p: mesh.position }); this.kick = Math.max(this.kick, 0.7);
   }
 
   /** Sky answering the raised hand, and the mark where it will land. */
@@ -107,7 +109,8 @@ export class Effects {
 
   smite(spot, kind = 'bolt', radius = 4.2) {
     this.strikes.push({ kind, p: spot.clone(), t: 0, life: 0.62, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, 1, kind === 'both');
-    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + (t.size ?? 0)) this._hurt(t, KINDS[kind].damage, kind);
+    // the bolt passes through anything in the air above the spot on its way down
+    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + (t.size ?? 0)) { this.explode(kind, t.pos, 1.3, false, 0); this._hurt(t, KINDS[kind].damage, kind); }
   }
 
   /** The ground launch: fire and lightning side by side under the hands, or one purple blast once charged. */
@@ -190,7 +193,7 @@ export class Effects {
       this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + radius * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
-    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + (t.size ?? 0)) this._hurt(t, big ? K.damage : damage, kind);
+    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + (t.size ?? 0)) this._hurt(t, big ? Math.max(K.damage, damage) : damage, kind);
   }
 
   _hurt(t, dmg, kind) {
@@ -223,12 +226,12 @@ export class Effects {
       const steps = 3;
       for (let i = 0; i < steps; i++) { const k = i / steps, x = prev.x + (s.p.x - prev.x) * k, y = prev.y + (s.p.y - prev.y) * k, z = prev.z + (s.p.z - prev.z) * k; this.sparks.add(x + rand(0.05), y + rand(0.05), z + rand(0.05), rand(0.7), rand(0.7), rand(0.7), 0.22 + Math.random() * 0.3, (s.kind === 'fire' ? 0.17 : 0.10) * (1 + 0.7 * s.power), K.hot, K.cool, { rise: s.kind === 'fire' ? 2 : 0 }); }
       if (s.ball) { this._dress(s.ball, s.kind, 0.15 + 0.17 * s.power, 1.2 - 0.45 * s.power, 0); s.ball.position.copy(s.p); }
-      if (s.kind === 'bolt') {
+      if (s.kind !== 'fire') {
         for (let i = 0; i < 5; i++) this.bolts.bolt(s.p, this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(0.38 + 0.6 * s.power).add(s.p), { color: K.color, width: 0.005, jag: 0.35, depth: 3, seed: tick + i * 7, power: 1.2, forks: 0 });
         this.bolts.bolt(s.p, this._a.copy(s.v).multiplyScalar(-0.075).add(s.p), { color: K.color, width: 0.010, jag: 0.22, depth: 4, seed: tick, power: 1.2, forks: 2 });
       }
       const near = s.target && s.p.distanceTo(s.target.pos) < (s.target.size ?? 0.55) + sp * dt * 0.5, wall = solids.hits(s.p);
-      if (near || wall || s.p.y < 0.05 || s.age > 2.6) { s.done = true; s.p.y = Math.max(0.1, s.p.y); if (s.ball) s.ball.visible = false; this.explode(s.kind, s.p, 1.1 + 2.1 * s.power, false, 1 + Math.round(2 * s.power)); this.kick = Math.max(this.kick, 0.3 + 0.7 * s.power); }
+      if (near || wall || s.p.y < 0.05 || s.age > 2.6) { s.done = true; s.p.y = Math.max(0.1, s.p.y); if (s.ball) s.ball.visible = false; if (s.kind === 'both') this.explode('both', s.p, 4.6, true, 7); else this.explode(s.kind, s.p, 1.1 + 2.1 * s.power, false, 1 + Math.round(2 * s.power)); this.kick = Math.max(this.kick, 0.3 + 0.7 * s.power); }
     }
     this.shots = this.shots.filter((s) => !s.done);
     for (const b of this.blasts) {
@@ -247,7 +250,7 @@ export class Effects {
     }
     this.blasts = this.blasts.filter((b) => !b.done);
     for (const w of this.waves) {
-      w.t += dt; const k = Math.min(1, w.t / w.life), r = 0.8 + 9.2 * (1 - Math.pow(1 - k, 1.7)), u = w.mesh.material.uniforms; u.r.value = r; u.k.value = k; u.t.value = this.t; w.r = r;
+      w.t += dt; const k = Math.min(1, w.t / w.life), r = 0.8 + (w.reach - 0.8) * (1 - Math.pow(1 - k, 1.7)), u = w.mesh.material.uniforms; w.p.y = Math.max(1.15, w.y + w.slope * r); u.r.value = r; u.k.value = k; u.t.value = this.t; w.r = r;
       for (let i = 0; i < 9; i++) { const a = w.heading + rand(0.76), q = r - Math.random() * 0.8; this.sparks.add(w.p.x + Math.sin(a) * q, w.p.y - 0.9 + Math.random(), w.p.z + Math.cos(a) * q, Math.sin(a) * 4, 0.6 + Math.random() * 1.8, Math.cos(a) * 4, 0.3 + Math.random() * 0.5, i % 3 ? 0.20 : 0.05, KINDS.fire.hot, KINDS.fire.cool, { rise: 2.5, drag: 2.5, grow: i % 3 ? 0.9 : 0 }); }
       for (const t of this.targets) {
         if (t.dead > 0 || w.hit.has(t)) continue; const dx = t.pos.x - w.p.x, dz = t.pos.z - w.p.z, d = Math.hypot(dx, dz), off = Math.atan2(Math.sin(Math.atan2(dx, dz) - w.heading), Math.cos(Math.atan2(dx, dz) - w.heading));
