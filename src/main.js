@@ -13,6 +13,7 @@ import { Gargoyle, FOE } from './gargoyle.js';
 import { Guards } from './guards.js';
 import { Ghost, GHOST } from './ghost.js';
 import { YARD } from './yard.js';
+import { Scenes } from './scenes.js';
 import { Audio } from './audio.js';
 
 const q = new URLSearchParams(location.search);
@@ -40,6 +41,7 @@ const bolts = new Lightning(scene);
 const fx = new Effects(scene, bolts);
 const input = new Input(canvas);
 const audio = new Audio();
+const scenes = new Scenes($('#film'), { calm, off: q.get('scenes') === '0' });
 
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: devicePixelRatio > 1.4 ? 2 : 4 });
 const composer = new EffectComposer(renderer, target);
@@ -76,6 +78,7 @@ const hints = $('#hints');
 function showHints(device, name = '') {
   const set = device !== 'gamepad' ? 'keyboard' : /054c|dualshock|dualsense|playstation|wireless controller/i.test(name) && !/xbox/i.test(name) ? 'ps' : /057e|nintendo|joy-con|pro controller/i.test(name) ? 'nintendo' : 'xbox';
   hints.replaceChildren(...HINTS[set].map(([k, t]) => { const s = document.createElement('span'), b = document.createElement('kbd'); b.textContent = k; s.append(b, t); return s; }));
+  $('#film kbd').textContent = HINTS[set].find(([, t]) => t.startsWith('Jump'))[0]; $('#film kbd').hidden = device === 'touch';
   hints.className = device === 'gamepad' ? 'pad' : '';
   hints.hidden = device === 'touch'; $('#touch').hidden = device !== 'touch';
 }
@@ -107,7 +110,7 @@ function lockOn(hero, dt) {
 
 function updateCamera(dt, hero, t) {
   const p = hero.root.position, lk = input.look, moving = hero.speed > 0.05;
-  if (film.on) { camera.position.copy(film.from); film.on = false; }      // carry on from where it stood behind the owl
+  scenes.release(camera);                                       // carry on from where it stood behind the owl
   if (input.pressed('portrait')) cam.portrait = cam.portrait ? 0 : 1;
   if (input.pressed('focus')) {
     if (cam.portrait) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; cam.focus = true; } else cam.focus = !cam.focus;
@@ -160,13 +163,11 @@ function updateCamera(dt, hero, t) {
   const k = 1 - Math.exp(-(slow ? 30 : 14) * dt);
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
   world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
+  const look = scenes.frame(camera, cam.look), star = scenes.now?.half ?? foe;
+  if (scenes.fixed && star) { cam.portrait = cam.blend = 0; cam.yaw = Math.atan2(star.position.x - p.x, star.position.z - p.z); cam.pitch = 0.1; }      // by the time the game has the camera back it faces the boss
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
-  if (ghost.entering) {                                         // the great window, while the ghost comes out of it
-    ghost.shot(p, film); if (film.w > 0) { film.on = true; film.from.copy(camera.position); camera.position.lerp(film.eye, film.w); camera.position.y += 2.5 * Math.sin(film.w * Math.PI); film.look.lerpVectors(cam.look, film.look, film.w); }
-    if (film.w === 1) { cam.portrait = 0; cam.yaw = Math.atan2(ghost.position.x - p.x, ghost.position.z - p.z); cam.pitch = 0.1; }
-  }
-  camera.lookAt(film.on ? film.look : cam.look);
+  camera.lookAt(look);
   const fov = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
   if (Math.abs(fov - camera.fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
 }
@@ -176,13 +177,13 @@ let time = 0, last = 0, slowFrames = 0;
 const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst', 'glide'];
 const aimPoint = new THREE.Vector3();
 let foe = null, guards = null;                                            // the boss, and the enemies of the level the owl is in
-const ghost = new Ghost(world, GHOST, { fire: YARD.flame }), film = { on: false, w: 0, eye: new THREE.Vector3(), look: new THREE.Vector3(), from: new THREE.Vector3() };      // the half-boss of the yard, and the camera's part in his entrance
+const ghost = new Ghost(world, GHOST, { fire: YARD.flame });              // the half-boss of the yard
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
 const hud = { hp: $('#hp'), foe: $('#foe'), left: $('#left'), hurt: $('#hurt'), fade: $('#fade') };
 function updateHud(hero) {
   hud.hp.hidden = !foe; hud.hp.querySelector('b').style.transform = `scaleX(${hero.hp / TUNE.health})`; hud.hp.classList.toggle('low', hero.hp < 30);
-  hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6); hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : 0;
+  hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6); hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : scenes.veil;
   const glass = world.level === 'yard' && (ghost.target.awake || (ghost.state === 'dead' && ghost.st < 2.4)); if (glass !== hud.glass) { hud.glass = glass; hud.foe.classList.toggle('glass', glass); hud.foe.querySelector('span').textContent = glass ? 'Stained glass ghost' : 'Gargoyle'; }
   hud.foe.classList.toggle('on', glass || (!!foe && (foe.awake || foe.state === 'dead'))); if (glass || foe) hud.foe.querySelector('b').style.transform = `scaleX(${glass ? ghost.target.hp / GHOST.hp : foe.target.hp / FOE.hp})`;
   const n = guards?.left ?? 0, doorsOpen = world.level === 'yard' && world.doors.want > 0, shown = guards && (guards.quiet < 3 || (!n && world.level === 'yard' && ghost.state === 'glass')); if (shown || doorsOpen) hud.left.textContent = n ? `${n} guardian${n > 1 ? 's' : ''} left` : world.level === 'yard' ? (doorsOpen ? 'The cathedral doors are open' : 'Something stirs in the great window') : 'The gargoyle stirs'; hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !glass && !ghost.entering);
@@ -201,11 +202,13 @@ function advance(hero) {
 }
 function step(hero, dt) {
   time += dt;
-  input.airborne = !hero.grounded; input.update(dt);
+  const device = input.device; input.airborne = !hero.grounded; input.update(dt);
   if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
   $('#wake').hidden = !audio.padWake(input.padDown, dt);
   if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); if (world.level === 'yard') ghost.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
-  if (ghost.entering) { if (ghost.st > 0.8 && ACTS.some((a) => input.pressed(a))) ghost.skip(); input.still(); }      // any attack or jump button cuts his entrance short
+  // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
+  const skip = ACTS.some((a) => input.pressed(a)) && device === input.device;
+  if (scenes.update(dt, { level: world.level, hero, guards, foe: world.level === 'hall' ? foe : null, half: world.level === 'yard' ? ghost : null, solids: world.solids }, skip)) input.still();
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
@@ -222,7 +225,7 @@ function step(hero, dt) {
   if (input.pressed('dash') && hero.startDash(dir)) input.rumble(0.55, 0.3, 200);
   if (input.pressed('swoop')) { if (hero.grounded) hero.startLaunch(); else if (hero.startSwoop()) input.rumble(0.2, 0.5, 220); }
   const target = fx.pick(camera, hero.position);
-  fx.hideReticle = cam.blend > 0.4;
+  fx.hideReticle = cam.blend > 0.4 || scenes.on;
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
   const ctl = { jumpHeld: input.held('jump'), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') }, burstHeld: { fire: input.held('fireBurst'), bolt: input.held('boltBurst'), both: input.held('bothBurst') || (input.held('fireBurst') && input.held('boltBurst')) } };
@@ -268,7 +271,7 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
     if (q.get('level') === 'ghost') crews.yard.clear();
   }).catch((e) => { console.error('The small enemies did not load.', e); if (!guards) enterLevel('hall'), hero.revive(world.start); });
   const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || world.doors.want > 0; foe = g; }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, audio, get foe() { return foe; }, get guards() { return guards; }, ghost, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  if (debug) window.game = { ready, audio, scenes, get foe() { return foe; }, get guards() { return guards; }, ghost, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));
