@@ -394,6 +394,15 @@ export class Hero {
     const an = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)); turnBone(this.bones.head, id.clone().slerp(q, k * 0.8 * Math.min(1, 0.9 / Math.max(an, 0.01))));
   }
 
+  /** What the circle on the target should look like: the attack being wound up or let go this moment, and how charged it is. Combined ones are half and half until they turn purple. */
+  _mark() {
+    const { L, R } = this.aim, b = this.burst, la = this.launch, sw = this.swoop, l = L.held || L.pending || L.fire, r = R.held || R.pending || R.fire, mix = (p) => [p === 1 ? 'both' : 'twin', p];
+    if (sw && !sw.hit) return mix(sw.power); if (la && !la.fired) return mix(la.power);
+    if (b && (!b.fired || this.burstFired)) return b.kind === 'both' ? mix(b.power) : [b.kind, b.power];
+    if (this.fused) return ['both', 1]; if (l && r) return ['twin', Math.min(L.draw, R.draw)];
+    return l ? ['fire', L.draw] : r ? ['bolt', R.draw] : null;
+  }
+
   launchKind(side) { return (this.launch ?? this.swoop)?.power === 1 ? 'both' : side === 'L' ? 'fire' : 'bolt'; }
 
   // ---------------------------------------------------------------- energy
@@ -424,6 +433,7 @@ export class Hero {
       if (a.fire && !this.fused) { this.fired = kind; fx.shoot(kind, palm, v[1].subVectors(ctl.aimPoint, palm).normalize(), ctl.targetRef, a.power); }
       else if (a.fire && sd === 'R') { this.fired = 'both'; this.at('cast_socket_L', v[1]).add(palm).multiplyScalar(0.5); fx.shoot('both', v[1], v[2].subVectors(ctl.aimPoint, v[1]).normalize(), ctl.targetRef, 1); }
     }
+    const mark = this._mark(); if (mark) fx.reticle.show(...mark);
     this.cleansed = this.burstFired === 'both' && this.ails.any ? this.ails.clear() : null;
     for (const k of this.cleansed ?? Object.keys(this.ails.on)) {      // it clings to him, and flies off when he is cleansed
       const A = AILS[k], from = ['chest', 'forearm_L', 'forearm_R', 'spine', 'toes_L', 'toes_R'], r = () => Math.random() - 0.5, out = this.cleansed ? 9 : 0.6;
