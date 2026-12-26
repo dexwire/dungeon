@@ -51,7 +51,7 @@ const LEVELS = {
   ] },
 };
 const STIR = 1.5;                                                         // how long the gargoyle shakes on his plinth before he bursts out
-const BOSS = { kicker: 'Lord of the cathedral', name: 'The Gargoyle', title: [STIR + 1.1, 2.0], face: true, shots: [
+const BOSS = { name: 'The Gargoyle', title: [STIR + 1.1, 2.0], face: true, shots: [
   round(STIR + 0.3, boss, [0.55, 0.35], [2.9, 2.5], [1.2, 1.5], 1.6),
   round(2.3, boss, [-0.5, -0.35], [4.2, 5.6], [0.25, 0.5], 1.7),
   home(1.1, 1.3),
@@ -61,7 +61,7 @@ const HANG = 1.0;                                                         // how
 const near = (time, [d0, d1], [t0, t1], [y0, y1], at) => [time, (o, k) => {
   const e = o.now.star, [x, z] = e.c.home, s = e.c.scale, d = lerp(d0, d1, k), a = o.now.side + lerp(t0, t1, k) * o.now.lean; o.look.copy(e.target.pos); o.look.y += at * s; o.eye.set(clamp(x + Math.sin(a) * d, -9.4, 9.4), lerp(y0, y1, k), z + Math.cos(a) * d);
 }];
-const SPIDERS = { kicker: 'They were never lamps', name: 'The Chandelier Spiders', title: [3.3, 2.2], face: true, shots: [
+const SPIDERS = { name: 'The Chandelier Spiders', title: [3.3, 2.2], face: true, shots: [
   near(HANG + 0.55, [3.4, 2.7], [0.5, 0.35], [1.6, 1.9], 0),              // up at it as it shakes
   near(1.8, [4.6, 4.3], [0.55, 0.45], [0.9, 1.1], 0.1),                   // down it comes, and unfolds
   near(1.7, [3.6, 2.9], [0.3, 0.15], [0.9, 0.8], 0.15),                   // face to face, fire in its jaws
@@ -69,7 +69,7 @@ const SPIDERS = { kicker: 'They were never lamps', name: 'The Chandelier Spiders
 ] };
 /** The end of the game. The owl stands under the open roof while the sun comes up, and flies out. */
 const STAND = [0, 56], owl = (draw, y0, y1 = y0) => (o, k, g) => { const p = g.hero.position; draw(o, k); o.look.set(p.x, p.y + lerp(y0, y1, k), p.z); };
-const FINISH = { kicker: 'The gargoyle has fallen', name: 'The Night Is Over', title: [12.4, 4.4], finish: true, shots: [
+const FINISH = { name: 'The Night Is Over', title: [12.4, 4.4], finish: true, shots: [
   [3.6, (o, k, g) => {                                                    // his last moments, from the owl's side
     const p = g.foe.position; if (o.t < 0.05 || !o.side) { const a = Math.atan2(g.hero.position.x - p.x, g.hero.position.z - p.z) + 0.6; o.side = [Math.sin(a), Math.cos(a)]; }
     const d = lerp(6.4, 4.8, k); o.look.set(p.x, p.y + 1.3, p.z); o.eye.set(p.x + o.side[0] * d, p.y + lerp(1.0, 1.7, k), p.z + o.side[1] * d); const clear = g.solids.sight(o.look, o.eye); if (clear < 1) o.eye.sub(o.look).multiplyScalar(clear).add(o.look);
@@ -80,7 +80,7 @@ const FINISH = { kicker: 'The gargoyle has fallen', name: 'The Night Is Over', t
 ] };
 const FADE = 1.3;                                                         // seconds of darkness closing in at the very end
 /** The half-bosses, by the level they end. title: when their name appears, counted from the start of their entrance, and for how long. */
-const HALVES = { yard: { kicker: 'Keeper of the great window', name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { kicker: 'Guardian of the crypt', name: 'The Stone Lion', title: [2.5, 2.5] } };
+const HALVES = { yard: { name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { name: 'The Stone Lion', title: [2.5, 2.5] } };
 
 const COUNT = ['One', 'Two', 'Three', 'Four', 'Five'];
 
