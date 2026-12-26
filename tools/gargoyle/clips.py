@@ -10,7 +10,7 @@ M = np.diag([-1., 1, 1])
 RX, RY, RZ = (lambda a: rot(V(1, 0, 0), a)), (lambda a: rot(V(0, 1, 0), a)), (lambda a: rot(V(0, 0, 1), a))
 aim = lambda d0, o0, d1, o1: frame(d1, o1) @ frame(d0, o0).T
 OUT0, CURL = HF[:, 2], norm(np.cross(HF[:, 2], HF[:, 0]))
-WALK_T, WALK_SPEED = 39 / FPS, 1.55
+WALK_T, WALK_SPEED, SIDE_T, SIDE_SPEED = 39 / FPS, 1.55, .72, 1.9
 WD = [norm(WING[1] - WING[0]), norm(WING[2] - WING[1])] + [norm(WTIP[i] - WING[2]) for i in range(4)]
 FOLD = [unit(.46, .66, .34), unit(.10, .16, 1), unit(.22, .46, -1), unit(.12, .34, -1), unit(.02, .24, -1), unit(-.08, .14, -1)]
 
@@ -113,11 +113,17 @@ def blend(a, b, k):
     return p
 
 
+READY = ((.66, -.34, -.60), (.20, -.92, -.10), (.08, -.95, -.05), (.62, -.10, .70))
+
+
 def idle(t):
-    w = TAU * t; b = np.sin(w); p = Pose(); stance(p, .125 + .012 * b); p.torso(.30 + .03 * b, .05 * np.sin(w + 1), .02 * np.sin(w)); p.head(.10 * np.sin(w + .8), -.34 - .02 * b, .04 * np.sin(w), .22 + .10 * b)
-    for sd, o in (('L', 0), ('R', .9)):
-        p.arm(sd, [(1, HANG), (.10 * np.sin(w + o), ((.3, 0, .3), (.1, -.3, .3), (0, -.2, .2), (0, 0, 0)))], .42 + .12 * np.sin(w * 2 + o), .10, .05 + .04 * b)
-    p.tail(.02, 0, t, .16); p.wings(.62 + .03 * b, .03 * b, .0, 0, .12); return p
+    """Never at rest: rocks from foot to foot, rolls his shoulders, flexes his claws and lashes his tail."""
+    w = TAU * t; b = np.sin(2 * w); sway = np.sin(w); snap = smooth(.30, .36, t) * (1 - smooth(.62, .70, t)); p = Pose(); stance(p, .155 + .022 * b, .09, .13); p.hip = p.hip + V(.075 * sway, .02 * np.cos(w), 0)
+    p.leg('L', B0 + V(.09, -.13, 0), .16 * max(0, -sway), 0, .18); p.leg('R', B0 + V(.09, .13, 0), .16 * max(0, sway), 0, .24)
+    p.torso(.40 + .05 * b, .16 * np.sin(w + .5), .07 * sway, .03); p.head(-.16 * np.sin(w + .5) + .30 * snap, -.46 - .04 * b, .10 * np.sin(w + 1.1) - .12 * snap, .22 + .16 * b + .15 * snap)
+    for sd, o in (('L', 0), ('R', np.pi)):
+        k = .45 + .30 * np.sin(w + o); p.arm(sd, [(1 - k, HANG), (k, READY), (.12 * np.sin(2 * w + o), ((.4, 0, .3), (.1, -.3, .4), (0, -.2, .3), (0, 0, 0)))], .40 + .30 * np.sin(2 * w + o), .12, .06 + .09 * np.sin(w + o + .6))
+    p.tail(.03 + .05 * b, .10 * sway, t, .34); p.wings(.60 + .07 * np.sin(w + .8), .06 * b, .04 * sway, 0, .12); return p
 
 
 def roar(t):
@@ -137,7 +143,7 @@ def wake(t):
 
 def walk(t):
     w = TAU * t; st = .62; A = WALK_SPEED * st * WALK_T / 2; p = Pose(); ph = {}
-    p.hip = V(-.05 * np.sin(w - .3), -.02, -.165 - .035 * np.cos(2 * w + .4)); p.torso(.42, .17 * np.cos(w), .07 * np.sin(w - .3), .05); p.head(-.12 * np.cos(w), -.50 + .03 * np.cos(2 * w), 0, .16)
+    p.hip = V(-.05 * np.sin(w - .3), -.02, -.165 - .035 * np.cos(2 * w + .4)); p.torso(.44 + .05 * np.cos(2 * w), .24 * np.cos(w), .11 * np.sin(w - .3), .05); p.head(-.17 * np.cos(w), -.50 + .05 * np.cos(2 * w), .06 * np.sin(w), .18 + .06 * np.cos(2 * w))
     for sd, o in (('L', 0), ('R', .5)):
         q = (t + o) % 1
         if q < st:
@@ -147,7 +153,41 @@ def walk(t):
         p.leg(sd, B0 + V(.01, y, z), pit, toe, .12); ph[sd] = -y / A
     for sd in 'LR':
         s = -ph[sd]; p.arm(sd, [(1, HANG), (.38 * s, ((0, -1, .15), (0, -.8, .4), (0, -.7, .5), (0, 0, .2)))], .45, .08, .05)
-    p.tail(.05, 0, t, .20); p.wings(.68 + .03 * np.cos(2 * w), .05 * np.cos(2 * w), 0, 0, .12); return p
+    p.tail(.05, 0, t, .32); p.wings(.64 + .06 * np.cos(2 * w), .05 * np.cos(2 * w), 0, 0, .12); return p
+
+
+def side(sd):
+    """Quick crouched sidesteps with his claws up; sd is the side he moves to."""
+    def fn(t):
+        w = TAU * t; st = .56; A = SIDE_SPEED * st * SIDE_T / 2; sg = 1 if sd == 'L' else -1; p = Pose(); p.hip = V(sg * .03 * np.cos(w), -.02, -.20 + .035 * np.cos(2 * w))
+        for f, o in (('L', 0), ('R', .5)):
+            q = (t + o) % 1; way = sg if f == 'L' else -sg                   # offsets are mirrored for the right foot
+            if q < st: x, z, pit = A - 2 * A * q / st, 0, .22 * smooth(.7, 1, q / st)
+            else: k = (q - st) / (1 - st); x, z, pit = -A + 2 * A * smooth(0, 1, k), .13 * np.sin(np.pi * k), .30 * (1 - k)
+            p.leg(f, B0 + V(.13 + x * way, -.06 if f == 'L' else .06, z), pit, 0, .20)
+        p.torso(.44, .10 * np.sin(w), sg * (.10 + .04 * np.sin(2 * w))); p.head(-.08 * np.sin(w), -.50, -sg * .10, .30 + .08 * np.sin(2 * w))
+        for f, o in (('L', 0), ('R', np.pi)): p.arm(f, [(.25, HANG), (.75, READY), (.14 * np.sin(w + o), ((.5, 0, .4), (.1, -.3, .5), (0, 0, .3), (0, 0, 0)))], .35 + .15 * np.sin(w + o), .14, .10)
+        p.tail(.06, -sg * .35, t, .16); p.wings(.50 + .06 * np.cos(2 * w), .10 * np.cos(2 * w), 0, 0, .12); return p
+    return fn
+
+
+def hop(t):
+    """Springs away on one beat of his wings. Off the ground from about a quarter to three quarters."""
+    c = smooth(0, .16, t) * (1 - smooth(.20, .32, t)); a = smooth(.20, .34, t) * (1 - smooth(.62, .76, t)); g = smooth(.66, .78, t) * (1 - smooth(.80, 1, t)); p = Pose(); p.hip = V(0, .04 * a, -.15 - .20 * c - .20 * g + .03 * a)
+    p.leg('L', B0 + V(.08, -.12 - .10 * a, .16 * a), .55 * a, .4 * a, .18); p.leg('R', B0 + V(.08, .10 - .06 * a, .28 * a), .75 * a, .6 * a, .24)
+    p.torso(.38 + .20 * c - .10 * a + .24 * g, .12 * a, 0); p.head(0, -.42 - .16 * c - .20 * g, 0, .3 + .5 * a)
+    for sd in 'LR': p.arm(sd, [(.4 * (1 - a), HANG), (.6 * (1 - a), READY), (a, WIDE)], .35, .16, .14 * a)
+    p.tail(.05 + .30 * a, 0, 0, 0); p.wings(.62 - .60 * max(a, .5 * c), .75 * c - .55 * a + .15 * g, .10 * a, -.15 * a, .15); return p
+
+
+def taunt(t):
+    """Beats his chest twice, throws his arms and wings wide and bellows."""
+    k = smooth(0, .12, t) * (1 - smooth(.50, .58, t)); r = smooth(.52, .62, t) * (1 - smooth(.86, 1, t)); n = max(0, 1 - k - r); sh = r * .025 * np.sin(t * 170); bang = np.sin(np.clip(t / .50, 0, 1) * TAU * 2)
+    p = Pose(); stance(p, .155 + .03 * k * abs(bang) + .05 * r, .09 + .04 * r, .13); p.torso(.40 * n + .05 * k - .16 * r + sh, .22 * k * bang, 0, .03); p.head(sh, -.46 * n - .05 * k - .24 * r, sh, .25 + .25 * k + .8 * r)
+    beat = ((.42, -.50, -.72), (-.78, -.42, .02), (-.85, .05, .10), (.20, -.70, .60)); back = ((.80, -.45, .05), (.05, -.80, .55), (-.15, -.70, .60), (.40, -.30, .80)); wide = ((.88, .10, -.10), (.62, -.45, .45), (.50, -.45, .70), (.35, .30, .80))
+    for sd, o in (('L', 1), ('R', -1)):
+        q = .5 + .5 * o * bang; p.arm(sd, [(.5 * n, HANG), (.5 * n, READY), (k * q, beat), (k * (1 - q), back), (r, wide)], .40 + .8 * k - .1 * r, .10 + .14 * r, .12 * k + .12 * r)
+    p.tail(.05 + .14 * r, 0, t * 2, .22); p.wings(.60 * n + .34 * k + .02 * r, .10 * k * abs(bang) + .22 * r + sh * 2, .1 * r, .05 * r, .1); return p
 
 
 def fly(t):
@@ -216,8 +256,8 @@ def death(t):
     p.tail(.05, .7 * k, 0, 0); p.wings(.62 - .35 * a + .10 * k, .12 * a - .22 * k, 0, -.1 * k, .15); return p
 
 
-CLIPS = {'Perch': (perch, .5), 'Wake': (wake, 2.4), 'Idle': (idle, 3.0), 'Walk': (walk, WALK_T), 'Fly': (fly, 1.0), 'Dive': (dive, 1.0), 'Land': (land, .7), 'SwipeL': (swipe('L'), 1.05), 'SwipeR': (swipe('R'), 1.05), 'Slam': (slam, 1.6), 'Spit': (spit, 1.4), 'Hit': (hit, .55), 'Death': (death, 1.7)}
-LOOPS = {'Idle', 'Walk', 'Fly', 'Dive', 'Perch'}
+CLIPS = {'Perch': (perch, .5), 'Wake': (wake, 2.4), 'Idle': (idle, 3.0), 'Walk': (walk, WALK_T), 'SideL': (side('L'), SIDE_T), 'SideR': (side('R'), SIDE_T), 'Hop': (hop, .75), 'Taunt': (taunt, 1.8), 'Fly': (fly, 1.0), 'Dive': (dive, 1.0), 'Land': (land, .7), 'SwipeL': (swipe('L'), 1.05), 'SwipeR': (swipe('R'), 1.05), 'Slam': (slam, 1.6), 'Spit': (spit, 1.4), 'Hit': (hit, .55), 'Death': (death, 1.7)}
+LOOPS = {'Idle', 'Walk', 'SideL', 'SideR', 'Fly', 'Dive', 'Perch'}
 
 
 def armature(name='Gargoyle', bones=BONES):

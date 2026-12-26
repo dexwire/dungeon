@@ -54,7 +54,10 @@ def perch(t):
 
 
 def idle(t):
-    w = TAU * t; b = np.sin(w); p = Pose(); p.stand(.025, .04, .035 + .008 * b); p.torso(-.04 + .015 * b, .02 * b, .03 * np.sin(w + 1)); p.head(.10 * np.sin(w + .6), -.04 + .03 * b, .04 * np.sin(w), .45 + .2 * b); p.tail(0, 0, t, .14); return p
+    """Head low, rocking from paw to paw, one paw scraping the floor, tail lashing."""
+    w = TAU * t; b = np.sin(2 * w); sway = np.sin(w); lift = smooth(.55, .63, t) * (1 - smooth(.78, .88, t)); drag = smooth(.63, .80, t); p = Pose(); p.stand(.035, .05, .055 + .012 * b); p.hip = p.hip + V(.035 * sway, .015 * np.cos(w), 0)
+    p.torso(-.09 + .03 * b, .04 * b, .13 * np.sin(w + .4), .05 * sway); p.head(.16 * np.sin(w + .2), -.08 + .06 * b, .09 * np.sin(w + 1), .45 + .3 * b); p.tail(.05 * b, 0, t, .34)
+    p.fore('L', (.035, -.05 - .10 * lift + .16 * lift * drag, .06 * lift * (1 - drag)), .5 * lift * (1 - drag)); return p
 
 
 def roar(t):
@@ -77,7 +80,7 @@ def gait(t, T, speed, stance, order, lift, reach):
 
 def walk(t):
     """A low, heavy prowl."""
-    w = TAU * t; g = gait(t, WALK_T, WALK_SPEED, .62, (0, .5, .75, .25), .085, 0); p = Pose(); p.hip = V(.018 * np.sin(w), 0, -.06 + .010 * np.cos(2 * w)); p.torso(-.05 + .02 * np.sin(2 * w), .02, .10 * np.sin(w), .05 * np.sin(w + .5)); p.head(-.08 * np.sin(w), -.10 + .03 * np.sin(2 * w), .03 * np.sin(w), .35); p.tail(.05, 0, t, .20)
+    w = TAU * t; g = gait(t, WALK_T, WALK_SPEED, .62, (0, .5, .75, .25), .085, 0); p = Pose(); p.hip = V(.018 * np.sin(w), 0, -.06 + .010 * np.cos(2 * w)); p.torso(-.07 + .04 * np.sin(2 * w), .03 * np.sin(2 * w), .17 * np.sin(w), .09 * np.sin(w + .5)); p.head(-.13 * np.sin(w), -.13 + .06 * np.sin(2 * w), .07 * np.sin(w), .40 + .12 * np.sin(2 * w)); p.tail(.05, 0, t, .32)
     for sd, (y, z, c) in zip('LR', g[:2]): p.fore(sd, (0, y, z), .70 * c)
     for sd, (y, z, c) in zip('LR', g[2:]): p.hind(sd, (0, y, z), .45 * c, .35 * c)
     return p
@@ -89,6 +92,20 @@ def run(t):
     for sd, (y, z, c) in zip('LR', g[:2]): p.fore(sd, (0, y * .85, z), 1.1 * c)
     for sd, (y, z, c) in zip('LR', g[2:]): p.hind(sd, (.01, y * .85, z), .7 * c, .6 * c)
     return p
+
+
+def hop(t):
+    """Springs back off all fours. Off the ground from about a quarter to three quarters."""
+    c = smooth(0, .15, t) * (1 - smooth(.18, .30, t)); a = smooth(.18, .32, t) * (1 - smooth(.62, .75, t)); g = smooth(.66, .77, t) * (1 - smooth(.80, 1, t)); p = Pose(); p.hip = V(0, .05 * c - .04 * a, -.05 - .12 * c - .10 * g)
+    p.torso(-.12 * c + .20 * a - .10 * g, .10 * a, .10 * a); p.head(0, .14 * c + .02 * a, .08 * a, .4 + .5 * a); p.tail(-.2 * c + .35 * a, 0, t, .1)
+    for sd, o in (('L', 0), ('R', .04)): p.fore(sd, (.04, -.05 * c - .10 * a, (.17 - o) * a), .8 * a); p.hind(sd, (.04, .05 * c - .06 * a, (.10 + o) * a), .5 * a, .5 * a)
+    return p
+
+
+def taunt(t):
+    """Shakes out its mane, then plants its feet and roars."""
+    k = smooth(0, .10, t) * (1 - smooth(.40, .50, t)); r = smooth(.46, .58, t) * (1 - smooth(.86, 1, t)); s = k * np.sin(t * 62); sh = r * .02 * np.sin(t * 170); p = Pose(); p.stand(.05 + .02 * r, .06, .05 + .04 * r); p.hip = p.hip + V(.02 * s, .06 * r, 0)
+    p.torso(-.06 - .10 * r + sh, .08 * r, .12 * s, .06 * s); p.head(.30 * s + sh, -.14 * k + .26 * r, .42 * np.sin(t * 62 - .8) * k + sh, .35 + .85 * r); p.tail(-.18 * r, .25 * s, t * 2, .20); return p
 
 
 def bite(t):
@@ -124,7 +141,7 @@ def death(t):
     return p
 
 
-CLIPS = {'Perch': (perch, .5), 'Wake': (wake, 1.7), 'Idle': (idle, 2.6), 'Walk': (walk, WALK_T), 'Run': (run, RUN_T), 'Bite': (bite, .95), 'Pounce': (pounce, 1.1), 'Land': (land, .45), 'Hit': (hit, .5), 'Death': (death, 1.4)}
+CLIPS = {'Perch': (perch, .5), 'Wake': (wake, 1.7), 'Idle': (idle, 2.6), 'Walk': (walk, WALK_T), 'Run': (run, RUN_T), 'Hop': (hop, .6), 'Taunt': (taunt, 1.5), 'Bite': (bite, .95), 'Pounce': (pounce, 1.1), 'Land': (land, .45), 'Hit': (hit, .5), 'Death': (death, 1.4)}
 LOOPS = {'Idle', 'Walk', 'Run', 'Perch'}
 
 if __name__ == '__main__':

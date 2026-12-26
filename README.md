@@ -62,7 +62,9 @@ Twelve statues stand in the yard in three groups of four, some small and some mi
 | Middle-sized lion | 14 | As the small one, with more reach: bite 12, pounce 15 from up to 8 m |
 | Middle-sized gargoyle | 12 | Swipes (10), dives (13), and spits green fire from the air (9) |
 
-The big gargoyle cannot be hurt or woken until all eight in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight. Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+The big gargoyle cannot be hurt or woken until all eight in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight.
+
+Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 
 ## The gargoyle
 
