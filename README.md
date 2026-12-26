@@ -58,7 +58,7 @@ None of them casts real shadows. The shader works out candlelight, moonlight thr
 
 ## Cutscenes
 
-A short camera scene plays as each level begins and as each boss appears, once a visit. Any jump or attack button ends it, and so does the Skip button on screen. After the owl falls they are not repeated. They are listed in `src/scenes.js`: `LEVELS` holds the camera moves for each level, `BOSS` those for the gargoyle, and `HALVES` the names of the half-bosses, who bring their own camera (`shot` in `src/ghost.js`). `?scenes=0` leaves out all but the half-bosses' own.
+A short camera scene plays as each level begins and as each boss appears, once a visit. Any jump or attack button ends it, and so does the Skip button on screen. After the owl falls they are not repeated. They are listed in `src/scenes.js`: `LEVELS` holds the camera moves for each level, `BOSS` those for the gargoyle, and `HALVES` the names of the half-bosses, who bring their own camera (`shot` in `src/ghost.js` and `src/stonelion.js`). `?scenes=0` leaves out all but the half-bosses' own.
 
 ## The smaller enemies
 
