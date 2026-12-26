@@ -12,7 +12,7 @@ const VOICES = {
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
   lion: { size: 1, rate: 1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite', chip: 'jade' },
-  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', collapse: 'glassBreak', spit: 'fireShot' },
+  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', spit: 'fireShot' },
   greatlion: { size: 2.6, rate: 0.78, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite' },
 };
 
@@ -137,7 +137,7 @@ export class Audio {
     if (fresh) {
       if (s === 'wake') { say('crumble'); if (as.wake) say('wake', { delay: 0.5 }); } else if (s === 'slam') say('growl'); else if (s === 'aim') say('screech'); else if (s === 'dive') say('wing', { rate: 1.3 }); else if (s === 'pounce') say('lionRoar');
       else if (s === 'land') say('stomp', { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) say('grunt', { gain: 1.2 }); else if (s === 'dead') say('groan');
-      else if (s === 'gone') say('collapse', { wet: 0.5 }); else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
+      else if (s === 'gone') { if (w.state === 'dead') say('poof', { wet: 0.5, gain: 1.6 }); } else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
     }
     // only the giant lion does these
     if (fresh) { if (s === 'stir') say('crumble', { gain: 0.9, rate: 1.1 }); else if (s === 'paw') say('growl', { gain: 1.1 }); else if (s === 'charge') say('roar', { gain: 0.9 }); else if (s === 'daze') { say('slam', { rate: 1.4, wet: 0.5 }); say('crumble', { gain: 0.7, rate: 1.5 }); } else if (s === 'spit' && as.size) say('roar', { gain: 0.8 }); }
@@ -145,6 +145,7 @@ export class Audio {
     if (s === 'swipe' && f.st >= 0.30 * dur(f.clip) && (fresh || w.st < 0.30 * dur(f.clip))) say('swipe');
     if (as.crash) { if (fresh && s === 'climb') say('crumble', { rate: 1.3 }); if ((s === 'wake' || s === 'drop') && let_go) say('crash', { wet: 0.6 }); }      // a chandelier hitting the floor
     if (s === 'wake' && let_go && !as.wake) say('roar', { wet: 0.6 });
+    if (s === 'roar') { if (fresh) say('growl', { gain: 1.3, rate: 0.9 }); if (let_go) say('roar', { gain: 1.7, wet: 0.7, gap: 0 }); }
     if (s === 'taunt' && let_go) say('roar', { gain: 0.8, wet: 0.6 });
     if ((s === 'pounce' || s === 'hop') && let_go) this.play('swipe', p, { gain: s === 'hop' ? 0.6 : 1.1, rate: 0.85 });      // leaves the ground
     if (s !== 'hop' && w.state === 'hop' && f.awake) say('stomp', { gain: 1.3 });
@@ -169,7 +170,7 @@ export class Audio {
       else if (s === 'hit') { say('glassHit', p, { gain: 1.5, rate: 0.75, wet: 0.5 }); say('ghostWail', p, { gain: 0.6, rate: 1.35, wet: 0.6 }); } else if (s === 'dead') say('ghostWail', p, { gain: 1.4, rate: 0.7, wet: 0.9 });
     }
     if (s === 'slash' && g.done && !w.done) say('swipe', p, { gain: 1.5, rate: 0.75, wet: 0.45 });
-    if (s === 'dead' && g.done && !w.done) say('glassBreak', p, { wet: 0.8 });
+    if (s === 'dead' && g.done && !w.done) { say('poof', p, { wet: 0.7, gain: 1.3 }); say('glassStir', p, { rate: 1.6, gain: 0.8, wet: 0.7 }); }
     if (g.target.hp < (w.hp ?? 0) && g.target.hp !== g.target.singed && s !== 'dead') say('glassHit', p, { gap: 0.08 });
     for (const d of g.shots) if (d.free && this._new(d)) say('swipe', d.p, { gain: 0.6, rate: 1.5 });
     for (const b of g.blooms) if (b.fell && this._new(b)) say('smash', b.p, { gain: 0.45, rate: 1.25, wet: 0.7 });

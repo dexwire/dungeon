@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Ailments } from './ailments.js';
+import { Puffs, Cries } from './poof.js';
 import { Reticle } from './reticle.js';
 
 export const FIRE = [1.6, 0.50, 0.16], BLUE = [0.22, 0.62, 1.6], PURPLE = [0.62, 0.16, 1.5];
@@ -54,7 +55,7 @@ class Sparks {
 export class Effects {
   /** rich: how many of the sparks of a big burst are drawn, 0..1. */
   constructor(scene, bolts, rich = 1) {
-    this.rich = rich; this.scene = scene; this.bolts = bolts; this.sparks = new Sparks(scene); this.shots = []; this.blasts = []; this.kick = 0;
+    this.rich = rich; this.scene = scene; this.bolts = bolts; this.sparks = new Sparks(scene); this.puffs = new Puffs(scene, this.sparks.px); this.cries = new Cries(scene); this.shots = []; this.blasts = []; this.kick = 0;
     this.lights = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffffff, 0, 16, 1.6); scene.add(l); return l; });
     // ball cores: a small pool shared by missiles and charge-ups
     const ball = () => new THREE.ShaderMaterial({
@@ -280,14 +281,14 @@ export class Effects {
 
   /** Everything in the air or on the ground gone at once, without going off. */
   clear() {
-    this.shots = []; this.blasts = []; this.waves = []; this.strikes = []; this.zones = []; this.ails.arcs = [];
+    this.shots = []; this.blasts = []; this.waves = []; this.strikes = []; this.zones = []; this.ails.arcs = []; this.puffs.clear(); this.cries.clear();
     for (const m of [...this.balls, ...this.rings, ...this.waveMeshes, ...this.zoneMeshes]) m.visible = false;
   }
 
   begin() { this.frameBalls = []; this.kick = 0; }
 
   update(dt, camera, solids) {
-    this.t += dt; const tick = Math.floor(this.t * 20);
+    this.t += dt; const tick = Math.floor(this.t * 20); this.puffs.update(dt); this.cries.update(dt);
     // missiles curve harder the longer they fly, so they always arrive
     for (const s of this.shots) {
       s.age += dt; const K = KINDS[s.kind], sp = Math.min(26, 13 + s.age * 16);

@@ -4,14 +4,14 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KINDS } from './effects.js';
 
 export const FOE = {
-  boss: true, hp: 44, scale: 1.12, ledge: 0.9, plinth: 2.3,      // how high his plinth is, and how wide
+  boss: true, hp: 75, pace: 0.8, scale: 1.12, ledge: 0.9, plinth: 2.3,      // pace: how long he waits between attacks, 1 is unhurried; then how high his plinth is, and how wide
   wakeRange: 22,                                                        // he only wakes once the small ones are beaten, see guards.js
   near: 2.7, body: 1.05, tall: 1.9, hover: 6.5, height: [2.1, 0.7],     // how close he stands, how much room he takes, and how he keeps his distance in the air
   strafe: 2.3, dodge: 0.3, hop: 3.0,                                    // sidestep speed, how often he springs away from a shot, and how far
-  gait: { Walk: 1.55 }, side: 1.9, rubble: 90, dust: 1, color: 0x33343d,           // metres per second his walk was animated for; then how he breaks
-  walk: 2.5, turn: 3.6, fly: 7, diveSpeed: 17,
-  swipe: { damage: 12, reach: 3.0, arc: 1.15, from: 3.1, combo: 0.65 }, slam: { damage: 22, radius: 3.9 }, dive: { damage: 20, reach: 1.7 }, spit: { damage: 14, radius: 1.5, speed: 11 },
-  poise: 6,                                                             // damage in quick succession that makes him flinch
+  gait: { Walk: 1.55 }, side: 1.9, dust: 1, smoke: [[0.27, 0.25, 0.31], [0.19, 0.18, 0.24], [0.23, 0.27, 0.29]], end: 0.9,      // metres per second his walk was animated for; how much dust he raises, the colours of the smoke he goes up in, and when after his fall
+  walk: 2.8, turn: 4, fly: 8, diveSpeed: 18.5,
+  swipe: { damage: 14, reach: 3.0, arc: 1.15, from: 3.1, combo: 0.75 }, slam: { damage: 24, radius: 4 }, dive: { damage: 22, reach: 1.7 }, spit: { damage: 15, radius: 1.5, speed: 12 },
+  poise: 8,                                                             // damage in quick succession that makes him flinch
   gone: 14,                                                             // seconds before a new statue takes the plinth
 };
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -68,12 +68,15 @@ export class Gargoyle {
     this.sealed = false; this.shaken = false;
     this.target = { foe: true, boss: !!c.boss, pos: new THREE.Vector3(), size: c.size ?? 0.85, hp: c.hp, dead: 0, awake: false, onHurt: (d, kind) => this.hurt(d, kind), onStun: (s) => this.stun(s) };
     this._v = Array.from({ length: 5 }, () => new THREE.Vector3()); this._q = Array.from({ length: 3 }, () => new THREE.Quaternion());
-    this._m = new THREE.Matrix4(); this.t = Math.random() * 20; this.tempo = 0.92 + Math.random() * 0.2; this.shots = []; this._plinth(stone); this._rubble(); this.reset();
+    this._m = new THREE.Matrix4(); this.t = Math.random() * 20; this.tempo = 0.92 + Math.random() * 0.2; this.shots = []; this._plinth(stone); this.reset();
   }
 
   get K() { return KINDS[this.c.fx ?? 'bile']; }
   get position() { return this.root.position; }
   get awake() { return !['statue', 'gone', 'dead'].includes(this.state); }
+  /** A boss below half his health: quicker, longer combinations, and three balls of fire at a time. */
+  get fierce() { return !!this.c.boss && this.target.hp < this.c.hp / 2; }
+  get haste() { return (this.c.pace ?? 1) * (this.fierce ? 0.65 : 1); }
   /** Asleep and out of reach until the small ones are beaten. */
   seal(on) { if (this.sealed === on || (on && this.state !== 'statue')) return; this.sealed = on; this.target.dead = on ? 1e9 : 0; }
   at(bone, out) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
@@ -88,15 +91,9 @@ export class Gargoyle {
     g.position.set(x, 0, z); this.homeYaw = this.c.boss ? Math.atan2(sx - x, sz - z) : Math.atan2(sx - x * 0.5, sz - z); g.rotation.y = this.homeYaw; this.group.add(g); this.solid = [x, z, 1.55 * W, this.c.ledge + 0.4];
   }
 
-  _rubble() {
-    const geo = new THREE.IcosahedronGeometry(1, 1), q = geo.attributes.position; for (let i = 0; i < q.count; i++) { const [x, y, z] = [q.getX(i), q.getY(i), q.getZ(i)], k = 1 + 0.30 * Math.sin(x * 5.3 + y * 7.7) * Math.cos(z * 6.1 + x * 3); q.setXYZ(i, x * k, y * k, z * k); } geo.computeVertexNormals();
-    this.rubble = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: this.c.color, roughness: 0.95, flatShading: true }), this.c.rubble);
-    this.rubble.visible = false; this.rubble.frustumCulled = false; this.rubble.castShadow = true; this.group.add(this.rubble); this.bits = []; this._o = new THREE.Object3D();
-  }
-
   /** Back on the plinth as a statue. */
   reset() {
-    this.root.visible = true; this.rubble.visible = false; this.position.set(this.c.home[0], this.c.ledge, this.c.home[1]); this.heading = this.homeYaw; this.vel = new THREE.Vector3(); this.pitch = 0; this.speed = 0; this.sorties = 0; this.shots.length = 0;
+    this.root.visible = true; this.position.set(this.c.home[0], this.c.ledge, this.c.home[1]); this.heading = this.homeYaw; this.vel = new THREE.Vector3(); this.pitch = 0; this.speed = 0; this.sorties = 0; this.shots.length = 0;
     this.u.stone.value = 1; this.target.hp = this.c.hp; this.target.dead = this.sealed ? 1e9 : 0; this.target.awake = false; this.hurtSum = 0; this.look = this.stunned = 0; this.think = 1; this.combo = 0; this.aloft = 0;
     this.slide = this.way = this.wayT = this.roll = this.rattle = this.lag = this.lagV = this.nod = this.nodV = this.tilt = this.tiltV = 0; this.stir = 1; this.wary = 1; this.bored = 3 + Math.random() * 4; this.lastYaw = this.heading; this.lastSpeed = 0;
     this.target.pos.copy(this.position).y += 1.6 * this.c.scale; for (const n in this.w) this.w[n] = 0; this.w.Perch = 1; this.clip = 'Perch'; this.fade = 0; this._go('statue', 'Perch', 0);
@@ -117,7 +114,7 @@ export class Gargoyle {
     if (this.hurtSum >= this.c.poise && !['wake', 'hit', 'fall'].includes(this.state)) { this.hurtSum = 0; if (this.position.y > 0.3) { this._go('fall', 'Hit', 0.08); this.vel.y = 1; } else { this._go('hit', 'Hit', 0.06); this.speed = this.c.boss ? -1.5 : -3; } }
   }
 
-  _fall() { this.target.hp = 0; this.target.dead = 1e9; this._go('dead', 'Death', 0.12); this.cracked = false; }
+  _fall() { this.target.hp = 0; this.target.dead = 1e9; this._go('dead', 'Death', 0.12); }
 
   /** Whatever he was doing ends, he drops if he was in the air, and he stands reeling for that long. Returns whether it took. */
   stun(seconds) {
@@ -140,7 +137,7 @@ export class Gargoyle {
     const p = this.position, h = hero.position, dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, dz) - this.heading), alive = !hero.down;
     this.target.awake = this.awake; const [turn, want, aim, slide = 0] = this._act(dt, { hero, fx, h, p, dx, dz, flat, off, alive, camera });
     this._move(dt, { turn, want, slide, off: aim ?? off, h, alive, solids });
-    this._pose(dt, hero); this._cull(camera, flat); this._shots(dt, hero, fx, solids); this._bits(dt);
+    this._pose(dt, hero); this._cull(camera, flat); this._shots(dt, hero, fx, solids);
   }
 
   _clip(n, fade = 0.2) { if (n !== this.clip) { this.clip = n; this.fade = fade; } }
@@ -191,7 +188,7 @@ export class Gargoyle {
       this._clip(Math.abs(slide) > 0.1 ? (slide > 0 ? 'SideL' : 'SideR') : want > 0.3 ? 'Walk' : 'Idle', 0.22);
       if (alive && (this.aloft > 0.9 || (flat > 9 && this.think < 0) || this.st > (c.boss ? 14 : 7))) this._launch();
       else if (alive && this.think < 0 && Math.abs(off) < 0.6 && may()) {
-        if (flat < c.swipe.from && h.y < 1.8) { if (c.slam && Math.random() < 0.34) this._go('slam', 'Slam', 0.14); else { this.combo = Math.random() < c.swipe.combo ? 1 : 0; this._go('swipe', Math.random() < 0.5 ? 'SwipeR' : 'SwipeL', 0.12); } }
+        if (flat < c.swipe.from && h.y < 1.8) { if (c.slam && Math.random() < 0.34) this._go('slam', 'Slam', 0.14); else { this.combo = Math.random() < c.swipe.combo ? (this.fierce ? 2 : 1) : 0; this._go('swipe', Math.random() < 0.5 ? 'SwipeR' : 'SwipeL', 0.12); } }
         else if (flat > 4.5 && c.spit && D.Spit) { if (Math.random() < 0.6) this._go('spit', 'Spit', 0.15); else this.think = 0.8; }
       }
     } else if (s === 'swipe') {
@@ -217,7 +214,7 @@ export class Gargoyle {
       if (this.st < 0.5) this._dust(fx, p.y < 2 ? 2 : 0);
       if (this.charge > 0) { this.charge += dt / 0.8; fx.charge('bile', this.at('mouth_socket', this._v[0]).clone(), Math.min(1, this.charge), 0.13); if (this.charge >= 1) { this.charge = 0; this._spit(hero); } }
       else if (alive && this.think < 0 && this.st > 1.1 && flat < 13 && may()) {
-        this.think = 1.5 + Math.random(); if (c.spit && Math.random() < 0.45 && this.sorties < 2) { this.sorties++; this.charge = 0.01; } else { this.sorties = 0; this._go('aim', 'Fly'); }
+        this.think = (1.5 + Math.random()) * this.haste; if (c.spit && Math.random() < 0.45 && this.sorties < 2) { this.sorties++; this.charge = 0.01; } else { this.sorties = 0; this._go('aim', 'Fly'); }
       }
       if (!alive && this.st > 3) this._go('fall', 'Fly');
     } else if (s === 'aim') {                                             // hangs back for a beat before he drops: the moment to dash
@@ -230,9 +227,8 @@ export class Gargoyle {
     else if (s === 'hit') { if (this.st > D.Hit) this._stalk(0.35); }
     else if (s === 'fall') { this.vel.x *= Math.exp(-2 * dt); this.vel.z *= Math.exp(-2 * dt); this.vel.y -= 14 * dt; if (p.y <= 0.02) { this._dust(fx, 24); this._go('land', 'Land', 0.12); } }
     else if (s === 'dead') {
-      if (p.y > 0) { this.vel.y -= 14 * dt; p.y = Math.max(0, p.y + this.vel.y * dt); } this.u.stone.value = smoothstep(this.st, 0.7, 1.8);
-      if (this.st > 0.7 && this.st < 1.8) this._dust(fx, 1);
-      if (!this.cracked && this.st > 2.5) { this.cracked = true; this._shatter(fx); this._go('gone', null); }
+      if (p.y > 0) { this.vel.y -= 14 * dt; p.y = Math.max(0, p.y + this.vel.y * dt); } if (c.boss) { this.u.flash.value = Math.max(this.u.flash.value, 0.7 * smoothstep(this.st, c.end - 0.5, c.end)); this.rattle = Math.max(this.rattle, smoothstep(this.st, c.end - 0.9, c.end)); }
+      if (this.st > c.end) { this._poof(fx); this._go('gone', null); }
     } else if (s === 'gone' && c.boss && this.st > c.gone) {      // the small ones stay down until he returns
       const v = this._v[0].set(c.home[0], 1.8, c.home[1]).project(camera), seen = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
       if ((!seen && Math.hypot(h.x - c.home[0], h.z - c.home[1]) > c.wakeRange + 2) || this.st > c.gone + 16) { this.reset(); this._dust(fx, 60); this.returned = true; }
@@ -292,19 +288,20 @@ export class Gargoyle {
     for (const m of this.meshes) { m.visible = seen; if (m.material !== this.glow) m.castShadow = near; }
   }
 
-  _stalk(wait) { this.think = wait; this.near = null; this._go('stalk', 'Idle', 0.22); }
-  _launch() { this.side = Math.random() < 0.5 ? -1 : 1; this.think = 1.4; this.charge = 0; this.vel.set(0, 5, 0); this._go('fly', 'Fly', 0.22); }
+  _stalk(wait) { this.think = wait * this.haste; this.near = null; this._go('stalk', 'Idle', 0.22); }
+  _launch() { this.side = Math.random() < 0.5 ? -1 : 1; this.think = 1.4 * this.haste; this.charge = 0; this.vel.set(0, 5, 0); this._go('fly', 'Fly', 0.22); }
 
-  /** ail: what the blow leaves on the owl, as in ailments.js. */
+  /** ail: what the blow leaves on the owl, as in ailments.js. Returns whether it landed. */
   _strike(hero, fx, damage, test, from = this.position, ail = null) {
-    if (hero.down || !test() || !hero.hurt(damage, from)) return; if (ail) hero.afflict(ail, this.target.boss);
+    if (hero.down || !test() || !hero.hurt(damage, from)) return false; if (ail) hero.afflict(ail, this.target.boss);
     const p = this.at.call(hero, 'chest', this._v[3]); for (let i = 0; i < 26; i++) fx.sparks.add(p.x + rand(0.2), p.y + rand(0.3), p.z + rand(0.2), rand(4), rand(3) + 1, rand(4), 0.4 + Math.random() * 0.4, 0.05, this.K.hot, this.K.cool, { rise: -5 });
-    fx.kick = Math.max(fx.kick, this.c.boss ? 0.9 : 0.5);
+    fx.kick = Math.max(fx.kick, this.c.boss ? 0.9 : 0.5); return true;
   }
 
   _spit(hero) {
-    const from = this.at('mouth_socket', this._v[0]).clone(), to = this._v[1].copy(hero.position); to.y += 1.1; const d = from.distanceTo(to) / this.c.spit.speed;
-    to.x += Math.sin(hero.heading) * hero.speed * d * 0.6; to.z += Math.cos(hero.heading) * hero.speed * d * 0.6; this.shots.push({ p: from, v: to.sub(from).normalize().multiplyScalar(this.c.spit.speed).clone(), age: 0 });
+    const from = this.at('mouth_socket', this._v[0]).clone(), to = this._v[1].copy(hero.position), c = this.c.spit; to.y += 1.1; const d = from.distanceTo(to) / c.speed;
+    to.x += Math.sin(hero.heading) * hero.speed * d * 0.6; to.z += Math.cos(hero.heading) * hero.speed * d * 0.6; to.sub(from).normalize().multiplyScalar(c.speed);
+    for (const a of this.fierce && !c.count ? [0, -0.34, 0.34] : [0]) this.shots.push({ p: from.clone(), v: new THREE.Vector3(to.x * Math.cos(a) + to.z * Math.sin(a), to.y, to.z * Math.cos(a) - to.x * Math.sin(a)), age: 0 });
   }
 
   _shots(dt, hero, fx, solids) {
@@ -326,24 +323,11 @@ export class Gargoyle {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = (0.5 + Math.random() * 0.9) * w; fx.sparks.add(at.x + Math.cos(a) * r, at.y + Math.random() * (n < 5 ? 2.2 * w : 0.4), at.z + Math.sin(a) * r, Math.cos(a) * (n < 5 ? 0.4 : 3), Math.random() * 1.4, Math.sin(a) * (n < 5 ? 0.4 : 3), 0.6 + Math.random() * 0.8, 0.26 * Math.sqrt(w), DUST, DUST2, { drag: 2.5, grow: 1.4 }); }
   }
 
-  _shatter(fx) {
-    const names = Object.keys(this.bones).filter((n) => /spine|chest|hips|head|arm|thigh|shin|hand|tail|whum|wfore|wf\da|neck/.test(n)), c = this.at('chest', this._v[0]).clone(); this.root.visible = false; this.rubble.visible = true;
-    this.bits = Array.from({ length: this.c.rubble }, (_, i) => {
-      const n = names[i % names.length], p = this.at(n, new THREE.Vector3()), s = (/wf|tail/.test(n) ? 0.07 : 0.15) * (0.5 + Math.random()) * (0.35 + 0.65 * this.c.scale); p.x += rand(0.16); p.y = Math.max(s, p.y + rand(0.16)); p.z += rand(0.16);
-      const v = p.clone().sub(c).multiplyScalar(1.6); v.x += rand(0.9); v.y = Math.random() * 2.6; v.z += rand(0.9);
-      return { p, v, r: new THREE.Euler(rand(3), rand(3), rand(3)), w: rand(7), s: new THREE.Vector3(s * 1.2, s * (0.6 + Math.random() * 0.5), s), k: s };
-    });
-    for (let i = 0; i < 70 * this.c.dust * fx.rich; i++) fx.sparks.add(c.x + rand(0.5), c.y + rand(0.7), c.z + rand(0.5), rand(4), rand(3) + 1.5, rand(4), 0.6 + Math.random() * 0.8, 0.06, this.K.hot, this.K.cool, { drag: 1.2, rise: -2 });
-    this._dust(fx, 60, c.setY(0.3)); fx.kick = Math.max(fx.kick, this.c.boss ? 1 : 0.4);
-  }
-
-  _bits(dt) {
-    if (!this.rubble.visible) return; const o = this._o, fade = smoothstep(this.st, this.c.gone - 5, this.c.gone - 1); if (fade >= 1) { this.rubble.visible = false; return; }
-    this.bits.forEach((b, i) => {
-      b.v.y -= 11 * dt; b.p.addScaledVector(b.v, dt); const floor = b.k * 0.55; if (b.p.y < floor) { b.p.y = floor; b.v.y *= -0.25; const f = Math.exp(-7 * dt); b.v.x *= f; b.v.z *= f; b.w *= f; }
-      b.r.x += b.w * dt; b.r.z += b.w * 0.7 * dt; o.position.copy(b.p); o.rotation.copy(b.r); o.scale.copy(b.s).multiplyScalar(Math.max(0.001, 1 - fade)); o.updateMatrix(); this.rubble.setMatrixAt(i, o.matrix);
-    });
-    this.rubble.instanceMatrix.needsUpdate = true;
+  /** Gone in a puff of smoke, in the shape he had. */
+  _poof(fx) {
+    this.shape ??= Object.keys(this.bones).filter((n) => /spine|chest|hips|head|arm|thigh|shin|hand|tail|whum|wfore|wf\da|neck/.test(n)); const c = this.c, at = this.shape.map((n) => this.at(n, new THREE.Vector3())), m = this.at('chest', this._v[0]), big = c.dust; this.root.visible = false;
+    fx.puffs.burst(at, c.smoke, big * 1.25, fx.rich); fx.kick = Math.max(fx.kick, c.boss ? 1 : 0.3);
+    for (let i = 0; i < (c.boss ? 90 : 34) * fx.rich; i++) { const a = Math.random() * 6.283, v = (2 + Math.random() * 4) * (0.6 + 0.6 * big); fx.sparks.add(m.x + rand(0.3), m.y + rand(0.4), m.z + rand(0.3), Math.cos(a) * v, rand(3) + 1.5, Math.sin(a) * v, 0.4 + Math.random() * 0.6, 0.06, this.K.hot, this.K.cool, { drag: 2.4, rise: 0.6 }); }
   }
 
   // ---------------------------------------------------------------- pose
@@ -362,14 +346,14 @@ export class Gargoyle {
     if (this.awake) this._follow();
     this.root.updateMatrixWorld(true);
     // his eyes stay on the owl
-    const watch = this.awake && !['wake', 'dive', 'pounce', 'charge', 'daze', 'hit', 'fall'].includes(this.state) && !hero.down; this.look = damp(this.look, watch ? 1 : 0, 5, dt);
+    const watch = this.awake && !['wake', 'dive', 'pounce', 'charge', 'daze', 'hit', 'fall', 'dead'].includes(this.state) && !hero.down; this.look = damp(this.look, watch ? 1 : 0, 5, dt);
     if (this.look > 0.02) {
       const [a, b, c] = this._v, [q, pq, id] = this._q; this.at('head', a); b.set(Math.sin(this.heading), 0, Math.cos(this.heading)); c.copy(hero.position); c.y += 1.5; c.sub(a).normalize(); c.y = Math.max(c.y, -0.12); c.normalize(); q.setFromUnitVectors(b, c);
       const an = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)), f = this.look * 0.5 * Math.min(1, 0.95 / Math.max(an, 0.01));
       for (const n of ['neck', 'head']) { const o = this.bones[n]; o.parent.getWorldQuaternion(pq); id.identity().slerp(q, f); o.quaternion.premultiply(pq.clone().invert().multiply(id).multiply(pq)); o.updateMatrixWorld(true); }
     }
     this.at('chest', this.target.pos).lerp(this.at('spine', this._v[0]), 0.25);
-    const life = 1 - this.u.stone.value, wind = ['aim', 'paw'].includes(this.state) || (['slam', 'swipe'].includes(this.state) && !this.done) ? 1 : 0; this.flare = damp(this.flare ?? 0, wind, 10, dt);
+    const life = 1 - this.u.stone.value, wind = ['aim', 'paw'].includes(this.state) || (['slam', 'swipe', 'roar'].includes(this.state) && !this.done) ? 1 : 0; this.flare = damp(this.flare ?? 0, wind, 10, dt);
     const g = life * (1 + 0.12 * Math.sin(this.t * 9) + 1.0 * this.flare); this.glow.emissiveIntensity = this.glow.userData.base * 0.7 * g; this.u.fire.value = g;
   }
 }
