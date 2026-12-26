@@ -290,14 +290,14 @@ export class Gargoyle {
   }
 
   _shots(dt, hero, fx, solids) {
-    const K = KINDS.bile, a = this._v[0], b = this._v[1];
+    const kind = this.c.fx ?? 'bile', K = this.K, a = this._v[0], b = this._v[1];
     for (const s of this.shots) {
       s.age += dt; b.copy(hero.position); b.y += 1.1; const near = b.distanceTo(s.p);
       if (s.age < 0.9 && !hero.down) { a.subVectors(b, s.p).normalize().multiplyScalar(this.c.spit.speed); s.v.lerp(a, 1 - Math.exp(-1.5 * dt)); }     // bends a little, so a dash beats it
-      s.p.addScaledVector(s.v, dt); fx.frameBalls.push(['bile', s.p.clone(), 0.24, 1]);
+      s.p.addScaledVector(s.v, dt); fx.frameBalls.push([kind, s.p.clone(), 0.24, 1]);
       for (let i = 0; i < 3; i++) fx.sparks.add(s.p.x + rand(0.08), s.p.y + rand(0.08), s.p.z + rand(0.08), rand(0.8), rand(0.8), rand(0.8), 0.3 + Math.random() * 0.4, 0.17, K.hot, K.cool, { rise: 1.2, grow: 0.5 });
       if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || solids.hits(s.p)) {
-        s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode('bile', s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p);
+        s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode(kind, s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p);
       }
     }
     this.shots = this.shots.filter((s) => !s.dead);

@@ -164,7 +164,7 @@ function updateCamera(dt, hero, t) {
   const k = 1 - Math.exp(-(slow ? 30 : 14) * dt);
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
   world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
-  const look = scenes.frame(camera, cam.look), star = scenes.now?.half ?? foe;
+  const look = scenes.frame(camera, cam.look), star = scenes.now?.half ?? scenes.now?.star ?? foe;
   if (scenes.fixed && star) { cam.portrait = cam.blend = 0; cam.yaw = Math.atan2(star.position.x - p.x, star.position.z - p.z); cam.pitch = 0.1; }      // by the time the game has the camera back it faces the boss
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
@@ -185,6 +185,7 @@ const HALF = {                                                          // his n
   crypt: { name: 'Stone lion', hp: GREAT.hp, sign: 'The great lion stirs', from: -152 },
   yard: { name: 'Stained glass ghost', hp: GHOST.hp, glass: true, sign: 'Something stirs in the great window', from: -80 },
 };
+let hung = [];                                                          // the chandeliers, there before the rest of the enemies have loaded
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
 const hud = { hp: $('#hp'), foe: $('#foe'), left: $('#left'), hurt: $('#hurt'), fade: $('#fade') };
@@ -218,7 +219,7 @@ function step(hero, dt) {
   if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
   const skip = ACTS.some((a) => input.pressed(a)) && device === input.device;
-  if (scenes.update(dt, { level: world.level, hero, guards, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
+  if (scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
@@ -246,7 +247,7 @@ function step(hero, dt) {
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
   const boss = world.level === 'hall' ? foe : null; advance(hero);
-  guards?.update(dt, hero, fx, world.solids, camera, boss);
+  guards?.update(dt, hero, fx, world.solids, camera, boss); if (!guards) for (const s of hung) s.update(dt, hero, fx, world.solids, camera);
   const half = halves[world.level]; half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
@@ -269,7 +270,7 @@ const file = low ? 'assets/owl-lite.glb' : 'assets/owl.glb';
 Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.loaded / (e.total || 8e6))}%`; }).then(async (hero) => {
   const first = { crypt: 'crypt', yard: 'yard', ghost: 'yard', cathedral: 'hall' }[q.get('level')]; if (first) enterLevel(first); hero.revive(q.get('level') === 'ghost' ? [4, -43] : world.start);
   scene.add(hero.root, ...hero.lights, ghost.group); fx.targets.push(ghost.target); ghost.group.visible = true;
-  const lit = world.level === 'gallery' ? Guards.hang(world, world.spawns.gallery) : []; for (const s of lit) scene.add(s.group);
+  const lit = world.level === 'gallery' ? Guards.hang(world, world.spawns.gallery) : []; for (const s of lit) { s.seal(true); scene.add(s.group); } hung = lit;
   showHints(input.device);
   step(hero, 1 / 60);
   await renderer.compileAsync(scene, camera); ghost.group.visible = ghost.state !== 'glass' && ghost.state !== 'gone';
@@ -279,7 +280,7 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   const boss = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone, world);
   const small = Guards.fetch().then(async (models) => {
     for (const k of ORDER.slice(ORDER.indexOf(world.level))) {
-      const c = new Guards(world, models, world.spawns[k], world.starts[k], k === 'gallery' ? lit : []); c.seal(k !== world.level); for (const e of c.list) await enter(e); c.show(k === world.level); crews[k] = c; if (k === world.level) guards = c;
+      const c = new Guards(world, models, world.spawns[k], world.starts[k], k === 'gallery' ? [...lit] : []); c.seal(k !== world.level); for (const e of c.list) await enter(e); c.show(k === world.level); crews[k] = c; if (k === world.level) guards = c;
       if (k === 'crypt') await StoneLion.load(low ? 'assets/lion-great-lite.glb' : 'assets/lion-great.glb', world.stone, world).then(async (l) => { await enter(l); l.group.visible = world.level === 'crypt'; halves.crypt = l; }).catch((e) => { console.error('The stone lion did not load.', e); halves.crypt = null; });
     }
     if (q.get('level') === 'ghost') crews.yard.clear();

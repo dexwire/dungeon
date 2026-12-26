@@ -25,7 +25,7 @@ const home = (time, far) => [time, (o, k, g) => {
   const clear = g.solids.sight(o.at, o.eye); if (clear < 1) o.eye.sub(o.at).multiplyScalar(clear).add(o.at);
 }];
 
-const statue = (kind) => (g) => g.guards?.list.filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0], boss = (g) => g.foe;
+const statue = (kind) => (g) => (g.guards?.list ?? g.hung).filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0], boss = (g) => g.foe;
 
 const LEVELS = {
   gallery: { name: 'The Hall of Chandeliers', shots: [
@@ -56,6 +56,17 @@ const BOSS = { kicker: 'Lord of the cathedral', name: 'The Gargoyle', title: [ST
   round(2.3, boss, [-0.5, -0.35], [4.2, 5.6], [0.25, 0.5], 1.7),
   home(1.1, 1.3),
 ] };
+const HANG = 1.0;                                                         // how much longer the first chandelier shakes before its chain gives way, so the camera can get there
+/** Looks at the star of the scene from `d` metres off, `turn` radians round from the owl's side of it, towards the middle of the hall. */
+const near = (time, [d0, d1], [t0, t1], [y0, y1], at) => [time, (o, k) => {
+  const e = o.now.star, [x, z] = e.c.home, s = e.c.scale, d = lerp(d0, d1, k), a = o.now.side + lerp(t0, t1, k) * o.now.lean; o.look.copy(e.target.pos); o.look.y += at * s; o.eye.set(clamp(x + Math.sin(a) * d, -9.4, 9.4), lerp(y0, y1, k), z + Math.cos(a) * d);
+}];
+const SPIDERS = { kicker: 'They were never lamps', name: 'The Chandelier Spiders', title: [3.3, 2.2], face: true, shots: [
+  near(HANG + 0.55, [3.4, 2.7], [0.5, 0.35], [1.6, 1.9], 0),              // up at it as it shakes
+  near(1.8, [4.6, 4.3], [0.55, 0.45], [0.9, 1.1], 0.1),                   // down it comes, and unfolds
+  near(1.7, [3.6, 2.9], [0.3, 0.15], [0.9, 0.8], 0.15),                   // face to face, fire in its jaws
+  home(1.0, 1.4),
+] };
 /** The half-bosses, by the level they end. title: when their name appears, counted from the start of their entrance, and for how long. */
 const HALVES = { yard: { kicker: 'Keeper of the great window', name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { kicker: 'Guardian of the crypt', name: 'The Stone Lion', title: [2.5, 2.5] } };
 
@@ -79,6 +90,7 @@ export class Scenes {
     if (g.half?.entering) { if (this.now?.half !== g.half) this._play({ ...HALVES[g.level], half: g.half }); }
     else if (g.level !== this.level) { this.level = g.level; const l = LEVELS[g.level]; if (l && this._first(g.level)) this._play({ kicker: `Level ${COUNT[ORDER.indexOf(g.level)] ?? ''}`, title: [1.0, 3.4], fade: true, ...l }); }
     else if (g.foe?.state === 'wake' && this._first('boss')) { this._play(BOSS); g.foe.hold = STIR; }
+    else if (g.level === 'gallery' && !this.now) { const star = g.guards?.list.filter((e) => e.kind === 'spider' && e.state === 'wake' && !e.fallen).sort((a, b) => a.wait - b.wait)[0]; if (star && this._first('spiders')) this._reveal(star, g); }
     const s = this.now; if (!s) return false;
     if (s.half) {
       if (!s.half.entering) { this._stop(); return false; }
@@ -90,13 +102,15 @@ export class Scenes {
     this.el.classList.toggle('named', !!s.name && this.t > s.title[0] && this.t < s.title[0] + s.title[1]); return true;
   }
 
+  /** The first chandelier to come alive. The others fall too, but wait until the scene is over. */
+  _reveal(star, g) { const [x, z] = star.c.home, p = g.hero.position, side = Math.atan2(p.x - x, p.z - z), out = (a) => Math.abs(x + Math.sin(a) * 4); this._play({ ...SPIDERS, star, side, lean: out(side + 0.4) < out(side - 0.4) ? 1 : -1 }); this.cast = g.guards.list.filter((e) => e.kind === 'spider'); for (const e of this.cast) { e.staged = true; if (e.state === 'wake') e.wait += HANG; } }
   _first(k) { if (this.off || this.seen.has(k)) return false; this.seen.add(k); return true; }
   _play(s) {
     if (this.now) this._stop(); this.now = s; this.t = this.st = 0; this.queue = [...(s.shots ?? [])]; this._next();
     this.el.querySelector('small').textContent = s.kicker ?? ''; this.el.querySelector('b').textContent = s.name ?? ''; document.body.classList.add('film');
   }
   _next() { do this.shot = this.queue.shift(); while (this.shot && !(this.shot[2]?.(this.g) ?? true)); this.st = 0; }
-  _stop() { this.ended = this.now; if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
+  _stop() { this.ended = this.now; if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; if (this.now?.star) for (const e of this.cast) { e.staged = false; if (e.state === 'wake' && !e.fallen) e.wait = Math.min(e.wait, e.st + 0.3); } this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
 
   /** Puts the camera back where the game left it. Call before the game moves it. */
   release(camera) { if (this.moved) { camera.position.copy(this.from); this.moved = false; } }

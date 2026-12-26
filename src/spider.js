@@ -13,9 +13,10 @@ const SMALL = {
   tint: [1, 1, 1], dead: '0.80, 0.62, 0.40', edge: 0.35, heat: [0.9, 0.4, 0.1], gait: {}, ledge: 0, dodge: 0.3, hop: 2.2,
   walk: 2.2, run: 4.6, turn: 6, crush: { damage: 9, radius: 1.5 },        // crush: standing under one as it lands
   swipe: { damage: 6, reach: 2.2, arc: 0.9, from: 2.2 }, pounce: { damage: 9, reach: 1.1, from: [2.8, 6], air: 0.5 },
+  spit: { damage: 7, radius: 1.1, speed: 11, count: 1, from: [2.8, 14], rest: 2.4 },      // rest: seconds before it can spit again, or a little more
 };
 /** The big ones do not leap. They haul themselves back up on a thread, glide over the owl and drop: leave the glowing ring. */
-const LARGE = { ...SMALL, hp: 14, scale: 1.25, size: 0.8, wakeRange: 10, near: 2.4, body: 1.1, tall: 1.6, poise: 5, rubble: 64, dust: 0.8, dodge: 0.1, walk: 2, run: 4.2, turn: 4.5, crush: { damage: 14, radius: 2.3 }, swipe: { damage: 10, reach: 3.2, arc: 0.9, from: 3.1 }, pounce: null, web: { from: 11, high: 6.4, glide: 5.4, time: 1.5, warn: 0.5 } };
+const LARGE = { ...SMALL, hp: 14, scale: 1.25, size: 0.8, wakeRange: 10, near: 2.4, body: 1.1, tall: 1.6, poise: 5, rubble: 64, dust: 0.8, dodge: 0.1, walk: 2, run: 4.2, turn: 4.5, crush: { damage: 14, radius: 2.3 }, swipe: { damage: 10, reach: 3.2, arc: 0.9, from: 3.1 }, pounce: null, spit: { damage: 8, radius: 1.3, speed: 11.5, count: 3, from: [3.2, 16], rest: 3.2 }, web: { from: 11, high: 6.4, glide: 5.4, time: 1.5, warn: 0.5 } };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rand = (a = 1) => (Math.random() * 2 - 1) * a;
@@ -23,7 +24,7 @@ const FEMUR = 1.0, TIBIA = 1.32, HIP = 0.24, DROP = 1.28, TALL = 0.80, G = 22;  
 const LEGS = Array.from({ length: 8 }, (_, i) => { const a = (i + 0.5) * Math.PI / 4, front = Math.cos(a); return { a, foot: v3(Math.sin(a) * 1.62, 0, front * 1.55 + Math.sign(front) * 0.12) }; });      // clockwise from ahead
 const FOLD = [0.10, -2.02], CURL = [0.95, -2.75];                       // hip and knee as a chandelier, and when it dies
 const BRASS = [0.44, 0.23, 0.065], DULL = [0.12, 0.068, 0.032], IRON = [0.03, 0.028, 0.034], TALLOW = [1.0, 0.88, 0.66], AMBER = [1.15, 0.33, 0.045], CLEAR = [0.62, 0.52, 0.44], EYE = [1.9, 0.07, 0.03];
-const DURATION = { Wake: 1, Taunt: 1.1, Hop: 0.55, Hit: 0.45, Land: 0.35, Swipe: 0.75, Walk: 1, Fly: 1, Perch: 1, Idle: 1 };
+const DURATION = { Wake: 1, Taunt: 1.1, Hop: 0.55, Hit: 0.45, Land: 0.35, Swipe: 0.75, Spit: 1.15, Walk: 1, Fly: 1, Perch: 1, Idle: 1 };
 
 // ---------------------------------------------------------------- the model: one metal and one crystal piece, shared by all of them
 let model = null;
@@ -80,21 +81,20 @@ export class Spider extends Gargoyle {
   }
 
   reset() {
-    if (!this.ready) return; super.reset(); this.position.y = this.up - DROP * this.c.scale; this.u.stone.value = 0; this.open = this.curl = this.flare = this.twitch = this.stabbing = this.crouch = this.snap = 0; this.lit = 1; this.wait = 0; this.fallen = false; this.rocking = 0.3 + Math.random() * 0.5; this.thread.visible = this.ring.visible = false; this.chain.scale.y = 1; this.flames.visible = true; this._pose(1 / 60);
+    if (!this.ready) return; super.reset(); this.position.y = this.up - DROP * this.c.scale; this.u.stone.value = 0; this.open = this.curl = this.flare = this.twitch = this.stabbing = this.crouch = this.snap = 0; this.lit = 1; this.wait = 0; this.staged = false; this.embers = 0.5 + Math.random() * 2; this.fallen = false; this.rocking = 0.3 + Math.random() * 0.5; this.thread.visible = this.ring.visible = false; this.chain.scale.y = 1; this.flames.visible = true; this._pose(1 / 60);
   }
 
   seal(on) { super.seal(on); if (!on && this.state === 'statue') this.target.dead = 0; }
   get aloftNow() { const s = this.state; return s === 'fall' || s === 'climb' || s === 'aim' || s === 'drop' || (s === 'wake' && this.fallen && this.position.y > 0) || ((s === 'pounce' || s === 'hop') && this.done); }
-  _launch() { this._stalk(0.4 + Math.random() * 0.6); }
 
   /** Down it comes: whoever stands beneath is hit. */
   _crash(hero, fx, h) {
     const p = this.position, c = this.c; p.y = 0; this.vel.set(0, 0, 0); fx.kick = Math.max(fx.kick, c.web ? 0.9 : 0.6); this._dust(fx, 40); this.rattle = 1; this.nodV += rand(4); this.tiltV += rand(5); this._plant();
     for (let i = 0; i < 50 * c.scale; i++) { const a = Math.random() * 6.283, v = 2 + Math.random() * 5; fx.sparks.add(p.x + Math.cos(a) * 0.5, 0.2 + Math.random() * 0.6, p.z + Math.sin(a) * 0.5, Math.cos(a) * v, 1 + Math.random() * 4, Math.sin(a) * v, 0.4 + Math.random() * 0.6, 0.05, this.K.hot, this.K.cool, { rise: -9, drag: 0.8 }); }
-    this._strike(hero, fx, c.crush.damage, () => Math.hypot(h.x - p.x, h.z - p.z) < c.crush.radius && h.y < 1.2);
+    if (!this.staged) this._strike(hero, fx, c.crush.damage, () => Math.hypot(h.x - p.x, h.z - p.z) < c.crush.radius && h.y < 1.2);
   }
   /** Anyone in the air under it is hit on the way. */
-  _graze(hero, fx, h) { const p = this.position; if (!this.bit && h.y > 0.6 && Math.hypot(h.x - p.x, h.z - p.z) < this.c.crush.radius * 0.7 && p.y < h.y + 1.6 && p.y > h.y - 1) { this.bit = true; this._strike(hero, fx, this.c.crush.damage, () => true); } }
+  _graze(hero, fx, h) { const p = this.position; if (!this.bit && !this.staged && h.y > 0.6 && Math.hypot(h.x - p.x, h.z - p.z) < this.c.crush.radius * 0.7 && p.y < h.y + 1.6 && p.y > h.y - 1) { this.bit = true; this._strike(hero, fx, this.c.crush.damage, () => true); } }
 
   _act(dt, o) {
     const { hero, fx, h, p, dx, dz, flat, off, alive } = o, c = this.c, s = this.state, D = this.dur; this.crouch = damp(this.crouch, s === 'pounce' && !this.done ? 1 : 0, 9, dt);
@@ -104,13 +104,15 @@ export class Spider extends Gargoyle {
       this.rocking = damp(this.rocking, 0.35, 0.4, dt); return [0, 0];
     }
     if (s === 'wake') {
-      const t = this.st - this.wait; if (t < 0) { this.twitch = 1; return [0, 0]; }
+      const t = this.st - this.wait; if (t < 0) { this.twitch = 1; if (this.staged) { this.rattle = 0.6; this.rocking = 1.2; } return [0, 0]; }
       if (!this.fallen) { this.rocking = 1.6; this.rattle = 1; this.twitch = 1; this.flare = Math.max(this.flare, 0.8); if (Math.random() < dt * 30) fx.sparks.add(p.x + rand(0.8), this.up, p.z + rand(0.8), 0, 0, 0, 0.7, 0.05, this.K.hot, this.K.cool, { rise: -9 }); if (t > 0.65) { this.fallen = true; this.snap = 1; this.bit = false; this.vel.set(0, -1, 0); } return [0, 0]; }
       if (!this.done) { this.vel.y -= G * dt; this._graze(hero, fx, h); if (p.y <= 0.001) { this.done = true; this.down = this.st; this._crash(hero, fx, h); } return [0, 0]; }
       this.open = smoothstep(this.st - this.down, 0.22, 0.85); if (this.st > this.down + 1) this._launch(); return [this.open > 0.5 ? 4 : 0, 0];
     }
     if (s === 'stalk') {
-      this.think -= dt; const mine = alive && this.may(), low = h.y < 2.2, circle = !mine || (!low && !c.web) || this.think > 0.35; if (alive && this._fidget(dt, fx, flat, off, circle)) return [c.turn, 0];
+      if (this.staged) return [c.turn, 0]; this.think -= dt; this.embers -= dt;      // staged: a cutscene has it, so it waits
+      const mine = alive && this.may(), low = h.y < 2.2, circle = !mine || (!low && !c.web) || this.think > 0.35; if (alive && this._fidget(dt, fx, flat, off, circle)) return [c.turn, 0];
+      if (alive && this.embers < 0 && flat > c.spit.from[0] && flat < c.spit.from[1] && Math.abs(off) < 1.8 && this.maySpit()) { this.spat = 0; this._go('spit', 'Spit'); return [c.turn, 0]; }
       if (alive && mine && this.think < 0) {
         if (c.web && flat < c.web.from && (!low || flat > 4 || Math.random() < 0.3)) { this._go('climb', 'Fly'); this.vel.set(0, 1, 0); this._dust(fx, 14); return [0, 0]; }
         if (Math.abs(off) < 0.6) { if (flat < c.swipe.from && h.y < 1.4) { this._go('swipe', 'Swipe'); return [0, 0]; } if (c.pounce && flat > c.pounce.from[0] && flat < c.pounce.from[1] && low) { this._go('pounce', 'Pounce'); return [0, 0]; } }
@@ -123,6 +125,12 @@ export class Spider extends Gargoyle {
       const k = this.st / D.Swipe; this.stabbing = k < 0.5 ? smoothstep(k, 0, 0.36) : 1 + smoothstep(k, 0.5, 0.6) - 2 * smoothstep(k, 0.72, 1);
       if (!this.done && k >= 0.56) { this.done = true; this._strike(hero, fx, c.swipe.damage, () => flat < c.swipe.reach && Math.abs(off) < c.swipe.arc && h.y - p.y < 1.6); }
       if (k >= 1) { this.stabbing = 0; const wait = 0.8 + Math.random() * 0.8; if (alive && Math.random() < 0.6) this._hop(this.heading + Math.PI + rand(0.8), wait * 0.6); else this._stalk(wait); } return [k < 0.4 ? 6 : 0.5, k > 0.4 && k < 0.6 ? Math.min(4.5, Math.max(0, (flat - 1) * 8)) : 0];
+    }
+    if (s === 'spit') {                                                   // rears back with fire between its fangs, then lets fly; the big ones fan out three
+      const k = this.st / D.Spit, n = c.spit.count; this.stabbing = 0.45 * smoothstep(k, 0, 0.35) * (1 - smoothstep(k, 0.5, 0.62)); this.flare = Math.max(this.flare, 0.5 * (1 - k));
+      if (k < 0.52) fx.charge('fire', this.at('mouth_socket', this._v[0]).clone(), k / 0.52, 0.10 + 0.05 * c.scale);
+      while (this.spat < n && this.st > 0.52 * D.Spit + this.spat * 0.13) { this._spit(hero); const v = this.shots.at(-1).v, a = (this.spat - (n - 1) / 2) * 0.24, x = v.x, z = v.z; v.x = x * Math.cos(a) + z * Math.sin(a); v.z = z * Math.cos(a) - x * Math.sin(a); this.spat++; this.nodV += 3; }
+      if (k >= 1) { this.stabbing = 0; this.embers = c.spit.rest * (1 + Math.random() * 0.7); this._stalk(0.5 + Math.random() * 0.7); } return [k < 0.5 ? 9 : 0, 0];
     }
     if (s === 'pounce') {                                                 // sinks low, its candles flare, and it leaps where the owl is heading
       if (!this.done) { this.flare = Math.max(this.flare, this.st * 2); if (this.st > 0.5) { this.done = true; this.bit = false; const T = c.pounce.air, x = h.x + Math.sin(hero.heading) * hero.speed * T * 0.5 - p.x, z = h.z + Math.cos(hero.heading) * hero.speed * T * 0.5 - p.z, l = Math.hypot(x, z) || 1, go = clamp(l - 0.4, 1.5, c.pounce.from[1] + 0.6) / T; this.vel.set(x / l * go, 15 * T / 2, z / l * go); this.speed = 0; } return [7, 0]; }
@@ -149,11 +157,15 @@ export class Spider extends Gargoyle {
     return super._act(dt, o);                                             // hopping, showing off, being hurt and lying in pieces are the same as the others'
   }
 
+  /** Once unfolded it shows off for the cutscene: rears up with fire in its jaws. */
+  _launch() { if (this.staged) this._go('taunt', 'Taunt'); else this._stalk(0.4 + Math.random() * 0.6); }
+
   update(dt, hero, fx, solids, camera) {
     const was = this.state; super.update(dt, hero, fx, solids, camera); if (this.state === 'hit' && was !== 'hit') this.stabbing = 0;
     const warn = this.state === 'aim' || (this.state === 'drop' && !this.done), p = this.position, y = this._v[4]; this.ring.visible = warn; if (warn) { this.ring.position.x = p.x; this.ring.position.z = p.z; this.ring.scale.setScalar(this.c.crush.radius); this.ring.material.uniforms.k.value = this.state === 'drop' ? 1 : clamp(this.lock / this.c.web.warn, 0, 1); }
     this.thread.visible = this.state === 'climb' || this.state === 'aim'; if (this.thread.visible) { this.at('stem', y); this.thread.position.copy(y); this.thread.scale.y = Math.max(0.1, solids.ceiling(p.x, p.z) - y.y); }
     if (this.snap > 0) { this.snap = Math.max(0, this.snap - dt * 0.5); this.chain.scale.y = 1 - 0.28 * smoothstep(1 - this.snap, 0, 0.06) + 0.10 * Math.sin(this.snap * 60) * this.snap ** 3; this.chain.rotation.set(0.22 * Math.sin(this.t * 4) * this.snap, 0, 0.28 * Math.sin(this.t * 4.6) * this.snap); }
+    if (this.staged && this.state === 'taunt') fx.charge('fire', this.at('mouth_socket', y).clone(), smoothstep(this.st, 0, 0.8), 0.10 + 0.05 * this.c.scale);
     this._shine();
   }
 

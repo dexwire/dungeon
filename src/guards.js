@@ -29,6 +29,7 @@ const MID = {
 };
 const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive', 'slash', 'lance', 'volley', 'climb', 'drop']);
 
+const SPITTERS = 2;                                                     // how many more may spit fire from further off
 const ATTACKERS = 2;                                                    // how many may go for the owl at the same time
 
 class Imp extends Gargoyle { kind = 'imp'; }
@@ -89,7 +90,7 @@ export class Guards {
     this.quiet = 99; this.world = world; this.sealed = false;
     this.list = spots.map(({ kind, mid, team, at }, i) => {
       if (kind === 'glass') return this._glass(at, team, i);
-      if (kind === 'spider') { const g = made.shift(); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; return g; }
+      if (kind === 'spider') { const g = made.shift(); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; g.maySpit = () => this.list.filter((m) => m.state === 'spit').length < SPITTERS; return g; }
       const L = kind === 'lion', src = models[kind], scene = clone(src.scene);
       scene.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });      // each one flashes and turns to stone by itself
       const g = new (L ? Lion : Imp)({ scene, animations: src.animations }, world.stone, { ...(mid ? MID[kind] : L ? LION : IMP), home: at, face }, world), big = mid ? 0.4 : 1;
