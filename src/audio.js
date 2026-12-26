@@ -1,0 +1,151 @@
+import * as THREE from 'three';
+import { renderAll, hall } from './sounds.js';
+
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const STEPS = 5, NEAR = 7;                                              // volume steps; metres from the camera before sounds start to fade
+const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit' };
+const OWL_STEP = 0.03, FOE_STEP = 0.02, DOWNBEAT = 0.12;                // where in each loop a foot lands and a wing starts down
+const turn = (x) => ((x % 1) + 1) % 1;
+/** Whether a looping clock went past `at` or half a turn after it (or only `at`, with n = 1). */
+const passed = (a, b, at, n = 2) => a !== undefined && a !== b && (Math.floor(turn(a - at) * n) !== Math.floor(turn(b - at) * n) || Math.abs(turn(a - at) - turn(b - at)) > 0.5);
+
+/**
+ * Watches the game and plays what it hears. The game itself knows nothing about sound:
+ * each frame, `follow` compares the hero, the gargoyle and the effects with the frame before.
+ */
+export class Audio {
+  constructor() {
+    this.sounds = {}; this.loops = {}; this.live = 0; this.lastAt = {}; this.seen = new WeakSet(); this.was = {}; this.foeWas = {}; this.asked = 0; this.waiting = 0;
+    this.p = new THREE.Vector3(); this.side = new THREE.Vector3(); this.ear = new THREE.Vector3();
+    let v = NaN; try { v = parseInt(localStorage.getItem('volume'), 10); } catch { /* storage blocked */ }
+    this.level = v >= 0 && v <= STEPS ? v : 4; this.before = this.level || 4; this.onChange = () => {};
+    const AC = globalThis.AudioContext ?? globalThis.webkitAudioContext; if (!AC) return;
+    const ac = this.ac = new AC({ latencyHint: 'interactive' });
+    // everything meets in a limiter, so stacked explosions never distort
+    const limit = ac.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 12; limit.knee.value = 6; limit.attack.value = 0.002; limit.release.value = 0.18;
+    this.master = ac.createGain(); this.master.gain.value = this._gain(); this.mix = ac.createGain(); this.mix.connect(limit).connect(this.master).connect(ac.destination);
+    this.room = ac.createConvolver(); this.room.buffer = hall(ac); const wet = ac.createGain(); wet.gain.value = 0.5; this.room.connect(wet).connect(this.mix);
+    // browsers keep a page silent until the player clicks, taps or types
+    const wake = () => this.wake(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend().catch(() => {}); else if (this.started) this.wake(); });
+    this.ready = renderAll(ac.sampleRate, (name, s) => { this.sounds[name] = s; if (s.loop) this._loop(name, s); }).catch((e) => console.error('The sounds could not be made.', e));
+  }
+
+  // ---------------------------------------------------------------- switching on, and volume
+  get on() { return this.ac?.state === 'running'; }
+  wake() { if (!this.ac || this.on || document.hidden) return; this.ac.resume().then(() => { this.started = true; }).catch(() => {}); }
+
+  /** Controller buttons do not count as a click in every browser. True once one has been tried without success. */
+  padWake(anyDown, dt) {
+    if (!this.ac || this.on) { this.waiting = 0; return false; }
+    this.asked -= dt; if (anyDown && this.asked <= 0) { this.asked = 0.5; this.wake(); } if (anyDown || this.waiting) this.waiting += dt;
+    return this.waiting > 0.8;
+  }
+
+  _gain() { return Math.pow(this.level / STEPS, 1.7); }
+  setLevel(v) {
+    this.level = clamp(v, 0, STEPS); if (this.level) this.before = this.level; try { localStorage.setItem('volume', this.level); } catch { /* storage blocked */ }
+    this.master?.gain.setTargetAtTime(this._gain(), this.ac.currentTime, 0.03); this.onChange(this.level);
+  }
+  nudge(by) { this.setLevel(this.level + by); }
+  mute() { this.setLevel(this.level ? 0 : this.before); }
+
+  // ---------------------------------------------------------------- playing
+  /** at: where in the world, or nothing for a sound that is not in a place. */
+  play(name, at = null, { gain = 1, rate = 1, delay = 0, wet = 0.35, gap = 0.04 } = {}) {
+    const s = this.sounds[name], ac = this.ac; if (!s || !this.on || !this.level || this.live > 36) return;
+    const now = ac.currentTime; if (now - (this.lastAt[name] ?? -9) < gap) return; this.lastAt[name] = now;
+    const src = ac.createBufferSource(), g = ac.createGain(), pan = ac.createStereoPanner?.(); let far = 1, tail = g;
+    src.buffer = s.takes[Math.floor(Math.random() * s.takes.length)]; src.playbackRate.value = rate * (0.95 + Math.random() * 0.1); src.connect(g);
+    if (at) { const [k, x] = this._place(at); far = k; if (pan) { pan.pan.value = x; tail = g.connect(pan); } }
+    g.gain.value = s.gain * gain * far; tail.connect(this.mix);
+    if (wet) { const w = ac.createGain(); w.gain.value = wet * (1.6 - 0.6 * far); tail.connect(w).connect(this.room); }
+    this.live++; src.onended = () => { this.live--; }; src.start(now + delay);
+  }
+
+  /** Loudness and left-right position of a point, as heard from the camera. */
+  _place(at) { const d = this.p.subVectors(at, this.ear), l = d.length(); return [NEAR / (NEAR + Math.max(0, l - NEAR) * 0.9), clamp(d.dot(this.side) / Math.max(l, 3), -1, 1) * 0.75]; }
+
+  _loop(name, s) {
+    const src = this.ac.createBufferSource(), g = this.ac.createGain(); src.buffer = s.takes[0]; src.loop = true; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(); this.loops[name] = { src, g, base: s.gain };
+  }
+  _bed(name, level, rate = 1, ease = 0.06) { const l = this.loops[name]; if (!l) return; const t = this.ac.currentTime; l.g.gain.setTargetAtTime(l.base * level, t, ease); l.src.playbackRate.setTargetAtTime(rate, t, ease); }
+
+  // ---------------------------------------------------------------- listening to the game
+  /** Call once a frame, after everything has moved. */
+  follow(hero, foe, fx, world, camera) {
+    if (!this.ac) return;
+    this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
+    this._owl(hero); if (foe) this._gargoyle(foe); this._effects(fx); this._sky(world); this._beds(hero, foe);
+  }
+
+  _owl(h) {
+    const w = this.was, p = h.position, fresh = (k) => h[k] && h[k] !== w[k], pace = Math.abs(h.speed);
+    if (h.grounded && w.grounded && !h.launch && !h.swoop && !h.down && pace > 0.25 && passed(w.phase, h.phase, OWL_STEP)) this.play('step', p, { gain: lerp(0.6, 1.25, smoothstep(pace, 1, 4.4)), rate: lerp(0.9, 1.08, smoothstep(pace, 1, 4.4)), wet: 0.25, gap: 0.12 });
+    if (h.flying && !h.swoop && !h.dash && passed(w.beat, h.beat, DOWNBEAT, 1)) this.play('flap', p, { gain: h.vy > 1 ? 1.1 : 0.75, rate: h.vy > 1 ? 1.1 : 0.92, wet: 0.2 });
+    if (h.flapT < (w.flapT ?? 0) && !h.dash) this.play('flap', p, { gain: 1.2, rate: 1.2, wet: 0.2 });
+    if (h.gliding && !w.gliding) this.play('flap', p, { gain: 0.9, rate: 0.85 });
+    if (h.grounded && w.grounded === false && !h.swoop) { if (h.landT === 0) this.play('land', p, { gain: 0.5 + 0.8 * h.landed, rate: 1.12 - 0.2 * h.landed }); else this.play('step', p, { gain: 1.2 }); }
+    if (fresh('dash')) this.play('dash', p);
+    if (fresh('swoop')) this.play('swoop', p);
+    if (h.smashed) this.play('smash', p, { wet: 0.5 });
+    if (h.launched) this.play(h.launched === 'both' ? 'launchBig' : 'launch', p, { wet: 0.5 });
+    if (h.launch?.primed) this.play('primed', p);
+    for (const s of ['L', 'R']) { const a = h.aim[s]; if (a.held && a.draw === 1 && (w[s] ?? 0) < 1) this.play('primed', p, { rate: s === 'L' ? 0.84 : 1.12 }); w[s] = a.draw; }
+    if (h.hurtT < (w.hurtT ?? 9) && !h.down) this.play('hurt', p); if (fresh('down')) this.play('down', p); if (w.down && !h.down) this.play('revive');
+    if (!h.down && Math.random() < 0.3 * (h.t - (w.t ?? h.t))) this.play('zap', p, { gain: 0.5 + Math.random(), wet: 0.1 });      // the storm in his right hand never quite settles
+    for (const k of ['t', 'grounded', 'phase', 'beat', 'flapT', 'gliding', 'dash', 'swoop', 'hurtT', 'down']) w[k] = h[k];
+  }
+
+  _gargoyle(f) {
+    const w = this.foeWas, p = f.position, s = f.state, walk = f.clock.Walk / f.dur.Walk, fly = f.clock.Fly / f.dur.Fly, fresh = w.state !== undefined && (s !== w.state || f.st < w.st), let_go = f.done && !w.done;
+    if (fresh) {
+      if (s === 'wake') this.play('crumble', p); else if (s === 'slam') this.play('growl', p); else if (s === 'aim') this.play('screech', p); else if (s === 'dive') this.play('wing', p, { rate: 1.3 });
+      else if (s === 'land') this.play('stomp', p, { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) this.play('grunt', p, { gain: 1.2 }); else if (s === 'dead') this.play('groan', p);
+      else if (s === 'gone') this.play('collapse', p, { wet: 0.5 }); else if (s === 'swipe' && Math.random() < 0.5) this.play('growl', p, { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') this.play('crumble', p, { gain: 0.8, rate: 0.85 });
+    }
+    if (s === 'swipe' && f.st >= 0.30 * f.dur[f.clip] && (fresh || w.st < 0.30 * f.dur[f.clip])) this.play('swipe', p);
+    if (s === 'wake' && let_go) this.play('roar', p, { wet: 0.6 });
+    if (s === 'slam' && let_go) this.play('slam', p, { wet: 0.5 });
+    if (f.awake) {
+      if (s === 'stalk' && f.speed > 0.4 && passed(w.walk, walk, FOE_STEP)) this.play('stomp', p, { gap: 0.2 });
+      if (['fly', 'aim'].includes(s) && passed(w.fly, fly, DOWNBEAT, 1)) this.play('wing', p);
+    }
+    if (f.u.flash.value > w.flash) this.play('chip', p, { gap: 0.08 });
+    for (const shot of f.shots) if (this._new(shot)) this.play('spit', shot.p);
+    Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, flash: f.u.flash.value });
+  }
+
+  _new(o) { if (this.seen.has(o)) return false; this.seen.add(o); return true; }
+
+  _effects(fx) {
+    for (const s of fx.shots) if (this._new(s)) this.play(s.kind === 'fire' ? 'fireShot' : 'boltShot', s.p, { gain: 0.8 + 0.7 * s.power, rate: 1.1 - 0.35 * s.power });
+    for (const v of fx.waves) if (this._new(v)) this.play('sweep', v.p);
+    for (const s of fx.strikes) if (this._new(s) && s.kind === 'bolt') this.play('smite', s.p, { wet: 0.6 });
+    for (const b of fx.blasts) {
+      if (!this._new(b)) continue;
+      if (!b.big) this.play(HIT[b.kind], b.p, { gain: 0.7 + 0.25 * b.r, rate: 1.2 - 0.12 * b.r });
+      else if (b.kind === 'both' && !b.pure) this.play('purple', b.p, { wet: 0.6 });      // the smash, launch, lightning call and slam bring their own
+    }
+    for (const t of fx.targets) {
+      if (t.foe) continue;
+      if (t.dead > 0) { if (!(t.wasDead > 0)) this.play('shatter', t.pos); } else if (t.hit > (t.wasHit ?? 0)) this.play('chime', t.pos);
+      t.wasDead = t.dead; t.wasHit = t.dead > 0 ? 1 : t.hit;      // a shard that grows back starts out hit
+    }
+  }
+
+  _sky(world) {
+    const s = world.strike; if (!s || !this._new(s)) return;
+    this.play('thunder', s.p, { gain: 2 + Math.random() * 1.5, delay: 0.5 + Math.random() * 1.3, wet: 0.5 });
+  }
+
+  _beds(h, f) {
+    const b = h.burst && !h.burst.fired ? h.burst : null, wind = b ? 0.35 + 0.65 * Math.min(1, b.t / 0.5) : 0, la = h.launch && !h.launch.fired ? h.launch : null, L = h.aim.L, R = h.aim.R, lp = la ? la.power : 0;
+    const arm = (a) => (a.held || a.pending ? 0.25 + 0.75 * a.draw : 0), fire = Math.max(arm(L), b?.kind === 'fire' ? wind : 0, la ? 0.5 : 0), bolt = Math.max(arm(R), b?.kind === 'bolt' ? wind : 0, la ? 0.5 : 0), both = Math.max(b?.kind === 'both' ? wind : 0, lp, h.swoop && !h.swoop.hit ? 0.8 : 0);
+    this._bed('fire', h.down ? 0 : 0.10 + 0.9 * fire, 1 + 0.35 * fire); this._bed('bolt', bolt, 0.85 + 0.5 * bolt); this._bed('hum', both, 0.8 + 0.7 * both);
+    const air = h.grounded ? 0 : Math.hypot(h.speed, h.vy); this._bed('rush', h.swoop && !h.swoop.hit ? 1 : (h.gliding ? 0.75 : 0.45) * smoothstep(air, 2, 11), 0.8 + 0.5 * smoothstep(air, 3, 18), 0.15);
+    let bile = 0; if (f?.awake) { const at = f.position, k = f.state === 'spit' && f.st < 0.55 * f.dur.Spit ? f.st / (0.55 * f.dur.Spit) : f.state === 'fly' ? f.charge : 0; bile = Math.max(k * this._place(at)[0], ...f.shots.map((s) => 0.7 * this._place(s.p)[0])); }
+    this._bed('bile', Math.min(1, bile), 0.9 + 0.4 * bile);
+    this._bed('wind', 1, 1, 1); this._bed('drone', f?.awake ? 1.5 : 1, f?.awake ? 1.06 : 1, 1.5);
+  }
+}

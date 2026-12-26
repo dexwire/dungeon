@@ -25,6 +25,7 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Camera behind, or onto the gargoyle in a fight | R3 | R |
 | Zoom | D-pad up / down | Wheel |
 | Show or hide help | Menu | H |
+| Volume | D-pad left / right | - and =, M to mute |
 
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
@@ -41,6 +42,10 @@ He sits on the plinth ahead of the start as a statue, and wakes when the owl com
 | Dive from the air, after a short hang | Dash when he stops in the air |
 
 Enough damage in a row makes him flinch, or knocks him out of the sky. At zero health he turns to stone and breaks apart, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
+
+## Sound
+
+There are no audio files. `src/sounds.js` holds a short recipe for every sound, rendered in the browser at start-up; the second number in each is its loudness. `src/audio.js` watches the owl, the gargoyle and the effects each frame and decides what to play, so the game code itself never mentions sound. Browsers stay silent until the first click, tap or key press, and some do not count controller buttons, so a note appears when that is needed.
 
 ## Run locally
 

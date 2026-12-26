@@ -33,3 +33,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #touch button { font: inherit; font-weight: 650; color: #ffe4b0; background: #0c1218b0; border: 1px solid #ffffff38; border-radius: 14px; width: 70px; height: 52px; padding: 4px; font-size: 12px; line-height: 1.15; touch-action: manipulation; }
 #touch button:active { background: #ffb02e; color: #0c1218; }
 @media (prefers-reduced-motion: reduce) { .eyes i { animation: none; } }
+#sound { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 14px; background: #0c1218b0; border: 1px solid #ffffff38; color: #ffe4b0; cursor: pointer; touch-action: manipulation; }
+#sound[hidden], #wake[hidden] { display: none; }
+#sound:focus-visible { outline: 2px solid #ffb02e; outline-offset: 2px; }
+#sound svg { width: 20px; height: 20px; fill: currentColor; }
+#sound .off { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; visibility: hidden; }
+#sound[data-level="0"] .off { visibility: visible; }
+#sound span { display: flex; align-items: end; gap: 3px; }
+#sound i { width: 3px; height: 14px; border-radius: 2px; background: #ffffff38; }
+#sound i.on { background: #ffb02e; }
+#wake { position: fixed; left: 50%; top: max(110px, calc(env(safe-area-inset-top) + 100px)); transform: translateX(-50%); width: max-content; max-width: 86vw; padding: 10px 16px; border-radius: 14px; background: #0c1218cc; border: 1px solid #ffffff38; color: #ffe4b0; text-align: center; pointer-events: none; }
+@media (max-width: 600px) { #sound { padding: 0 9px; } #sound span { display: none; } #foe { top: max(62px, calc(env(safe-area-inset-top) + 52px)); } }
