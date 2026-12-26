@@ -33,9 +33,22 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
+## The cathedral
+
+The map is built by code when the game starts; there is no model file. It is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
+
+| File | Does |
+|---|---|
+| `src/cathedral.js` | Layout (`PLAN`), stonework, lighting shader, candles, banners and wall collision |
+| `src/glass.js` | Paints the stained glass and banners |
+| `src/solids.js` | What stops the owl, enemies, missiles and the camera |
+| `src/world.js` | Sky, storm, character lights, and the enemy starting spots in `spawns` |
+
+The building casts no real shadows. Its shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
+
 ## The gargoyle
 
-He sits on the plinth ahead of the start as a statue, and wakes when the owl comes close or hits him. All of the owl's attacks work on him.
+He sits on a plinth below the apse windows as a statue, and wakes when the owl comes close or hits him. All of the owl's attacks work on him.
 
 | His move | Answer |
 |---|---|

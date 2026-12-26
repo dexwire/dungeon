@@ -229,8 +229,7 @@ export class Hero {
     if (this.dash) {
       const d = this.dash, k = d.t / TUNE.dashTime, s = TUNE.dashSpeed * Math.pow(1 - k, 1.6); p.x += d.x * s * dt; p.z += d.z * s * dt; d.t += dt; if (d.t >= TUNE.dashTime) this.dash = null;
     }
-    if (p.y < 5) for (const [x, z, r] of solids) { const dx = p.x - x, dz = p.z - z, l = Math.hypot(dx, dz); if (l < r && l > 0) { p.x = x + dx / l * r; p.z = z + dz / l * r; } }
-    const R = Math.hypot(p.x, p.z); if (R > 42) { p.x *= 42 / R; p.z *= 42 / R; }
+    if (solids.resolve(p) && !this.grounded) this.vy = Math.min(this.vy, 0);      // walls, piers, and the vault overhead
     const bank = this.turn * (this.gliding ? 0.75 : 0.10 * Math.min(1, Math.abs(this.speed) / RUN)); this.bank = damp(this.bank ?? 0, bank, 5, dt);
     this.pitch = damp(this.pitch, this.flying ? 0.42 * this.speed / TUNE.flySpeed : 0, 4, dt); this.beat = (this.beat + dt / (climbing ? TUNE.climbBeat : TUNE.hoverBeat)) % 1;
     this.root.rotation.set(this.pitch, this.heading, -this.bank, 'YXZ');
