@@ -12,7 +12,8 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Back up, then turn round if held | Left stick, away from where he faces | S |
 | Look | Right stick | Drag |
 | Jump. Hold to fly up, let go to hover, double-tap to drop | A | Space |
-| Glide on or off in the air (on the ground: spread or fold wings) | Y | T |
+| Blast off, on the ground: fire and lightning straight down, and up he goes. Hold for purple and more height | Y | T |
+| Glide on or off, in the air | Y | T |
 | Dash, eight directions with the stick | X | Q |
 | Swoop into a purple ground smash (in the air) | B | E |
 | Fire sweep: a quarter ring rolls out ahead | LB | 1 |

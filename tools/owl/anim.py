@@ -9,7 +9,7 @@ FPS = 30
 BONES = rig.bones()
 M = np.diag([-1., 1, 1])
 RX, RY, RZ = (lambda a: rot(V(1, 0, 0), a)), (lambda a: rot(V(0, 1, 0), a)), (lambda a: rot(V(0, 0, 1), a))
-WALK_T, RUN_T = 44 / FPS, 20 / FPS                      # whole frames, so the loops close exactly
+WALK_T, RUN_T = 44 / FPS, 22 / FPS                      # whole frames, so the loops close exactly
 WALK_SPEED, RUN_SPEED = 1.0, 4.6                       # metres per second that match the foot planting
 aim = lambda d0, o0, d1, o1: frame(d1, o1) @ frame(d0, o0).T
 OUT0 = HF[:, 2]
@@ -122,9 +122,9 @@ def idle(t):
 def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
     p = Pose(); w = TAU * t
     A = v * st * T / 2
-    p.hip = V(-(.055 if not run else .012) * np.sin(w - .3), -.02 * run, -drop - bob * np.cos(2 * w + (.9 if run else .3)))
-    tw = .13 * np.cos(w) * (1.4 if run else 1)
-    p.rel['hips'] = RZ(-tw * .6) @ RX(lean * .35) @ RY((.055 if not run else 0) * np.sin(w - .3))
+    p.hip = V(-(.055 if not run else .030) * np.sin(w - .3), -.02 * run, -drop - bob * np.cos(2 * w + (.9 if run else .3)))
+    tw = .13 * np.cos(w) * (1.2 if run else 1)
+    p.rel['hips'] = RZ(-tw * .6) @ RX(lean * .35) @ RY((.055 if not run else .04) * np.sin(w - .3))
     torso(p, 0, lean, tw * 1.5, (.075 if not run else .03) * np.sin(w - .3))
     head(p, -tw * .7, -lean * .95, 0, .24 if not run else .16)
     ph = {}
@@ -142,7 +142,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
     for sd in 'LR':
         s = -ph[sd]                                              # arms oppose the legs
         if run:
-            p.arm(sd, V(.40, .30 - .75 * s, -.85), V(.12 - .22 * s, -.80 - .10 * s, -.10 + .42 * s), V(.02 - .2 * s, -.85, .0 + .40 * s), V(.85, -.25, .35), .55, .02, .35)
+            p.arm(sd, V(.38, .14 - .36 * s, -.92), V(.04, -.34 - .26 * s, -.93), V(-.04, -.24 - .20 * s, -.96), V(.92, -.36, .06), .34, .08, .18, -.12)
         else:
             p.arm(sd, V(.34, .10 - armswing * s, -.94), V(.02, -.16 - armswing * .8 * s, -.98), V(-.06, -.06 - armswing * .5 * s, -1), V(.95, -.28, .05), .30, .10, .15, -.14)      # loose at the hips, like a gunslinger
     wind = .10 if not run else .62
@@ -159,7 +159,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
 
 
 walk = lambda t: gait(t, WALK_T, WALK_SPEED, .62, .060, .17, .018, .080, .13, 0)
-run = lambda t: gait(t, RUN_T, RUN_SPEED, .30, .20, .42, .032, .10, 0, 1)
+run = lambda t: gait(t, RUN_T, RUN_SPEED, .30, .17, .29, .030, .09, 0, 1)
 
 
 REST_L, REST_R = [0, .10, .22, .34, .45], [0, .42, .50, .55, .58]
@@ -377,6 +377,25 @@ DASHES = {'DashForward': (dash_forward, (0, 1)), 'DashBack': (dash_back, (0, -1)
           'DashBackLeft': (dash_between(dash_back, dash(1)), (1, -1)), 'DashBackRight': (dash_between(dash_back, dash(-1)), (-1, -1))}
 
 
+LAUNCH = .30, .38                                      # crouched and holding; hands down, blast goes off
+
+
+def launch(t):
+    """Crouch with both hands drawn up, slam them straight down, and ride the blast upward. The game holds on the crouch while it charges."""
+    a, b = LAUNCH
+    g = smooth(0, a, t) * (1 - smooth(a + .02, b, t)); f = smooth(a + .02, b, t) * (1 - smooth(.72, 1, t)); r = max(0, 1 - g - f); u = smooth(b - .02, b + .12, t)
+    p = Pose(); torso(p, 0, .13 * r + .44 * g - .06 * f); head(p, 0, -.05 - .30 * g + .24 * f * (1 - u) + .05 * u, 0, .16 * (1 - f))
+    p.hip = V(0, -.03 - .05 * g, -.026 - .27 * g) * (1 - u)
+    for sd, y in (('L', -.03), ('R', .045)):
+        p.leg(sd, J['ankle'] + V(.035 + .05 * g, y * (1 - u) + (.10 if sd == 'L' else .20) * u, (.02 if sd == 'L' else .12) * u), .95 * u, .55 * u, .16 * (1 - u))
+    for sd in 'LR':
+        mix_arm(p, sd, [(r, IDLE_ARM[sd]), (g, ((.88, .22, -.10), (-.10, -.92, .30), (.05, -.98, -.05), (.05, .0, 1))), (f, ((.42, -.10, -.90), (.10, -.12, -1), (.18, -.96, -.30), (.05, -.25, 1)))],
+                [0] + [c * r + .10 * g for c in (REST_L if sd == 'L' else REST_R)[1:]], .08 + .14 * (g + f), -.15 * (1 - r), .10 * g - .06 * f)
+        p.side(sd, 'ear', RX(-.35 * g + .30 * f))
+    p.coat(lambda n, k, i: n * (.10 * g + .50 * f * (1 - u) + .14 * u * f) * (.6 + .4 * i))
+    return p
+
+
 # ---------------------------------------------------------------- wings
 # A wing is two parts: whum from the back to the one joint, and wfore beyond it. whand is only the fixed curve of the tip, so no clip bends it.
 FL = rig.flight_layout()
@@ -455,6 +474,16 @@ def wings_dive(t):
     return p
 
 
+def wings_launch(t):
+    """Raised through the crouch, then one huge downstroke as the blast goes off."""
+    a, b = LAUNCH; p = Pose(); up = smooth(0, a, t) * (1 - smooth(a, b + .02, t)); dn = smooth(a, b + .04, t) * (1 - smooth(.62, 1, t))
+    for sd in 'LR':
+        p.side(sd, 'whum', RY(-.30 * up + 1.15 * dn) @ RZ(.25 * up + .10 * dn)); p.side(sd, 'wfore', RY(-.25 * up + .42 * dn))
+        for i, (n, *_r) in enumerate(FL):
+            p.side(sd, n, RY((.5 - i / len(FL)) * -.20 * up + .10 * dn * (1 - i / len(FL))) @ RX(-.15 * dn))
+    return p
+
+
 def wings_flare(t):
     """Thrown open; turned back against the smash's deep bow so they still stand up behind him."""
     p = Pose(); g = smooth(0, .06, t); k = 1 - smooth(.60, 1, t); q = np.exp(-t / .10) * np.sin(t * 60) * .10
@@ -475,7 +504,7 @@ def blink(t):
 
 is_wing = lambda b: b.startswith('w') or (b[0] in 'ps' and b[1].isdigit())
 CLIPS = {'Idle': (idle, 4.0, 'body'), 'Walk': (walk, WALK_T, 'body'), 'Run': (run, RUN_T, 'body'), 'Air': (air, 1.0, 'body'), 'Glide': (glide, 3.0, 'body'), 'Land': (land, 14 / FPS, 'body'),
-         **{n: (fn, .60, 'body') for n, (fn, _) in DASHES.items()}, 'Dive': (dive, 1.0, 'body'), 'Smash': (smash, 1.4, 'body'), 'Sweep': (sweep, 1.0, 'body'), 'Smite': (smite, 1.2, 'body'), 'BurstBoth': (burst_both, 46 / FPS, 'body'),
+         **{n: (fn, .60, 'body') for n, (fn, _) in DASHES.items()}, 'Dive': (dive, 1.0, 'body'), 'Smash': (smash, 1.4, 'body'), 'Sweep': (sweep, 1.0, 'body'), 'Smite': (smite, 1.2, 'body'), 'BurstBoth': (burst_both, 46 / FPS, 'body'), 'Launch': (launch, 1.2, 'body'), 'WingsLaunch': (wings_launch, 1.2, 'wing'),
          'AimL': (aim_arm('L'), .60, 'armL'), 'AimR': (aim_arm('R'), .60, 'armR'), 'DrawL': (draw_arm('L'), 1.0, 'armL'), 'DrawR': (draw_arm('R'), 1.0, 'armR'),
          'WingsSpread': (wings_spread, 4.0, 'wing'), 'WingsFolded': (wings_folded, 4.0, 'wing'), 'WingsFlap': (lambda t: wings_spread(t, 1.0), .8, 'wing'), 'WingsGlide': (wings_glide, 3.0, 'wing'),
          **{f'Wings{n}': (wings_dash(n), .60, 'wing') for n in DASHES}, 'WingsDive': (wings_dive, 1.0, 'wing'), 'WingsFlare': (wings_flare, 1.4, 'wing'), 'Blink': (blink, 7 / FPS, 'lid')}

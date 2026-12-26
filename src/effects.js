@@ -110,6 +110,16 @@ export class Effects {
     for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + (t.size ?? 0)) this._hurt(t, KINDS[kind].damage, kind);
   }
 
+  /** The ground launch: fire and lightning side by side under the hands, or one purple blast once charged. */
+  geyser(l, r, charged) {
+    const ring = (b) => { b.ring ??= this.rings.find((q) => !q.visible && !this.blasts.some((o) => o !== b && o.ring === q)) ?? null; };
+    if (charged) { this.explode('both', l.clone().add(r).multiplyScalar(0.5), 4.6, true, 1, true); return; }
+    for (const [kind, p] of [['fire', l], ['bolt', r]]) { this.explode(kind, p, 2.4, false, 1); ring(this.blasts.at(-1)); }
+    // a skirt of flame rolls out on the fire side to match the lightning
+    for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, v = 2.5 + Math.random() * 6; this.sparks.add(l.x + rand(0.25), 0.12 + Math.random() * 0.25, l.z + rand(0.25), Math.cos(a) * v, 0.4 + Math.random() * 2.2, Math.sin(a) * v, 0.35 + Math.random() * 0.5, 0.26, KINDS.fire.hot, KINDS.fire.cool, { drag: 3, rise: 3, grow: 1.4 }); }
+    this.kick = Math.max(this.kick, 0.8);
+  }
+
   _makeTargets() {
     const shard = new THREE.MeshStandardMaterial({ color: 0x4a3d5c, roughness: 0.3, metalness: 0.45, flatShading: true }), geo = new THREE.OctahedronGeometry(0.34, 0).scale(0.72, 1.7, 0.72), chip = new THREE.OctahedronGeometry(0.11, 0).scale(0.7, 2, 0.7);
     this.targets = [[-3.5, 7, 1.5], [3.8, 8, 1.9], [0.5, 11.5, 3.6], [-8, -2, 1.6], [8, -4, 2.6], [-2, -8.5, 1.7]].map(([x, z, y], i) => {
