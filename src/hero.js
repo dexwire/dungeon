@@ -148,6 +148,9 @@ export class Hero {
     }
   }
 
+  /** Drops whatever he is in the middle of: attacks, dashes, dives and charges. */
+  halt() { this.launch = this.launched = this.dash = this.swoop = this.burst = null; this.fused = false; this.dashCool = 0; this.flying = this.gliding = this.backing = false; for (const a of Object.values(this.aim)) { a.held = a.pending = a.fire = false; a.draw = a.w = 0; a.idle = 9; } }
+
   /** Stands up, healed, at [x, z]. */
   revive([x, z]) {
     this.position.set(x, 0, z); this._fresh(); this.down = null; this.ails.clear(); this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;

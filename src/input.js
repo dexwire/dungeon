@@ -4,11 +4,11 @@
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_ACTIONS = {
   jump: [PAD.A], fireShot: [PAD.LT], boltShot: [PAD.RT], fireBurst: [PAD.LB], boltBurst: [PAD.RB], dash: [PAD.X], swoop: [PAD.B],
-  glide: [PAD.L3], focus: [PAD.Y], recenter: [PAD.R3], help: [PAD.BACK], quieter: [PAD.LEFT], louder: [PAD.RIGHT],
+  glide: [PAD.L3], focus: [PAD.Y], recenter: [PAD.R3], help: [PAD.BACK], pause: [PAD.START], quieter: [PAD.LEFT], louder: [PAD.RIGHT],
 };
 const KEY_ACTIONS = {
   jump: ['Space'], fireShot: ['KeyJ', 'KeyF'], boltShot: ['KeyK', 'KeyG'], fireBurst: ['Digit1', 'KeyU'], boltBurst: ['Digit2', 'KeyI'], bothBurst: ['Digit3', 'KeyO'], dash: ['KeyQ'], swoop: ['KeyE'],
-  glide: ['KeyT'], focus: ['KeyV'], nextTarget: ['Tab'], portrait: ['KeyC'], recenter: ['KeyR'], help: ['KeyH'], mute: ['KeyM'], quieter: ['Minus', 'NumpadSubtract'], louder: ['Equal', 'NumpadAdd'],
+  glide: ['KeyT'], focus: ['KeyV'], nextTarget: ['Tab'], portrait: ['KeyC'], recenter: ['KeyR'], help: ['KeyH'], pause: ['Escape', 'KeyP'], mute: ['KeyM'], quieter: ['Minus', 'NumpadSubtract'], louder: ['Equal', 'NumpadAdd'],
 };
 
 /** Radial dead zone with a soft response curve, so slow walks are easy to hold. */
@@ -34,7 +34,8 @@ export class Input {
     this._keys = new Set();
     this._hits = new Set();
     this._touchHeld = new Set();
-    this._padPrev = [];
+    this._padPrev = []; this._padNew = [];
+    this.padWay = 0;                   // the left stick or D-pad pushed up (-1) or down (1), for menus
     this._runLatch = false;
     this._mouse = [0, 0];
     this._swipe = null; this._flickReady = true;
@@ -79,7 +80,7 @@ export class Input {
     canvas.addEventListener('pointerup', up);
     canvas.addEventListener('pointercancel', up);
     addEventListener('gamepadconnected', (e) => this._use('gamepad', e.gamepad.id));
-    addEventListener('gamepaddisconnected', () => { this._padPrev = []; this._use('keyboard'); });
+    addEventListener('gamepaddisconnected', () => { this._padPrev = this._padNew = []; this.padWay = 0; this._use('keyboard'); });
   }
 
   _use(device, padName = this.padName) {
@@ -140,7 +141,8 @@ export class Input {
       this.look.y += ry * 2.1 * dt;
       this.zoom += (down[PAD.DOWN] - down[PAD.UP]) * 1.1 * dt;
       for (const [a, bs] of Object.entries(PAD_ACTIONS)) if (bs.some(hit)) this._hits.add(a);
-      this._padPrev = down;
+      this.padWay = down[PAD.UP] || p.axes[1] < -0.55 ? -1 : down[PAD.DOWN] || p.axes[1] > 0.55 ? 1 : 0;
+      this._padNew = down.map((d, i) => d && !this._padPrev[i]); this._padPrev = down;
     }
     if (this.invertY) this.look.y *= -1;
     m = Math.hypot(x, y);
@@ -151,6 +153,12 @@ export class Input {
 
   /** Swallow this frame's movement and buttons; the camera stays free. */
   still() { this.move.x = this.move.y = 0; this._now = new Set(); }
+
+  /** Forget what was pressed or dragged since the last frame. */
+  flush() { this._hits.clear(); this._mouse = [0, 0]; this._wheel = 0; }
+
+  /** Whether a controller button, by its Xbox name, went down this frame. */
+  padHit(name) { return !!this._padNew[PAD[name]]; }
 
   /** Any controller button down right now. */
   get padDown() { return this._padPrev.some(Boolean); }

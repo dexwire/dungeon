@@ -18,6 +18,8 @@ import { StoneLion, GREAT } from './stonelion.js';
 import { YARD } from './yard.js';
 import { Scenes } from './scenes.js';
 import { Audio } from './audio.js';
+import { Menu } from './menu.js';
+import { Tutorial, NAMES } from './tutorial.js';
 
 const q = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
@@ -72,11 +74,12 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Blast off, or swoop smash in the air. Hold for purple'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep, hold to charge'], ['RB', 'Call lightning, hold to charge'], ['LB + RB', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['LT + RT', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['View', 'Show or hide controls']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Blast off, or swoop smash in the air. Hold for purple'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep, hold to charge'], ['R1', 'Call lightning, hold to charge'], ['L1 + R1', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['L2 + R2', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['Create', 'Show or hide controls']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Blast off, or swoop smash in the air. Hold for purple'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep, hold to charge'], ['R', 'Call lightning, hold to charge'], ['L + R', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['ZL + ZR', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['−', 'Show or hide controls']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Blast off, or swoop smash in the air. Hold for purple'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep, hold to charge'], ['2', 'Call lightning, hold to charge'], ['3', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Show or hide controls']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Blast off, or swoop smash in the air. Hold for purple'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep, hold to charge'], ['RB', 'Call lightning, hold to charge'], ['LB + RB', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['LT + RT', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['View', 'Show or hide controls'], ['Menu', 'Pause']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Blast off, or swoop smash in the air. Hold for purple'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep, hold to charge'], ['R1', 'Call lightning, hold to charge'], ['L1 + R1', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['L2 + R2', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['Create', 'Show or hide controls'], ['Options', 'Pause']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Blast off, or swoop smash in the air. Hold for purple'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep, hold to charge'], ['R', 'Call lightning, hold to charge'], ['L + R', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['ZL + ZR', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['−', 'Show or hide controls'], ['+', 'Pause']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Blast off, or swoop smash in the air. Hold for purple'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep, hold to charge'], ['2', 'Call lightning, hold to charge'], ['3', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Show or hide controls'], ['Esc', 'Pause']],
 };
+let lessons = null;                                                       // the tutorial, once the owl is here
 const hints = $('#hints'), deck = new Deck($('#deck'));
 function showHints(device, name = '') {
   const set = device !== 'gamepad' ? 'keyboard' : /054c|dualshock|dualsense|playstation|wireless controller/i.test(name) && !/xbox/i.test(name) ? 'ps' : /057e|nintendo|joy-con|pro controller/i.test(name) ? 'nintendo' : 'xbox';
@@ -86,6 +89,8 @@ function showHints(device, name = '') {
   const key = (t) => HINTS[set].find(([, h]) => h.includes(t))[0];
   deck.label({ L: key('Homing fire'), R: key('Homing lightning'), fire: key('Fire sweep'), bolt: key('Call lightning'), both: key('Purple blast').replaceAll(' ', ''), swoop: key('swoop smash') }, device === 'touch');
   hints.classList.toggle('pad', device === 'gamepad');
+  const names = NAMES[device === 'touch' ? 'touch' : set], [go, back] = document.querySelectorAll('#menu footer kbd'); lessons?.label(names);
+  go.textContent = set === 'keyboard' ? 'Enter' : names.jump; back.textContent = set === 'keyboard' ? 'Esc' : names.swoop; $('#menu footer').hidden = device === 'touch';
   hints.hidden = device === 'touch'; $('#touch').hidden = device !== 'touch';
 }
 input.onDevice = showHints;
@@ -97,6 +102,7 @@ const speaker = $('#sound');
 audio.onChange = (v) => { speaker.dataset.level = v; speaker.setAttribute('aria-pressed', v === 0); speaker.querySelectorAll('i').forEach((b, i) => b.classList.toggle('on', i < v)); };
 audio.onChange(audio.level); speaker.hidden = !audio.ac;
 speaker.addEventListener('click', () => { audio.mute(); speaker.blur(); });      // keep Space for jumping
+$('#pause').addEventListener('click', (e) => { input.trigger('pause'); input.release('pause'); e.currentTarget.blur(); });
 
 // ---------------------------------------------------------------- third-person camera
 const cam = { yaw: Math.PI, pitch: 0.10, dist: 6.4, look: new THREE.Vector3(0, 1.5, 0), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
@@ -179,7 +185,7 @@ function updateCamera(dt, hero, t) {
 }
 
 // ---------------------------------------------------------------- main loop
-let time = 0, last = 0, slowFrames = 0;
+let time = 0, last = 0, slowFrames = 0, held = 0;
 const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst', 'glide'];
 const aimPoint = new THREE.Vector3();
 let foe = null, guards = null;                                            // the boss, and the enemies of the level the owl is in
@@ -217,15 +223,56 @@ function advance(hero) {
   if (!d.want && (half ? half.beaten : half === null && clear)) { d.swing(); crews[next]?.show(true); if (foe && next === 'hall') foe.group.visible = true; if (halves.crypt && next === 'crypt') halves.crypt.group.visible = true; input.rumble(0.7, 0.3, 900); }
   if (d.want && hero.position.z > d.at.z + (l === 'yard' ? 7.2 : 5.4)) { enterLevel(next); cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
 }
+// ---------------------------------------------------------------- pause, main menu, tutorial
+const menu = new Menu($('#menu'), { onKey: () => input._use('keyboard'), sound: (n) => audio.play('primed', null, n === 'go' ? { rate: 1.1, gain: 1.4, wet: 0.2 } : { rate: 1.7, gain: 0.6, wet: 0, gap: 0.03 }) });
+let begun = false;                                                        // false until the player first presses Play: the owl waits behind the main menu
+/** Whether the game stands still, with the last picture left on the screen. */
+const frozen = () => menu.on && (begun || !!lessons?.on);
+
+const resume = () => { menu.hide(); input.flush(); };
+/** Back to the start of the level with full health. Enemies already beaten stay beaten, as after a fall. */
+function restart(hero) {
+  hero.halt(); hero.revive(world.start); fx.clear(); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); if (!guards) for (const s of hung) s.reset();
+  Object.assign(cam, { yaw: 0, pitch: 0.16, init: false, portrait: 0, blend: 0, focus: false, manual: false });
+}
+function pause(hero) {
+  audio.hush();
+  if (lessons.on) menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Skip this lesson', act: () => { lessons.skip(); resume(); } }, { label: 'Leave the tutorial', act: () => leaveLessons(hero) }] });
+  else menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Restart checkpoint', act: () => { scenes.cut(); restart(hero); resume(); } }, { label: 'Menu', act: () => mainMenu(hero) }] });
+}
+function mainMenu(hero, note) {
+  const play = () => { begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
+  // everything beaten and opened lives in the page, so a new game loads it afresh
+  const anew = () => { const u = new URL(location.href); u.searchParams.delete('level'); try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u); };
+  menu.show({ kind: begun ? 'main' : 'title', title: 'Dungeon', note, back: begun ? () => pause(hero) : null, items: begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
+}
+function leaveLessons(hero, note) { lessons.end(); play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, note); }      // one breath of the real game, so the picture behind the menu is of it
+
+/** On the main menu the owl stands to one side of the list, or above it on a tall screen. */
+let placed = '';
+function placeTitle() {
+  const on = menu.on && !begun && !lessons?.on, key = on ? `${innerWidth}x${innerHeight}` : ''; if (key === placed) return; placed = key;
+  if (!on) camera.clearViewOffset(); else { const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, w > h ? -0.17 * w : 0, w > h ? 0 : 0.16 * h, w, h); }
+}
+
+/** One frame: the menus, the tutorial or the game. */
 function step(hero, dt) {
-  time += dt;
   const device = input.device; input.airborne = !hero.grounded; input.update(dt);
   if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
   $('#wake').hidden = !audio.padWake(input.padDown, dt);
+  const was = menu.on; if (was) menu.drive(input, dt); else if (input.pressed('pause')) pause(hero);
+  placeTitle(); if (frozen()) return;
+  play(hero, dt, was || menu.on, device);      // the press that closes a menu is not one for the owl
+}
+
+/** Moves the world on. held: the owl gets no orders. */
+function play(hero, dt, held = false, device = input.device) {
+  time += dt; const title = held && !begun, lesson = lessons?.on ?? false;
+  if (held) { input.still(); input.look.x = input.look.y = input.zoom = 0; input.flick = null; }
   if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
   const skip = ACTS.some((a) => input.pressed(a)) && device === input.device;
-  if (scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
+  if (!title && !lesson && scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
@@ -254,14 +301,14 @@ function step(hero, dt) {
   world.update(time, dt, hero.position, bolts, camera);
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
-  const boss = world.level === 'hall' ? foe : null; advance(hero);
-  guards?.update(dt, hero, fx, world.solids, camera, boss); if (!guards) for (const s of hung) s.update(dt, hero, fx, world.solids, camera);
-  const half = halves[world.level]; half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
+  const boss = world.level === 'hall' && !lesson ? foe : null, half = lesson ? null : halves[world.level]; if (!title && !lesson) advance(hero);
+  if (lesson) learn(hero, dt); else guards?.update(dt, hero, fx, world.solids, camera, boss); if (!guards && !lesson) for (const s of hung) s.update(dt, hero, fx, world.solids, camera);
+  if (!title) half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
-  audio.follow(hero, boss, fx, world, camera, guards?.list, half);
+  audio.follow(hero, boss, fx, world, camera, lesson ? [] : guards?.list, half);
   if (hero.smashed) input.rumble(1, 1, hero.smashed === 'both' ? 520 : 340); else if (hero.swoop?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -272,6 +319,14 @@ function step(hero, dt) {
   if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
   bolts.end();
+  if (cam.over) { cam.over = false; leaveLessons(hero, 'Tutorial finished. Good hunting.'); }
+}
+
+/** The tutorial's part of a frame. */
+function learn(hero, dt) {
+  const news = lessons.update(dt, input);
+  if (news === 'task') { audio.play('primed', null, { rate: 1.3, gain: 1.6 }); input.rumble(0.1, 0.4, 90); } else if (news === 'lesson') { audio.play('primed', null, { rate: 1, gain: 2.4, wet: 0.7 }); input.rumble(0.3, 0.7, 200); }
+  if (news === 'over') cam.over = true;      // after this frame is finished
 }
 
 const file = low ? 'assets/owl-lite.glb' : 'assets/owl.glb';
@@ -279,12 +334,17 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   const first = { crypt: 'crypt', yard: 'yard', ghost: 'yard', cathedral: 'hall' }[q.get('level')]; if (first) enterLevel(first); hero.revive(q.get('level') === 'ghost' ? [4, -43] : world.start);
   scene.add(hero.root, ...hero.lights, ghost.group); fx.targets.push(ghost.target); ghost.group.visible = true;
   const lit = world.level === 'gallery' ? Guards.hang(world, world.spawns.gallery) : []; for (const s of lit) { s.seal(true); scene.add(s.group); } hung = lit;
+  lessons = new Tutorial($('#lesson'), { hero, fx, world, scene, scenes, cam });
   showHints(input.device);
+  // ?menu=0 goes straight in, and so does a new game
+  let again = false; try { again = !!sessionStorage.getItem('begin'); sessionStorage.removeItem('begin'); } catch { /* storage blocked */ }
+  if (again || (q.get('menu') ?? (q.has('debug') ? '0' : '1')) === '0') begun = true; else mainMenu(hero);
   step(hero, 1 / 60);
   await renderer.compileAsync(scene, camera); ghost.group.visible = ghost.state !== 'glass' && ghost.state !== 'gone';
   const debug = q.has('debug');
   // the enemies arrive after the hero, so the first screen is not held up
-  const enter = async (e) => { await renderer.compileAsync(e.group, camera, scene); scene.add(e.group); fx.targets.push(e.target); world.solids.push(e.solid); e._pose(1 / 60, hero); };
+  const roster = fx.targets;      // the tutorial puts its own in place for a while
+  const enter = async (e) => { await renderer.compileAsync(e.group, camera, scene); scene.add(e.group); roster.push(e.target); world.solids.push(e.solid); e._pose(1 / 60, hero); };
   const boss = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone, world);
   const small = Guards.fetch().then(async (models) => {
     for (const k of ORDER.slice(ORDER.indexOf(world.level))) {
@@ -294,11 +354,12 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
     if (q.get('level') === 'ghost') crews.yard.clear();
   }).catch((e) => { console.error('The small enemies did not load.', e); if (!guards) enterLevel('hall'), hero.revive(world.start); });
   const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || (world.level === 'yard' && world.doors.want > 0); foe = g; }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, audio, scenes, get foe() { return foe; }, get guards() { return guards; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  if (debug) window.game = { ready, menu, lessons, audio, scenes, get foe() { return foe; }, get guards() { return guards; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));
-    composer.render();
+    if (frozen() && ++held % 15) return;      // nothing moves: the picture only needs to be there after a resize
+    composer.render(); if (frozen()) return;
     // trade resolution for smoothness on slower GPUs
     slowFrames = raw > 1 / 42 && raw < 0.5 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
     if (slowFrames > 45 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); slowFrames = 0; resize(); }

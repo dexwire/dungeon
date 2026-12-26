@@ -172,6 +172,9 @@ export class Audio {
     this._bed('calm', calm, 1, ease); this._bed('drive', drive, 1, ease); this._bed('full', full, 1, ease);
   }
 
+  /** For the pause screen: only the quiet organ and the wind go on. `follow` brings the rest back. */
+  hush() { if (!this.ac) return; this.mood = null; for (const n of Object.keys(this.loops)) if (n !== 'wind') this._bed(n, n === 'calm' ? 0.6 : n === 'drone' && !this.scored ? 1 : 0, 1, 0.25); }
+
   _new(o) { if (this.seen.has(o)) return false; this.seen.add(o); return true; }
 
   _effects(fx) {

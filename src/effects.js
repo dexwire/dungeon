@@ -274,6 +274,12 @@ export class Effects {
     if (kind === 'fire') this.ails.burn(t, stacks); else if (kind === 'both' && stun) this.ails.stun(t, grand);
   }
 
+  /** Everything in the air or on the ground gone at once, without going off. */
+  clear() {
+    this.shots = []; this.blasts = []; this.waves = []; this.strikes = []; this.zones = []; this.ails.arcs = [];
+    for (const m of [...this.balls, ...this.rings, ...this.waveMeshes, ...this.zoneMeshes]) m.visible = false;
+  }
+
   begin() { this.frameBalls = []; this.kick = 0; }
 
   update(dt, camera, solids) {
