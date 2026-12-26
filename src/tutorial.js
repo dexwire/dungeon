@@ -113,7 +113,7 @@ export class Tutorial {
     for (const e of this.kept.hidden) e.group.visible = false;
     scenes.now = null; document.body.classList.remove('film'); hero.ails.on = {}; fx.ails.on = new Map(); fx.focus = fx.locked = null;
     this.dummies = [[0, AHEAD], [-3, AHEAD - 1], [3, AHEAD - 1]].map(([a, b]) => new Dummy(x + a, z + b)); fx.targets = this.dummies.map((d) => d.target);
-    for (const d of this.dummies) { scene.add(d.group); world.solids.push(d.solid); }
+    for (const d of this.dummies) { scene.add(d.group); d.solid.alive = true; world.solids.push(d.solid); }
     this._place([x, z]); Object.assign(cam, { yaw: 0, pitch: 0.16, portrait: 0, blend: 0, focus: false, manual: false, re: 0 });
     document.body.classList.add('lesson'); this.el.hidden = false; this.i = -1; this._next();
   }
