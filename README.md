@@ -51,6 +51,10 @@ The cathedral is about 110 m long: a nave with side aisles, a crossing open to t
 
 Neither level casts real shadows. The shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
 
+## Cutscenes
+
+A short camera scene plays as each level begins and as each boss appears, once a visit. Any jump or attack button ends it, and so does the Skip button on screen. After the owl falls they are not repeated. They are listed in `src/scenes.js`: `LEVELS` holds the camera moves for each level, `BOSS` those for the gargoyle, and `HALVES` the names of the half-bosses, who bring their own camera (`shot` in `src/ghost.js`). `?scenes=0` leaves out all but the half-bosses' own.
+
 ## The smaller enemies
 
 Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Eight small ones line the nave in two groups. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
