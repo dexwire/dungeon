@@ -61,10 +61,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Glide'], ['X', 'Dash with the stick'], ['B', 'Swoop smash, in the air'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Glide'], ['□', 'Dash with the stick'], ['○', 'Swoop smash, in the air'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['Options', 'Hide help']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Glide'], ['Y', 'Dash with the stick'], ['A', 'Swoop smash, in the air'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['T', 'Glide'], ['Q', 'Dash'], ['E', 'Swoop smash, in the air'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Ground: blast off, hold for purple. Air: glide'], ['X', 'Dash with the stick'], ['B', 'Swoop smash, in the air'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Ground: blast off, hold for purple. Air: glide'], ['□', 'Dash with the stick'], ['○', 'Swoop smash, in the air'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['Options', 'Hide help']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Ground: blast off, hold for purple. Air: glide'], ['Y', 'Dash with the stick'], ['A', 'Swoop smash, in the air'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['T', 'Ground: blast off, hold for purple. Air: glide'], ['Q', 'Dash'], ['E', 'Swoop smash, in the air'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['H', 'Hide help']],
 };
 const hints = $('#hints');
 function showHints(device, name = '') {
@@ -140,7 +140,7 @@ function updateCamera(dt, hero, t) {
 
 // ---------------------------------------------------------------- main loop
 let time = 0, last = 0, slowFrames = 0;
-const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst'];
+const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst', 'glide'];
 const aimPoint = new THREE.Vector3();
 let foe = null;
 // health bars: the owl's, and the gargoyle's while he is awake
@@ -173,7 +173,7 @@ function step(hero, dt) {
   fx.hideReticle = cam.blend > 0.4;
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
-  const ctl = { jumpHeld: input.held('jump'), target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') } };
+  const ctl = { jumpHeld: input.held('jump'), launchHeld: input.held('glide'), target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') } };
   hero.update(dt, dir, world.solids, ctl);
   updateCamera(dt, hero, time);
   bolts.begin(camera); fx.begin();
@@ -185,10 +185,11 @@ function step(hero, dt) {
   updateHud(hero);
   fx.update(dt, camera, world.solids);
   if (hero.smashed) input.rumble(1, 1, 450);
+  if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
   if (hero.burstFired) input.rumble(1, 0.8, hero.burstFired === 'both' ? 520 : 300);
   else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.05, 0.15 + 0.5 * hero.burst.t, 130); } }
-  const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw);
+  const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw, hero.launch && !hero.launch.fired ? hero.launch.power : 0);
   if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
   bolts.end();
