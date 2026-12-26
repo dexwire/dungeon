@@ -6,10 +6,11 @@ import { Lion, LION } from './guards.js';
 export const GREAT = {
   ...LION, boss: true, hp: 30, scale: 2.6, ledge: 1.0, plinth: 4.6, size: 1.5, wakeRange: 15, near: 4.3, body: 1.75, tall: 2.9,
   tint: [0.50, 0.50, 0.53], dead: '1.10, 1.10, 1.13', plain: 0.94, edge: 0.4, heat: [0.08, 0.75, 0.42], fx: 'bile', color: 0x3b3d42, rubble: 120, dust: 1.7, poise: 8, gone: 16,
+  roam: 15.6,                                                          // how far he goes from his plinth: he keeps to his den
   walk: 2.3, run: 6, turn: 3, hop: 4, dodge: 0.12,
   swipe: { damage: 11, reach: 4.7, arc: 0.8, from: 4.7 }, swat: { damage: 10, reach: 4.6, arc: 1.5 },
   stomp: { damage: 18, radius: 3.2 }, wave: { damage: 11, speed: 9.5, far: 13, leap: 7 },      // jump over the wave, or leave the ground some other way
-  pounce: { damage: 15, reach: 2.5, from: [6, 13], air: 0.85 }, charge: { damage: 17, speed: 12.5, time: 1.3, reach: 1.9 }, spit: { damage: 9, radius: 1.2, speed: 11.5, count: 3 },
+  pounce: { damage: 15, reach: 2.5, from: [6, 13], air: 0.85 }, charge: { damage: 17, speed: 12.5, time: 1.5, reach: 1.9 }, spit: { damage: 9, radius: 1.2, speed: 11.5, count: 3 },
 };
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -67,10 +68,16 @@ export class StoneLion extends Lion {
     this.guard = (this.guard ?? 0) - dt; if (this.intro) this.shown += dt; super.update(dt, hero, fx, solids, camera); this._waves(dt, hero, fx);
   }
 
+  _move(dt, o) {
+    super._move(dt, o); const p = this.position, [x, z] = this.c.home, a = p.x - x, b = p.z - z, l = Math.hypot(a, b), R = this.c.roam; this.held = l > R; this.out = Math.hypot(o.h.x - x, o.h.z - z) > R + 1.6;
+    if (this.held && this.awake) { p.x = x + a / l * R; p.z = z + b / l * R; }
+  }
+
   _stalk(wait) { super._stalk(wait * (this.fierce ? 0.6 : 1)); }
 
   _pick(flat, low) {
     const r = Math.random(), was = this.plan;
+    if (this.out) return (this.plan = 'spit');                            // he does not follow an owl out of the den
     let n = !low ? 'spit' : flat < this.c.swipe.from ? (r < 0.36 ? 'Swat' : r < 0.70 ? 'Bite' : 'slam') : flat < 6 ? (r < 0.5 ? 'slam' : 'close') : flat < this.c.pounce.from[1] ? (r < 0.40 ? 'charge' : r < 0.72 ? 'pounce' : r < 0.88 ? 'slam' : 'spit') : r < 0.7 ? 'charge' : 'spit';
     if (n === was && low) n = flat < this.c.swipe.from ? (n === 'slam' ? 'Bite' : 'slam') : n === 'charge' ? 'pounce' : 'charge';      // never the same thing twice running
     return (this.plan = n);
@@ -115,8 +122,8 @@ export class StoneLion extends Lion {
     if (s === 'charge') {
       const a = c.charge, gone = this.last ? Math.hypot(p.x - this.last.x, p.z - this.last.z) / Math.max(this.lastDt, 1e-3) : 99; (this.last ??= new THREE.Vector3()).copy(p); this.lastDt = dt; this._dust(fx, 2);
       const nx = p.x + Math.sin(this.heading) * 1.3, nz = p.z + Math.cos(this.heading) * 1.3; if (!this.bit && Math.hypot(h.x - nx, h.z - nz) < a.reach && h.y < 2.6) { this.bit = true; this._strike(hero, fx, a.damage, () => true); }
-      if (this.st > 0.3 && gone < this.speed * 0.45 && !this.bit) { this.speed = -3; fx.kick = Math.max(fx.kick, 1.2); this._dust(fx, 60); this.landed = true; this.hurtSum = 0; this._go('daze', 'Daze', 0.06); return [0, 0]; }      // straight into a wall
-      if (this.st > a.time || (this.st > 0.35 && Math.abs(off) > 2 && flat > 3.5)) { if (this.runs > 0 && alive) { this.runs--; this._go('paw', 'Paw', 0.2); this.st = D.Paw * 0.45; } else this._go('land', 'Land', 0.12); this.skid = 1; }
+      if (this.st > 0.3 && gone < this.speed * 0.45 && !this.bit && !this.held) { this.speed = -3; fx.kick = Math.max(fx.kick, 1.2); this._dust(fx, 60); this.landed = true; this.hurtSum = 0; this._go('daze', 'Daze', 0.06); return [0, 0]; }      // straight into a wall
+      if (this.st > a.time || this.held) { if (this.runs > 0 && alive) { this.runs--; this._go('paw', 'Paw', 0.2); this.st = D.Paw * 0.45; } else this._go('land', 'Land', 0.12); this.skid = 1; }
       return [0.5, a.speed];
     }
     if (s === 'daze') { if (this.st > D.Daze) this._stalk(0.5); return [0, 0]; }
