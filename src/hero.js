@@ -13,6 +13,7 @@ export const TUNE = {
   swoopFall: 30, swoopForward: 9,
   tapTime: 0.22, chargeTime: 1.3,                                       // shorter is a tap; full charge takes this long after it
   backTime: 0.9, backSpeed: 1.5, backFly: 4,                            // stick pulled back: retreat this long, still facing forward, then turn round
+  dashMemory: 0.9,                                                      // a dash this soon after changing direction is still a sidestep or backstep
   walkZone: 0.68,                                                       // share of the stick's travel that walks
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
   chord: 0.16,                                                          // both bumpers within this window = the big blast
@@ -25,7 +26,9 @@ const GROUPS = {
   armL: /^(clavicle|upperarm|forearm|hand|thumb\d|index\d|middle\d|ring\d|pinky\d)_L$/, armR: /^(clavicle|upperarm|forearm|hand|thumb\d|index\d|middle\d|ring\d|pinky\d)_R$/,
   core: /^(spine|chest|neck|head|ear_.)$/, legs: /./,
 };
-const BODY = ['Idle', 'Walk', 'Run', 'Air', 'Glide', 'Land', 'DashLeft', 'DashRight', 'DashForward', 'DashBack', 'Dive', 'Smash', 'Sweep', 'Smite', 'BurstBoth'];
+// eighths of a turn from straight ahead, going round toward his left
+const DASH = ['DashForward', 'DashForwardLeft', 'DashLeft', 'DashBackLeft', 'DashBack', 'DashBackRight', 'DashRight', 'DashForwardRight'];
+const BODY = ['Idle', 'Walk', 'Run', 'Air', 'Glide', 'Land', ...DASH, 'Dive', 'Smash', 'Sweep', 'Smite', 'BurstBoth'];
 // clip, playback rate, and the moment (0..1) the energy is let go
 const BURST = { fire: ['Sweep', 1.15, 0.40], bolt: ['Smite', 1.25, 0.55], both: ['BurstBoth', 1.25, 0.60] };
 
@@ -73,7 +76,7 @@ export class Hero {
     const p = this.root.position; p.set(0, 0, 0);
     Object.assign(this, { heading: 0, turn: 0, speed: 0, phase: 0, t: 0, vy: 0, grounded: true, airTime: 0, still: 9, wingsOpen: true, blinkIn: 2, jumpHeld: 0, dashCool: 0, landT: 9, flapT: 9, squash: 0 });
     this.w = { move: 0, run: 0, air: 0, glide: 0, fold: 0, flap: 0, dash: 0 };
-    this.dash = null; this.burst = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.lastTap = -9; this.beat = 0; this.pitch = 0;
+    this.dash = null; this.burst = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.base = 0; this.baseT = 0; this.camYaw = null; this.lastTap = -9; this.beat = 0; this.pitch = 0;
     this.lights = [['cast_socket_L', 0xff8a3a, 0.55], ['cast_socket_R', 0x5a7dff, 0.55], ['gem_socket', 0xff4a4a, 0.35]].map(([b, c, i]) => {
       const l = new THREE.PointLight(c, i, 3, 1.7); l.userData = { bone: this.bones[b], i }; return l;
     });
@@ -100,11 +103,11 @@ export class Hero {
     this.gliding = !this.gliding; this.flying = !this.gliding;
   }
 
-  /** dir: world-space stick vector; with the stick at rest he dashes the way he faces. */
+  /** dir: world-space stick vector; with the stick at rest he dashes the way he faces. Eight directions, measured from the way he faced before the stick moved. */
   startDash(dir) {
     if (this.dashCool > 0 || this.swoop) return false;
-    const ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, l = wrap(ang - this.heading), clip = Math.abs(l) < 0.8 ? 'DashForward' : Math.abs(l) > 2 ? 'DashBack' : l > 0 ? 'DashLeft' : 'DashRight';
-    this.dash = { clip, face: clip === 'DashForward' ? ang : this.heading, t: 0, x: Math.sin(ang), z: Math.cos(ang) }; this.dashCool = TUNE.dashTime + TUNE.dashCooldown; this.backT = 0;
+    const from = this.gliding ? this.heading : this.base, ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, n = dir.length() > 0.1 ? Math.round(wrap(ang - from) / (Math.PI / 4)) : 0, face = wrap(ang - n * Math.PI / 4);
+    this.dash = { clip: DASH[(n + 8) % 8], face, t: 0, x: Math.sin(ang), z: Math.cos(ang) }; this.dashCool = TUNE.dashTime + TUNE.dashCooldown; this.backT = this.baseT = 0; this.base = face;
     if (!this.flying && !this.gliding) this.vy = this.grounded ? TUNE.dashHop : Math.max(this.vy, 1.2);
     this.grounded = false; return true;
   }
@@ -143,6 +146,13 @@ export class Hero {
     this.backing = rear && (aiming || (this.backT < TUNE.backTime && !this.turning)); if (this.backing && !this.dash) this.backT += dt;
     this.turning = rear && !this.backing;
     this.backOff = damp(this.backOff, this.backing ? clamp(wrap(ang + Math.PI - this.heading), -1.4, 1.4) : 0, 10, dt);
+    // the facing a dash is measured from: it outlasts a flick of the stick, turns with the camera, and follows once he has settled into a new direction
+    const dCam = this.camYaw === null ? 0 : wrap(ctl.camYaw - this.camYaw); this.camYaw = ctl.camYaw;
+    if (mag <= 0.03 || aiming) { this.base = this.heading; this.baseT = 0; }
+    else {
+      this.base = wrap(this.base + dCam); const off = wrap(ang - this.base); this.baseT = Math.abs(off) > 0.35 && !this.dash ? this.baseT + dt : 0;
+      if (this.baseT > TUNE.dashMemory) { this.base = ang; this.baseT = 0; } else if (!this.dash) this.base = wrap(this.base + clamp(off, -0.8 * dt, 0.8 * dt));
+    }
     let face = null, rate = this.gliding ? 3.2 : 10;
     if (this.dash) { face = this.dash.face; rate = 16; } else if (mag > 0.03) face = this.backing ? this.heading : ang; else if (charging) face = ctl.camYaw;
     if (aiming && !this.dash) { const q = ctl.target ? Math.atan2(ctl.target.x - p.x, ctl.target.z - p.z) : ctl.camYaw; if (face === null || Math.abs(wrap(q - face)) > 0.9) { face = q; rate = 12; } }
@@ -171,7 +181,8 @@ export class Hero {
     if (this.swoop) want = this.swoop.hit ? 0 : TUNE.swoopForward;
     this.speed = damp(this.speed, want, this.grounded ? (want > this.speed ? 7 : 10) : 2.6, dt); if (Math.abs(this.speed) < 0.02) this.speed = 0;
     const go = aiming && mag > 0.03 && !this.gliding && !this.backing ? ang : this.heading + this.backOff;
-    p.x += Math.sin(go) * this.speed * dt; p.z += Math.cos(go) * this.speed * dt;
+    if (this.dash) { p.x += this.dash.x * Math.abs(this.speed) * dt; p.z += this.dash.z * Math.abs(this.speed) * dt; }      // running speed carries into the dash, not across it
+    else { p.x += Math.sin(go) * this.speed * dt; p.z += Math.cos(go) * this.speed * dt; }
     if (this.dash) {
       const d = this.dash, k = d.t / TUNE.dashTime, s = TUNE.dashSpeed * Math.pow(1 - k, 1.6); p.x += d.x * s * dt; p.z += d.z * s * dt; d.t += dt; if (d.t >= TUNE.dashTime) this.dash = null;
     }
@@ -221,7 +232,7 @@ export class Hero {
     w.flap = damp(w.flap, flapping ? 1 : 0, flapping ? 22 : 9, dt);
     const open = !this.grounded || burstW > 0.1 || (this.wingsOpen && this.still > 0.9); w.fold = damp(w.fold, open ? 0 : 1, open ? 9 : 5, dt);
     let rem = 1; const wing = (n, k, time) => { put(n, rem * k, time); rem *= 1 - k; };
-    wing('WingsFlare', smashW, smashT); wing('WingsDive', w.dive, loop('WingsDive')); wing({ DashLeft: 'WingsDashLeft', DashRight: 'WingsDashRight' }[dn] ?? 'WingsDashLine', dashW, dt2); w.fly = damp(w.fly ?? 0, this.flying ? 1 : 0, 7, dt); wing('WingsFlap', Math.max(w.flap, w.fly), w.fly > 0.05 ? this.beat * D.WingsFlap : Math.min(this.flapT, D.WingsFlap)); wing('WingsGlide', w.glide, loop('WingsGlide')); wing('WingsFolded', w.fold, loop('WingsFolded')); wing('WingsSpread', 1, loop('WingsSpread'));
+    wing('WingsFlare', smashW, smashT); wing('WingsDive', w.dive, loop('WingsDive')); wing(`Wings${dn}`, dashW, dt2); w.fly = damp(w.fly ?? 0, this.flying ? 1 : 0, 7, dt); wing('WingsFlap', Math.max(w.flap, w.fly), w.fly > 0.05 ? this.beat * D.WingsFlap : Math.min(this.flapT, D.WingsFlap)); wing('WingsGlide', w.glide, loop('WingsGlide')); wing('WingsFolded', w.fold, loop('WingsFolded')); wing('WingsSpread', 1, loop('WingsSpread'));
     this.blinkIn -= dt; if (this.blinkIn < -D.Blink) this.blinkIn = 1.5 + Math.random() * 4;
     put('Blink', 1, Math.max(0, -this.blinkIn));
     for (const n in A) if (!hit[n]) A[n].setEffectiveWeight(0);
