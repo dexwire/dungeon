@@ -8,7 +8,8 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 
 | | Controller | Keyboard |
 |---|---|---|
-| Move (walk to run) | Left stick | WASD, Shift to run |
+| Move (push gently to walk, all the way to run) | Left stick | WASD, Shift to run |
+| Back up, then turn round if held | Left stick, away from where he faces | S |
 | Look | Right stick | Drag |
 | Jump. Hold to fly up, let go to hover, double-tap to drop | A | Space |
 | Glide on or off in the air (on the ground: spread or fold wings) | Y | T |

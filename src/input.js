@@ -103,7 +103,7 @@ export class Input {
     let y = on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown');
     let m = Math.hypot(x, y);
     this.run = on('ShiftLeft', 'ShiftRight');
-    if (m > 0) { const s = (this.run ? 1 : 0.5) / m; x *= s; y *= s; }
+    if (m > 0) { const s = (this.run ? 1 : 0.68) / m; x *= s; y *= s; }
 
     this.look.x = this._mouse[0] * 0.0042;
     this.look.y = this._mouse[1] * 0.0036;

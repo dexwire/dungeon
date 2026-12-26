@@ -9,8 +9,8 @@ FPS = 30
 BONES = rig.bones()
 M = np.diag([-1., 1, 1])
 RX, RY, RZ = (lambda a: rot(V(1, 0, 0), a)), (lambda a: rot(V(0, 1, 0), a)), (lambda a: rot(V(0, 0, 1), a))
-WALK_T, RUN_T = 32 / FPS, 20 / FPS                      # whole frames, so the loops close exactly
-WALK_SPEED, RUN_SPEED = 1.5, 4.6                       # metres per second that match the foot planting
+WALK_T, RUN_T = 44 / FPS, 20 / FPS                      # whole frames, so the loops close exactly
+WALK_SPEED, RUN_SPEED = 1.0, 4.6                       # metres per second that match the foot planting
 aim = lambda d0, o0, d1, o1: frame(d1, o1) @ frame(d0, o0).T
 OUT0 = HF[:, 2]
 CURL = np.sign(np.linalg.det(HF))
@@ -144,7 +144,7 @@ def gait(t, T, v, st, lift, lean, bob, drop, armswing, run):
         if run:
             p.arm(sd, V(.40, .30 - .75 * s, -.85), V(.12 - .22 * s, -.80 - .10 * s, -.10 + .42 * s), V(.02 - .2 * s, -.85, .0 + .40 * s), V(.85, -.25, .35), .55, .02, .35)
         else:
-            p.arm(sd, V(.66, .02 - armswing * s, -.74), V(.10, -.46 - armswing * .7 * s, -.86), V(-.04, -.36 - armswing * .5 * s, -.92), V(.72, -.68, .10), .46, .10, .22, .05)
+            p.arm(sd, V(.40, -.06 - armswing * s, -.92), V(.10, -.24 - armswing * .8 * s, -.97), V(.0, -.16 - armswing * .6 * s, -.98), V(.80, -.58, .08), .40, .10, .22, -.10)
     wind = .10 if not run else .62
 
     def cloth(n, u, i):
