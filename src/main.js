@@ -30,7 +30,7 @@ renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200);
-const world = new World(scene, renderer, low);
+const world = new World(scene, renderer);
 const bolts = new Lightning(scene);
 const fx = new Effects(scene, bolts);
 const input = new Input(canvas);

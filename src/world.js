@@ -79,7 +79,7 @@ function roughen(g, amt, f) {
 }
 
 export class World {
-  constructor(scene, renderer, low = false) {
+  constructor(scene, renderer) {
     this.uniforms = { time: { value: 0 }, flash: { value: 0 }, flashDir: { value: new THREE.Vector3(-0.3, 0.4, -0.8).normalize() }, env: { value: 0 } };
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), skyMat); this.sky.renderOrder = -1;
@@ -141,8 +141,8 @@ export class World {
     const L = (c, i, p) => { const l = new THREE.DirectionalLight(c, i); l.userData.off = new THREE.Vector3(...p); scene.add(l, l.target); return l; };
     this.lights = [L(0xffeedd, 2.0, [-2.2, 6, 6]), L(0x4aa4ff, 1.9, [-6, 4, -4.5]), L(0xff9468, 1.7, [6, 3, -4])];
     this.fill = new THREE.DirectionalLight(0xffe9d6, 0.95); scene.add(this.fill, this.fill.target);      // rides with the camera so his back is never a silhouette
-    const k = this.lights[0]; k.castShadow = true; k.shadow.mapSize.setScalar(low ? 2048 : 4096); k.shadow.bias = -0.0004; k.shadow.normalBias = 0.018; k.shadow.radius = 4;
-    Object.assign(k.shadow.camera, { left: -5.2, right: 5.2, top: 5.4, bottom: -5, near: 0.5, far: 22 });
+    const k = this.lights[0]; k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -0.0004; k.shadow.normalBias = 0.018; k.shadow.radius = 4;
+    Object.assign(k.shadow.camera, { left: -3.8, right: 3.8, top: 4, bottom: -3.6, near: 0.5, far: 22 });
     scene.add(new THREE.HemisphereLight(0x5a7da0, 0x4a2f38, 0.55));
     this.next = 2.5; this.strike = null;
   }
