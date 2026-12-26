@@ -25,7 +25,12 @@ export class Solids extends Array {
       else if (least === l) p.x = x0 - r; else if (least === m) p.x = x1 + r; else if (least === n) p.z = z0 - r; else p.z = z1 + r;
     }
     if (p.z > this.facetZ) for (const [nx, nz, d] of this.facets) { const k = p.x * nx + (p.z - this.facetC) * nz - (d - r); if (k > 0) { p.x -= nx * k; p.z -= nz * k; } }
-    const top = this.ceiling(p.x, p.z) - h - 0.2; if (p.y > top) { p.y = Math.max(0, top); bump = true; }
+    for (let i = 0; i < 4; i++) {                                              // where the vault is steep it is more wall than ceiling, so slide out sideways
+      const over = p.y + h + 0.2 - this.ceiling(p.x, p.z); if (over <= 0) break; const e = 0.05;
+      const gx = (this.ceiling(p.x + e, p.z) - this.ceiling(p.x - e, p.z)) / (2 * e), gz = (this.ceiling(p.x, p.z + e) - this.ceiling(p.x, p.z - e)) / (2 * e), g = Math.hypot(gx, gz);
+      if (g < 1 || g > 40 || i === 3) { p.y = Math.max(0, p.y - over); bump = true; break; }
+      const k = Math.min(0.5, over / g) / g; p.x += gx * k; p.z += gz * k;
+    }
     return bump;
   }
 

@@ -176,7 +176,7 @@ export class Gargoyle {
     if (this.awake && this.state !== 'wake') {
       solids.resolve(p, { r: 0.95, h: 2.6, skip: p.y > 1.2 ? this.solid : null });
       // he is solid too
-      const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (Math.abs(h.y - p.y) < 1.9 && l < 1.05 && l > 0 && alive) { h.x = p.x + a / l * 1.05; h.z = p.z + b / l * 1.05; }
+      const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (Math.abs(h.y - p.y) < 1.9 && l < 1.05 && l > 0 && alive) { h.x = p.x + a / l * 1.05; h.z = p.z + b / l * 1.05; solids.resolve(h); }
     }
     const v = this.vel; this.pitch = damp(this.pitch, this.state === 'dive' ? clamp(Math.atan2(-v.y, Math.hypot(v.x, v.z)) * 0.8, -0.3, 1) : this.state === 'fly' ? 0.05 * (v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading)) : 0, 7, dt);
     this.root.rotation.set(this.pitch, this.heading, 0, 'YXZ');
