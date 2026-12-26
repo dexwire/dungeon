@@ -18,6 +18,7 @@ import { Ghost, GHOST } from './ghost.js';
 import { StoneLion, GREAT } from './stonelion.js';
 import { YARD } from './yard.js';
 import { Scenes } from './scenes.js';
+import { Kills } from './kills.js';
 import { Audio } from './audio.js';
 import { Menu } from './menu.js';
 import { Tutorial, NAMES } from './tutorial.js';
@@ -49,6 +50,7 @@ const fx = new Effects(scene, bolts, full ? 1 : 0.65);
 const input = new Input(canvas);
 const audio = new Audio();
 const scenes = new Scenes($('#film'), { calm, off: q.get('scenes') === '0' });
+const kills = new Kills({ calm });
 
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: full && devicePixelRatio <= 1.4 ? 4 : 2 });
 const composer = new EffectComposer(renderer, target), warm = new Warmer(renderer, scene, camera, target);
@@ -58,8 +60,9 @@ composer.addPass(bloom);
 // the last pass also does a painterly grade: teal shadows, warm highlights, vignette
 const output = new OutputPass(), GRADE = `vec3 c=gl_FragColor.rgb; float l=dot(c,vec3(.3,.59,.11));
     c=mix(vec3(l),c,1.14); c+=(1.-smoothstep(0.,.45,l))*vec3(-.006,.004,.014); c*=mix(vec3(1.),vec3(1.03,1.,.95),smoothstep(.4,1.,l));
-    c=mix(c,c*c*(3.-2.*c),.25); vec2 p=vUv-.5; c*=1.-dot(p,p)*.62; gl_FragColor=vec4(c,1.);`;
-output.material.fragmentShader = output.material.fragmentShader.replace(/\}\s*$/, `${GRADE} }`);
+    c=mix(c,c*c*(3.-2.*c),.25); vec2 p=vUv-.5; c*=1.-dot(p,p)*(.62+edge); gl_FragColor=vec4(c,1.);`;
+output.uniforms.edge = { value: 0 };      // darker towards the edges at a kill
+output.material.fragmentShader = output.material.fragmentShader.replace('void main', 'uniform float edge;\nvoid main').replace(/\}\s*$/, `${GRADE} }`);
 composer.addPass(output);
 
 /** Pixels drawn for each one of the page. Big windows get more of them than small ones, but not in proportion: about 1.6 million in full HD, 2.1 in 1440p. `ease` takes it further down on a graphics card that cannot keep up. */
@@ -145,7 +148,7 @@ function lockOn(hero, dt) {
 
 function updateCamera(dt, hero, t) {
   const p = hero.root.position, lk = input.look, moving = hero.speed > 0.05;
-  scenes.release(camera);                                       // carry on from where it stood behind the owl
+  scenes.release(camera); kills.release(camera);                                       // carry on from where it stood behind the owl
   if (input.pressed('portrait')) cam.portrait = cam.portrait ? 0 : 1;
   if (input.pressed('focus')) {
     if (cam.portrait) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; cam.focus = true; } else cam.focus = !cam.focus;
@@ -201,13 +204,14 @@ function updateCamera(dt, hero, t) {
   const k = 1 - Math.exp(-(slow || diving(hero) ? 30 : 14) * dt);
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
   world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
-  const look = scenes.frame(camera, cam.look), star = scenes.now?.half ?? scenes.now?.star ?? foe;
+  const look = scenes.on ? scenes.frame(camera, cam.look) : kills.frame(camera, cam.look, world.solids), star = scenes.now?.half ?? scenes.now?.star ?? foe;
   if (scenes.fixed && star) { cam.portrait = cam.blend = 0; cam.yaw = Math.atan2(star.position.x - p.x, star.position.z - p.z); cam.pitch = 0.1; }      // by the time the game has the camera back it faces the boss
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
   camera.lookAt(look);
   const fov = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
-  if (Math.abs(fov - camera.fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
+  cam.fov ??= camera.fov; cam.fov += (fov - cam.fov) * (1 - Math.exp(-4 * dt)); if (Math.abs(cam.fov - kills.zoom - camera.fov) > 0.02) { camera.fov = cam.fov - kills.zoom; camera.updateProjectionMatrix(); }
+  output.uniforms.edge.value = kills.shade * 1.1;
 }
 
 // ---------------------------------------------------------------- main loop
@@ -232,8 +236,9 @@ function updateHud(hero) {
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6, hero.sting);
   hud.ails.hidden = !hero.ails.any; for (const s of hud.ails.querySelectorAll('span')) { const a = hero.ails.on[s.dataset.ail]; s.hidden = !a; if (a) { const stays = a.left === Infinity; s.classList.toggle('stays', stays); s.style.setProperty('--left', stays ? 1 : a.left / AILS[s.dataset.ail].time); } } hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : scenes.veil;
   const half = halves[world.level], H = HALF[world.level], duel = !!half && (half.target.awake || (half.state === 'dead' && half.st < 2.4)) && !half.entering, big = duel ? half.target : foe?.target, name = duel ? H.name : 'Gargoyle';
-  if (name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
-  hud.foe.classList.toggle('on', duel || (!!foe && (foe.awake || foe.state === 'dead'))); if (big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
+  const barred = duel || (!!foe && (foe.awake || foe.state === 'dead'));      // while the bar fades away it keeps the name it had
+  if (barred && name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
+  hud.foe.classList.toggle('on', barred); if (barred && big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
   const n = guards?.left ?? 0, doorsOpen = world.doors?.want > 0, waits = !n && !!half && ['glass', 'statue'].includes(half.state), shown = guards && (guards.quiet < 3 || waits);
   const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open' }[world.level] : H?.sign ?? 'The gargoyle stirs';
   if (note !== hud.note) hud.left.textContent = hud.note = note;      // only when it changes: writing it makes the browser lay the page out again
@@ -310,7 +315,7 @@ function theEnd(hero) {
 
 /** Moves the world on. held: the owl gets no orders. */
 function play(hero, dt, held = false, device = input.device) {
-  const title = held && !begun, lesson = lessons?.on ?? false; dt *= scenes.pace; time += dt;
+  const title = held && !begun, lesson = lessons?.on ?? false; if (scenes.on || lesson || title || hero.down) kills.stop(); else kills.tick(dt, Math.abs(input.look.x) + Math.abs(input.look.y) > 0.004); dt *= scenes.pace * kills.pace; time += dt;
   if (held) { input.still(); input.look.x = input.look.y = input.zoom = 0; input.flick = null; }
   if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
@@ -351,6 +356,7 @@ function play(hero, dt, held = false, device = input.device) {
   if (!title) half?.update(dt, prey, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, prey, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } reserve?.update(dt, prey, foe, fx, world.solids, scenes.on); }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
+  if (!lesson && !title) felled(hero, boss, half);
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
   audio.follow(hero, boss, fx, world, camera, lesson ? [] : boss && reserve && guards ? [...guards.list, ...reserve.list] : guards?.list, half);
@@ -365,6 +371,13 @@ function play(hero, dt, held = false, device = input.device) {
   cam.shake = Math.max(cam.shake, fx.kick);
   bolts.end();
   if (cam.over) { cam.over = false; leaveLessons(hero, 'Tutorial finished. Good hunting.'); }
+}
+
+/** The moment an enemy falls. The gargoyle's own is the ending. */
+function felled(hero, boss, half) {
+  const all = [...(guards?.list ?? hung)]; if (half) all.push(half); if (boss && reserve) all.push(...reserve.list);
+  const kind = kills.watch(all, hero, camera); if (!kind || scenes.on || hero.down || (boss && boss.state === 'dead')) { if (kind) kills.stop(); return; }
+  if (kind === 'last' || kind === 'boss') { const big = kind === 'boss'; audio.play('smash', kills.at, { gain: big ? 0.9 : 0.5, rate: big ? 0.42 : 0.55, wet: 0.9 }); input.rumble(big ? 1 : 0.7, 0.4, big ? 700 : 320); fx.kick = Math.max(fx.kick, big ? 1 : 0.6); } else input.rumble(0.35, 0.5, 110);
 }
 
 /** The tutorial's part of a frame. */
@@ -399,7 +412,7 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
     if (q.get('level') === 'ghost') crews.yard.clear();
   }).catch((e) => { console.error('The small enemies did not load.', e); if (!guards) enterLevel('hall'), hero.revive(world.start); });
   const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || (world.level === 'yard' && world.doors.want > 0); foe = g; const r = new Reserve(world); for (const e of r.list) await enter(e); reserve = r; }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, menu, lessons, audio, scenes, get foe() { return foe; }, get guards() { return guards; }, get reserve() { return reserve; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  if (debug) window.game = { ready, menu, lessons, audio, scenes, kills, get foe() { return foe; }, get guards() { return guards; }, get reserve() { return reserve; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));
