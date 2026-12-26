@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Ailments } from './ailments.js';
+import { Reticle } from './reticle.js';
 
 export const FIRE = [1.6, 0.50, 0.16], BLUE = [0.22, 0.62, 1.6], PURPLE = [0.62, 0.16, 1.5];
 export const KINDS = {
@@ -193,9 +194,7 @@ export class Effects {
   /** Everything the owl can aim at. Enemies add themselves: { pos, size, dead, awake, boss, onHurt(damage, kind), onStun(seconds) }, alive while dead <= 0. */
   _makeTargets() {
     this.targets = [];
-    const g = new THREE.RingGeometry(0.66, 0.69, 48, 1, 0, Math.PI * 1.7);
-    this.reticle = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.3, 0.5), transparent: true, opacity: 0.6, depthTest: false, side: THREE.DoubleSide }));
-    this.reticle.renderOrder = 9; this.scene.add(this.reticle);
+    this.reticle = new Reticle(this.scene, NOISE);
   }
 
   /** The target the camera turns to by itself. It stays on one until that falls, or until something wakes while it watches a statue. */
@@ -346,8 +345,7 @@ export class Effects {
     const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.zones.map((z) => [new THREE.Vector3(z.p.x, 0.8, z.p.z), K2(z.pure ? 'both' : 'fire'), 12 * z.k]), ...this.blasts.flatMap((b) => { const k = (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2); return b.side ? [['fire', 1.5], ['bolt', -1.5]].map(([n, d]) => [b.p.clone().addScaledVector(b.side, d), K2(n), k * 0.7]) : [[b.p, K2(b.kind), k]]; }), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power])].sort((a, b) => b[2] - a[2]);
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
-    const r = this.reticle, t = this.locked; r.visible = !!t && t.dead <= 0 && !this.hideReticle;
-    if (r.visible) { r.position.copy(t.pos); r.scale.setScalar(1.75 * t.size * (t === this.focus ? 1.25 : 1)); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
+    const aim = this.locked?.dead <= 0 && !this.hideReticle ? this.locked : null; this.reticle.update(dt, this.t, aim, aim === this.focus, camera);
   }
 }
 const K2 = (k) => KINDS[k].light;
