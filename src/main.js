@@ -3,8 +3,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Input } from './input.js';
+import { Warmer } from './warm.js';
 import { World } from './world.js';
 import { Hero, TUNE } from './hero.js';
 import { Deck } from './deck.js';
@@ -24,8 +24,9 @@ import { Tutorial, NAMES } from './tutorial.js';
 const q = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
 const canvas = $('#view');
-// phones get half-size textures; ?quality=high|low overrides
+// phones get half-size textures; ?quality=high|low overrides, and high also has sharper edges, finer shadows and more sparks
 const low = q.has('quality') ? q.get('quality') === 'low' : matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory ?? 8) < 4;
+const full = q.get('quality') === 'high';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function fail(msg) { $('#load p').textContent = msg; $('.bar').hidden = true; }
@@ -41,31 +42,33 @@ renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200);
 const world = new World(scene, renderer);
-world.lights[0].shadow.mapSize.setScalar(low ? 1024 : 1536);
+world.lights[0].shadow.mapSize.setScalar(full ? 1536 : 1024);
 const bolts = new Lightning(scene);
-const fx = new Effects(scene, bolts);
+const fx = new Effects(scene, bolts, full ? 1 : 0.65);
 const input = new Input(canvas);
 const audio = new Audio();
 const scenes = new Scenes($('#film'), { calm, off: q.get('scenes') === '0' });
 
-const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: devicePixelRatio > 1.4 ? 2 : 4 });
-const composer = new EffectComposer(renderer, target);
+const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: full && devicePixelRatio <= 1.4 ? 4 : 2 });
+const composer = new EffectComposer(renderer, target), warm = new Warmer(renderer, scene, camera, target);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.5, 1.0);
 composer.addPass(bloom);
-composer.addPass(new OutputPass());
-// painterly grade: teal shadows, warm highlights, vignette
-composer.addPass(new ShaderPass({
-  uniforms: { tDiffuse: { value: null } },
-  vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
-  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; void main(){ vec3 c=texture2D(tDiffuse,u).rgb; float l=dot(c,vec3(.3,.59,.11));
+// the last pass also does a painterly grade: teal shadows, warm highlights, vignette
+const output = new OutputPass(), GRADE = `vec3 c=gl_FragColor.rgb; float l=dot(c,vec3(.3,.59,.11));
     c=mix(vec3(l),c,1.14); c+=(1.-smoothstep(0.,.45,l))*vec3(-.006,.004,.014); c*=mix(vec3(1.),vec3(1.03,1.,.95),smoothstep(.4,1.,l));
-    c=mix(c,c*c*(3.-2.*c),.25); vec2 p=u-.5; c*=1.-dot(p,p)*.62; gl_FragColor=vec4(c,1.); }`,
-}));
+    c=mix(c,c*c*(3.-2.*c),.25); vec2 p=vUv-.5; c*=1.-dot(p,p)*.62; gl_FragColor=vec4(c,1.);`;
+output.material.fragmentShader = output.material.fragmentShader.replace(/\}\s*$/, `${GRADE} }`);
+composer.addPass(output);
 
-let dpr = Math.min(devicePixelRatio, low ? 1.2 : 1.6);
+/** Pixels drawn for each one of the page. Big windows get more of them than small ones, but not in proportion: about 1.6 million in full HD, 2.1 in 1440p. `ease` takes it further down on a graphics card that cannot keep up. */
+const sharpness = () => {
+  if (full) return Math.min(devicePixelRatio, 1.6); const d = Math.min(devicePixelRatio, low ? 1 : 1.3);
+  return d * Math.min(1, (1.2e6 / (innerWidth * innerHeight * d * d)) ** 0.25);
+};
+let ease = 1;
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, dpr = sharpness() * ease;
   camera.aspect = w / h; camera.fov = w < h ? 52 : 38; camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); composer.setPixelRatio(dpr); composer.setSize(w, h);
   world.px.value = h * dpr / 100; fx.sparks.px.value = h * dpr / 100;
@@ -208,7 +211,8 @@ function updateHud(hero) {
   if (name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
   hud.foe.classList.toggle('on', duel || (!!foe && (foe.awake || foe.state === 'dead'))); if (big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
   const n = guards?.left ?? 0, doorsOpen = world.doors?.want > 0, waits = !n && !!half && ['glass', 'statue'].includes(half.state), shown = guards && (guards.quiet < 3 || waits);
-  if (shown || doorsOpen) hud.left.textContent = n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open' }[world.level] : H?.sign ?? 'The gargoyle stirs';
+  const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open' }[world.level] : H?.sign ?? 'The gargoyle stirs';
+  if (note !== hud.note) hud.left.textContent = hud.note = note;      // only when it changes: writing it makes the browser lay the page out again
   hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !duel && !half?.entering);
 }
 /** Moves the game on: once the guardians are down and the owl is far enough in the half-boss comes out, the doors open when he is beaten, and shut behind the owl. */
@@ -340,11 +344,11 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   let again = false; try { again = !!sessionStorage.getItem('begin'); sessionStorage.removeItem('begin'); } catch { /* storage blocked */ }
   if (again || (q.get('menu') ?? (q.has('debug') ? '0' : '1')) === '0') begun = true; else mainMenu(hero);
   step(hero, 1 / 60);
-  await renderer.compileAsync(scene, camera); ghost.group.visible = ghost.state !== 'glass' && ghost.state !== 'gone';
+  await warm.ready(scene); composer.render(); ghost.group.visible = ghost.state !== 'glass' && ghost.state !== 'gone';
   const debug = q.has('debug');
   // the enemies arrive after the hero, so the first screen is not held up
   const roster = fx.targets;      // the tutorial puts its own in place for a while
-  const enter = async (e) => { await renderer.compileAsync(e.group, camera, scene); scene.add(e.group); roster.push(e.target); world.solids.push(e.solid); e._pose(1 / 60, hero); };
+  const enter = async (e) => { await warm.ready(e.group); roster.push(e.target); world.solids.push(e.solid); e._pose(1 / 60, hero); };
   const boss = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone, world);
   const small = Guards.fetch().then(async (models) => {
     for (const k of ORDER.slice(ORDER.indexOf(world.level))) {
@@ -362,7 +366,7 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
     composer.render(); if (frozen()) return;
     // trade resolution for smoothness on slower GPUs
     slowFrames = raw > 1 / 42 && raw < 0.5 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
-    if (slowFrames > 45 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); slowFrames = 0; resize(); }
+    if (slowFrames > 45 && ease > 0.6) { ease = Math.max(0.6, ease * 0.82); slowFrames = 0; resize(); }
   });
   $('#load').classList.add('done');
   document.body.dataset.ready = '1';

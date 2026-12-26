@@ -72,6 +72,7 @@ export class Hero {
       for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4;
       if (m.normalMap) { m.normalScale.setScalar(0.7); painterly(m); }
       if (m.name === 'Feathers') { m.alphaToCoverage = true; m.side = THREE.DoubleSide; m.envMapIntensity = 0.7; m.color.setRGB(0.84, 1.0, 1.04); }
+      if (m.name === 'Gear') o.castShadow = false;      // half his triangles, and all of it lies within the shadow of the rest
       if (m.name === 'Eyes') this.eyes = m;
       if (m.name === 'GemRing') { this.gem = m; m.userData.base = m.emissiveIntensity; }
     });

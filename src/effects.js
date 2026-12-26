@@ -31,7 +31,7 @@ class Sparks {
   }
 
   add(x, y, z, vx, vy, vz, life, size, hot, cool, { drag = 1.5, rise = 0, grow = 0 } = {}) {
-    const i = this.i = (this.i + 1) % N; this.p.set([x, y, z], i * 3); this.v.set([vx, vy, vz], i * 3);
+    const i = this.i = (this.i + 1) % N; const j = i * 3, { p, v } = this; p[j] = x; p[j + 1] = y; p[j + 2] = z; v[j] = vx; v[j + 1] = vy; v[j + 2] = vz;
     this.m[i] = { life, max: life, size, hot, cool, drag, rise, grow };
   }
 
@@ -51,8 +51,9 @@ class Sparks {
 
 /** Projectiles, explosions, charge-ups and what they aim at. */
 export class Effects {
-  constructor(scene, bolts) {
-    this.scene = scene; this.bolts = bolts; this.sparks = new Sparks(scene); this.shots = []; this.blasts = []; this.kick = 0;
+  /** rich: how many of the sparks of a big burst are drawn, 0..1. */
+  constructor(scene, bolts, rich = 1) {
+    this.rich = rich; this.scene = scene; this.bolts = bolts; this.sparks = new Sparks(scene); this.shots = []; this.blasts = []; this.kick = 0;
     this.lights = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffffff, 0, 16, 1.6); scene.add(l); return l; });
     // ball cores: a small pool shared by missiles and charge-ups
     const ball = () => new THREE.ShaderMaterial({
@@ -257,7 +258,7 @@ export class Effects {
   /** stacks: how much burning a fire leaves. grand: both bumpers, which stun even a boss. seen: enemies this attack has already touched, whom its lightning will not leap to. */
   explode(kind, at, radius, big, damage = 1, pure = false, { stacks = 1, grand = false, seen = new Set() } = {}) {
     const K = KINDS[kind]; this.blasts.push({ kind, pure, p: at.clone(), r: radius, t: 0, life: big ? 0.85 : 0.5, big, ball: this._ball(), core: this._ball(), ring: big ? this.rings.find((r) => !r.visible) : null });
-    const n = big ? (kind === 'both' ? 380 : 240) : 60;
+    const n = (big ? (kind === 'both' ? 380 : 240) : 60) * this.rich;
     for (let i = 0; i < n; i++) {
       const d = this._a.set(rand(), rand() * 0.8 + 0.25, rand()).normalize(), s = radius * (0.7 + Math.random() * 2.4), flame = kind !== 'bolt' && i % 2;
       this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + Math.min(radius, 7) * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });

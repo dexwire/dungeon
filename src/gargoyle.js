@@ -322,7 +322,7 @@ export class Gargoyle {
   }
 
   _dust(fx, n, at = this.position) {
-    const w = this.c.dust; if (n > 4) n = Math.ceil(n * w);
+    const w = this.c.dust; if (n > 4) n = Math.ceil(n * w * fx.rich);
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = (0.5 + Math.random() * 0.9) * w; fx.sparks.add(at.x + Math.cos(a) * r, at.y + Math.random() * (n < 5 ? 2.2 * w : 0.4), at.z + Math.sin(a) * r, Math.cos(a) * (n < 5 ? 0.4 : 3), Math.random() * 1.4, Math.sin(a) * (n < 5 ? 0.4 : 3), 0.6 + Math.random() * 0.8, 0.26 * Math.sqrt(w), DUST, DUST2, { drag: 2.5, grow: 1.4 }); }
   }
 
@@ -333,7 +333,7 @@ export class Gargoyle {
       const v = p.clone().sub(c).multiplyScalar(1.6); v.x += rand(0.9); v.y = Math.random() * 2.6; v.z += rand(0.9);
       return { p, v, r: new THREE.Euler(rand(3), rand(3), rand(3)), w: rand(7), s: new THREE.Vector3(s * 1.2, s * (0.6 + Math.random() * 0.5), s), k: s };
     });
-    for (let i = 0; i < 70 * this.c.dust; i++) fx.sparks.add(c.x + rand(0.5), c.y + rand(0.7), c.z + rand(0.5), rand(4), rand(3) + 1.5, rand(4), 0.6 + Math.random() * 0.8, 0.06, this.K.hot, this.K.cool, { drag: 1.2, rise: -2 });
+    for (let i = 0; i < 70 * this.c.dust * fx.rich; i++) fx.sparks.add(c.x + rand(0.5), c.y + rand(0.7), c.z + rand(0.5), rand(4), rand(3) + 1.5, rand(4), 0.6 + Math.random() * 0.8, 0.06, this.K.hot, this.K.cool, { drag: 1.2, rise: -2 });
     this._dust(fx, 60, c.setY(0.3)); fx.kick = Math.max(fx.kick, this.c.boss ? 1 : 0.4);
   }
 
