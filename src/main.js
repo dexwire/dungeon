@@ -256,8 +256,8 @@ const ghost = new Ghost(world, GHOST, { fire: YARD.flame });              // the
 const ORDER = Object.keys(world.levels), after = (l) => ORDER[ORDER.indexOf(l) + 1];
 const halves = { gallery: null, yard: ghost };                                         // the half-boss of each level, or null if there is none or his model did not load: they all answer to rise, skip, retry, clear, awake, entering and beaten
 const HALF = {                                                          // his name and full health, what is said before he comes, and how far in the owl has to be
-  crypt: { name: 'Stone lion', hp: GREAT.hp, sign: 'The great lion stirs', from: -152 },
-  yard: { name: 'Stained glass ghost', hp: GHOST.hp, glass: true, sign: 'Something stirs in the great window', from: -80 },
+  crypt: { name: 'Stone lion', hp: GREAT.hp, from: -152 },
+  yard: { name: 'Stained glass ghost', hp: GHOST.hp, glass: true, from: -80 },
 };
 let hung = [];                                                          // the chandeliers, there before the rest of the enemies have loaded
 const crews = {};                                                       // those enemies by level
@@ -272,7 +272,7 @@ function updateHud(hero) {
   if (barred && name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
   hud.foe.classList.toggle('on', barred); if (barred && big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
   const n = guards?.left ?? 0, doorsOpen = world.doors?.want > 0, waits = !n && !!half && ['glass', 'statue'].includes(half.state), shown = guards && (guards.quiet < 3 || waits);
-  const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open' }[world.level] : H?.sign ?? 'The gargoyle stirs';
+  const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open' }[world.level] : 'No guardians left';
   if (note !== hud.note) hud.left.textContent = hud.note = note;      // only when it changes: writing it makes the browser lay the page out again
   hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !duel && !half?.entering);
 }
@@ -342,7 +342,7 @@ function asPrey(hero, dt) {
 /** After the last scene: the owl back under the open roof, and what to do next. */
 function theEnd(hero) {
   hero.halt(); hero.revive([0, 56]); fx.clear(); world.uniforms.dawn.value = 1; Object.assign(cam, { yaw: 0, pitch: 0.05, init: false, y: undefined, portrait: 0, blend: 0, focus: false, manual: false });
-  play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, 'The gargoyle has fallen, and the sun is up.', true);
+  play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, '', true);
 }
 
 /** Moves the world on. held: the owl gets no orders. */
@@ -402,7 +402,7 @@ function play(hero, dt, held = false, device = input.device) {
   if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
   bolts.end();
-  if (cam.over) { cam.over = false; leaveLessons(hero, 'Tutorial finished. Good hunting.'); }
+  if (cam.over) { cam.over = false; leaveLessons(hero, 'Tutorial finished.'); }
 }
 
 /** The moment an enemy falls. The gargoyle's own is the ending. */
