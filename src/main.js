@@ -1,0 +1,199 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Input } from './input.js';
+import { World } from './world.js';
+import { Hero } from './hero.js';
+import { Lightning } from './lightning.js';
+import { Effects } from './effects.js';
+
+const q = new URLSearchParams(location.search);
+const $ = (s) => document.querySelector(s);
+const canvas = $('#view');
+// phones get half-size textures; ?quality=high|low overrides
+const low = q.has('quality') ? q.get('quality') === 'low' : matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory ?? 8) < 4;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function fail(msg) { $('#load p').textContent = msg; $('.bar').hidden = true; }
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); }
+catch { fail('This browser could not start WebGL 2, which the 3D view needs.'); throw new Error('no webgl'); }
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200);
+const world = new World(scene, renderer);
+const bolts = new Lightning(scene);
+const fx = new Effects(scene, bolts);
+const input = new Input(canvas);
+
+const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, target);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.34, 0.5, 1.0);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+// painterly grade: teal shadows, warm highlights, vignette
+composer.addPass(new ShaderPass({
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 u; void main(){ u=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader: `varying vec2 u; uniform sampler2D tDiffuse; void main(){ vec3 c=texture2D(tDiffuse,u).rgb; float l=dot(c,vec3(.3,.59,.11));
+    c=mix(vec3(l),c,1.14); c+=(1.-smoothstep(0.,.45,l))*vec3(-.006,.004,.014); c*=mix(vec3(1.),vec3(1.03,1.,.95),smoothstep(.4,1.,l));
+    c=mix(c,c*c*(3.-2.*c),.25); vec2 p=u-.5; c*=1.-dot(p,p)*.62; gl_FragColor=vec4(c,1.); }`,
+}));
+
+let dpr = Math.min(devicePixelRatio, low ? 1.5 : 2);
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  camera.aspect = w / h; camera.fov = w < h ? 52 : 38; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(dpr); renderer.setSize(w, h, false); composer.setPixelRatio(dpr); composer.setSize(w, h);
+  world.px.value = h * dpr / 100; fx.sparks.px.value = h * dpr / 100;
+}
+addEventListener('resize', resize); resize();
+
+// ---------------------------------------------------------------- hints follow whichever device was used last
+const HINTS = {
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, tap to flap, hold to glide'], ['LT / RT', 'Flap dash'], ['LB', 'Fire burst'], ['RB', 'Lightning burst'], ['LB + RB', 'Both: purple blast'], ['X', 'Homing fire'], ['B', 'Homing lightning'], ['Y', 'Wings'], ['View', 'Portrait'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, tap to flap, hold to glide'], ['L2 / R2', 'Flap dash'], ['L1', 'Fire burst'], ['R1', 'Lightning burst'], ['L1 + R1', 'Both: purple blast'], ['□', 'Homing fire'], ['○', 'Homing lightning'], ['△', 'Wings'], ['Create', 'Portrait'], ['Options', 'Hide help']],
+  nintendo: [['L', 'Move'], ['R', 'Look'], ['B', 'Jump, tap to flap, hold to glide'], ['ZL / ZR', 'Flap dash'], ['L', 'Fire burst'], ['R', 'Lightning burst'], ['L + R', 'Both: purple blast'], ['Y', 'Homing fire'], ['A', 'Homing lightning'], ['X', 'Wings'], ['−', 'Portrait'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Drag', 'Look'], ['Space', 'Jump, tap to flap, hold to glide'], ['Q / E', 'Flap dash'], ['1', 'Fire burst'], ['2', 'Lightning burst'], ['3', 'Both: purple blast'], ['F', 'Homing fire'], ['G', 'Homing lightning'], ['T', 'Wings'], ['C', 'Portrait'], ['H', 'Hide help']],
+};
+const hints = $('#hints');
+function showHints(device, name = '') {
+  const set = device !== 'gamepad' ? 'keyboard' : /054c|dualshock|dualsense|playstation|wireless controller/i.test(name) && !/xbox/i.test(name) ? 'ps' : /057e|nintendo|joy-con|pro controller/i.test(name) ? 'nintendo' : 'xbox';
+  hints.replaceChildren(...HINTS[set].map(([k, t]) => { const s = document.createElement('span'), b = document.createElement('kbd'); b.textContent = k; s.append(b, t); return s; }));
+  hints.className = device === 'gamepad' ? 'pad' : '';
+  hints.hidden = device === 'touch'; $('#touch').hidden = device !== 'touch';
+}
+input.onDevice = showHints;
+for (const b of document.querySelectorAll('#touch button')) b.addEventListener('pointerdown', () => input.trigger(b.dataset.act));
+for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => input._touchHeld.clear());
+
+// ---------------------------------------------------------------- third-person camera
+const cam = { yaw: Math.PI, pitch: 0.10, dist: 4.3, look: new THREE.Vector3(0, 1.5, 0), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
+const fwd = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(), front = new THREE.Vector3(), tmp = new THREE.Vector3();
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+function updateCamera(dt, hero, t) {
+  const p = hero.root.position, lk = input.look, moving = hero.speed > 0.05;
+  if (input.pressed('portrait')) cam.portrait = cam.portrait ? 0 : 1;
+  if (cam.portrait && Math.hypot(input.move.x, input.move.y) > 0.1) { cam.portrait = 0; if (cam.blend > 0.9) { cam.yaw = hero.heading; cam.pitch = 0.16; } }
+  if (!cam.portrait || Math.abs(lk.x) + Math.abs(lk.y) > 0) {
+    cam.yaw = wrap(cam.yaw - lk.x); cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.y, -0.32, 1.15);
+  }
+  cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + input.zoom), 1.5, 8);
+  cam.idleLook = lk.x || lk.y ? 0 : cam.idleLook + dt;
+  if (input.pressed('recenter')) cam.re = 0.5;
+  if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap(hero.heading - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
+  else if (moving && cam.idleLook > 1.2 && !cam.portrait) {     // drift in behind when the look stick is at rest
+    const d = wrap(hero.heading - cam.yaw); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + d * (1 - Math.exp(-0.9 * dt)));
+  }
+  const slow = cam.blend > 0.02 && cam.blend < 0.98;
+  cam.blend += (cam.portrait - cam.blend) * (1 - Math.exp(-3.2 * dt));
+  // orbit
+  const cp = Math.cos(cam.pitch), side = 0.32 * Math.min(1, cam.dist / 4);
+  fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
+  cam.y = cam.y === undefined ? p.y : cam.y + (p.y - cam.y) * (1 - Math.exp(-9 * dt));   // soften the vertical so flaps feel weighty
+  tmp.set(p.x - fwd.z * side, cam.y + 1.52, p.z + fwd.x * side);
+  want.set(tmp.x - fwd.x * cp * cam.dist, tmp.y + Math.sin(cam.pitch) * cam.dist, tmp.z - fwd.z * cp * cam.dist);
+  if (want.y < 0.18) want.y = 0.18;
+  // portrait: the framing of the concept painting, still orbitable
+  if (cam.portrait) { cam.pYaw = (cam.pYaw ?? 0) - lk.x; cam.pPitch = THREE.MathUtils.clamp((cam.pPitch ?? 0) + lk.y, -0.35, 0.9); cam.pDist = THREE.MathUtils.clamp((cam.pDist ?? 1) * (1 + input.zoom), 0.35, 2.2); }
+  const a = hero.heading + (cam.pYaw ?? 0) + (calm ? 0 : Math.sin(t * 0.22) * 0.10), pd = (camera.aspect < 1 ? 3.7 : 3.15) * (cam.pDist ?? 1), pp = cam.pPitch ?? 0;
+  const py = THREE.MathUtils.lerp(1.86, 1.50, Math.min(1, cam.pDist ?? 1));
+  front.set(p.x + Math.sin(a) * pd * Math.cos(pp), Math.max(0.15, p.y + py + 0.02 + Math.sin(pp) * pd), p.z + Math.cos(a) * pd * Math.cos(pp));
+  const b = THREE.MathUtils.smoothstep(cam.blend, 0, 1);
+  if (b > 0.001 && b < 0.999) {                                  // swing round him, never through him
+    const ax = Math.atan2(want.x - p.x, want.z - p.z), bx = Math.atan2(front.x - p.x, front.z - p.z), r1 = Math.hypot(want.x - p.x, want.z - p.z), r2 = Math.hypot(front.x - p.x, front.z - p.z);
+    let d = bx - ax; d = ((d % 6.2832) + 6.2832) % 6.2832; if (d > 4.7) d -= 6.2832;
+    const an = ax + d * b, r = r1 + (r2 - r1) * b;
+    want.set(p.x + Math.sin(an) * r, want.y + (front.y - want.y) * b, p.z + Math.cos(an) * r);
+  } else if (b >= 0.999) want.copy(front);
+  tmp.lerp(front.set(p.x, p.y + py, p.z), b);
+  // slide in front of pillars rather than looking through them
+  let clear = 1;
+  for (const [x, z, r] of world.solids) {
+    const ax = want.x - p.x, az = want.z - p.z, L = ax * ax + az * az, u = ((x - p.x) * ax + (z - p.z) * az) / L; if (u <= 0 || want.y > 5) continue;
+    const d = Math.hypot(p.x + ax * Math.min(u, 1) - x, p.z + az * Math.min(u, 1) - z), R = r - 0.15;
+    if (d < R) clear = Math.min(clear, Math.max(0.3, Math.min(u, 1) - Math.sqrt(R * R - d * d) / Math.sqrt(L)));
+  }
+  cam.clear = clear < (cam.clear ?? 1) ? clear : (cam.clear ?? 1) + (clear - (cam.clear ?? 1)) * (1 - Math.exp(-3 * dt));
+  if (cam.clear < 0.999) want.sub(tmp).multiplyScalar(cam.clear).add(tmp);
+  const k = 1 - Math.exp(-(slow ? 30 : 14) * dt);
+  camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
+  cam.shake = Math.max(0, cam.shake - dt * 2.6);
+  if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
+  camera.lookAt(cam.look);
+  const f = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 8 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
+  if (Math.abs(f - camera.fov) > 0.02) { camera.fov += (f - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
+}
+
+// ---------------------------------------------------------------- main loop
+let time = 0, last = 0, slowFrames = 0;
+const ACTS = ['jump', 'dashLeft', 'dashRight', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst'];
+const aimPoint = new THREE.Vector3();
+function step(hero, dt) {
+  time += dt;
+  input.update(dt);
+  if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
+  if (input.pressed('jump')) input.rumble(...(hero.jump() === 'flap' ? [0.3, 0.2, 140] : [0.1, 0.2, 80]));
+  for (const [a, s] of [['dashLeft', -1], ['dashRight', 1]]) if (input.pressed(a) && hero.startDash(s, cam.yaw)) input.rumble(0.55, 0.3, 200);
+  // both bumpers on the same frame, or within the hero's chord window, make the big blast
+  const f1 = input.pressed('fireBurst'), f2 = input.pressed('boltBurst');
+  if (input.pressed('bothBurst') || (f1 && f2)) hero.startBurst('both'); else if (f1) hero.startBurst('fire'); else if (f2) hero.startBurst('bolt');
+  if (input.pressed('fireShot')) hero.shoot('L');
+  if (input.pressed('boltShot')) hero.shoot('R');
+  if (input.pressed('wings')) hero.wingsOpen = !hero.wingsOpen;
+  if (input.pressed('help')) hints.classList.toggle('faded');
+  // stick direction is relative to where the camera looks
+  const yaw = cam.portrait ? hero.heading : cam.yaw;
+  fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
+  dir.set(fwd.x * input.move.y - fwd.z * input.move.x, 0, fwd.z * input.move.y + fwd.x * input.move.x);
+  const target = fx.pick(camera, hero.position);
+  fx.hideReticle = cam.blend > 0.4;
+  if (target) aimPoint.copy(target.pos);
+  else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
+  const ctl = { jumpHeld: input.held('jump'), target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw };
+  hero.update(dt, dir, world.solids, ctl);
+  updateCamera(dt, hero, time);
+  bolts.begin(camera); fx.begin();
+  world.update(time, dt, hero.position, bolts, camera);
+  hero.fired = null;
+  hero.energy(bolts, fx, ctl);
+  fx.update(dt, camera, world.solids);
+  if (hero.fired) input.rumble(0.25, 0.6, 90);
+  if (hero.burstFired) input.rumble(1, 0.8, hero.burstFired === 'both' ? 520 : 300);
+  else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.05, 0.15 + 0.5 * hero.burst.t, 130); } }
+  cam.shake = Math.max(cam.shake, fx.kick);
+  bolts.end();
+}
+
+const file = low ? 'assets/owl-lite.glb' : 'assets/owl.glb';
+Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.loaded / (e.total || 14e6))}%`; }).then(async (hero) => {
+  scene.add(hero.root, ...hero.lights);
+  showHints(input.device);
+  step(hero, 1 / 60);
+  await renderer.compileAsync(scene, camera);
+  const debug = q.has('debug');
+  if (debug) window.game = { fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  if (!debug) renderer.setAnimationLoop((now) => {
+    const raw = (now - last) / 1000; last = now;
+    step(hero, Math.min(raw, 1 / 20));
+    composer.render();
+    // trade resolution for smoothness on slower GPUs
+    slowFrames = raw > 1 / 42 && raw < 0.5 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
+    if (slowFrames > 45 && dpr > 0.75) { dpr = Math.max(0.75, dpr * 0.82); slowFrames = 0; resize(); }
+  });
+  $('#load').classList.add('done');
+  document.body.dataset.ready = '1';
+}).catch((e) => { console.error(e); fail('The hero model did not load. Check the connection and refresh the page.'); });
+
+// the previous game on this site installed an offline worker; retire it
+navigator.serviceWorker?.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())).catch(() => {});

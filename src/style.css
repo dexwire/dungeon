@@ -1,0 +1,22 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; color: #e9e2d6; font: 500 14px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#view:active { cursor: grabbing; }
+#load { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 22px; background: #0c1218; transition: opacity .9s; z-index: 3; }
+#load.done { opacity: 0; pointer-events: none; }
+#load p { margin: 0; color: #a9a08f; max-width: 34ch; text-align: center; }
+.eyes { display: flex; gap: 26px; }
+.eyes i { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle, #0c1218 28%, #ffc23a 33%, #f07a12 66%, #4d1d06 72%); animation: blink 3.2s infinite; }
+@keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.06); } }
+.bar { width: 200px; height: 3px; background: #26303a; border-radius: 2px; overflow: hidden; }
+.bar b { display: block; height: 100%; width: 0; background: #ffb02e; transition: width .2s; }
+#hints { position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px 18px; max-width: calc(100% - 36px); text-shadow: 0 1px 4px #000; transition: opacity .5s; pointer-events: none; }
+#hints.faded { opacity: 0; }
+#hints[hidden], #touch[hidden] { display: none; }
+#hints span { display: inline-flex; align-items: center; gap: 7px; }
+#hints kbd { font: 700 12px/1 inherit; font-family: inherit; min-width: 24px; padding: 6px 7px; text-align: center; border-radius: 6px; background: #0c1218cc; border: 1px solid #ffffff3a; color: #ffd27a; }
+#hints.pad kbd { border-radius: 14px; }
+#touch { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#touch button { font: inherit; font-weight: 650; color: #ffe4b0; background: #0c1218b0; border: 1px solid #ffffff38; border-radius: 14px; width: 70px; height: 52px; padding: 4px; font-size: 12px; line-height: 1.15; touch-action: manipulation; }
+#touch button:active { background: #ffb02e; color: #0c1218; }
+@media (prefers-reduced-motion: reduce) { .eyes i { animation: none; } }
