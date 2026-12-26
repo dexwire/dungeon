@@ -122,6 +122,9 @@ const LEASH = { side: 1.15, away: 1.1, near: 0.6, up: 0.8, down: 0.45, ease: 0.7
 // The target camera turns after the enemy like a weight on a spring: how stiff it is, how small a drift it lets go, its top speed, and how much of the view (0..1) the enemy may use before the camera looks after it whatever else it is doing; `low` is that for the lower half, which the ability display covers.
 const LOCK = { stiff: 7, slack: 0.05, top: 4.5, view: 0.7, low: 0.28 };
 
+// How the target camera copes with a wall behind the owl: between these shares of its distance left it goes up over his head, this many metres above his chest, and widens the view by so many degrees.
+const SQUEEZE = { from: 0.25, to: 0.6, up: 1.5, wide: 26 };
+
 const diving = (h) => h.swoop?.let && !h.swoop.hit && h.vy < 0;            // the slam is too fast for any slack
 
 /** Moves the point the camera hangs on, cam.at, after the owl. */
@@ -149,13 +152,13 @@ function lockOn(hero, dt) {
 }
 
 /** Turns the view the rest of the way when the target would leave it, as long as the owl stays in it too. */
-const seen = new THREE.Vector3(), glancing = { x: 0, y: 0 };
-function glance(target, p, dt) {
+const seen = new THREE.Vector3(), sight = new THREE.Vector3(), glancing = { x: 0, y: 0 };
+function glance(target, p, dt, low = 0.8) {
   const half = THREE.MathUtils.degToRad(camera.fov / 2), wide = Math.atan(Math.tan(half) * camera.aspect), goal = { x: 0, y: 0 };
   if (target) {
     camera.updateMatrixWorld(); const angles = (x, y, z) => { seen.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); return [Math.atan2(seen.x, -seen.z), Math.atan2(seen.y, Math.hypot(seen.x, seen.z))]; };
     const at = angles(target.pos.x, target.pos.y, target.pos.z), owl = angles(p.x, p.y + 1, p.z);
-    ['x', 'y'].forEach((k, i) => { const lim = (i ? half : wide), over = Math.sign(at[i]) * Math.max(0, Math.abs(at[i]) - lim * (i && at[i] < 0 ? LOCK.low : LOCK.view)); goal[k] = THREE.MathUtils.clamp(over, Math.min(0, owl[i] - lim * 0.8), Math.max(0, owl[i] + lim * 0.8)); });
+    ['x', 'y'].forEach((k, i) => { const lim = (i ? half : wide), over = Math.sign(at[i]) * Math.max(0, Math.abs(at[i]) - lim * (i && at[i] < 0 ? LOCK.low : LOCK.view)); goal[k] = THREE.MathUtils.clamp(over, Math.min(0, owl[i] - lim * 0.8), Math.max(0, owl[i] + lim * (i ? low : 0.8))); });
   }
   for (const k of ['x', 'y']) glancing[k] += (goal[k] - glancing[k]) * (1 - Math.exp(-9 * dt));
   if (Math.abs(glancing.x) + Math.abs(glancing.y) > 1e-4) { camera.rotateOnWorldAxis(camera.up, -glancing.x); camera.rotateX(glancing.y); }
@@ -226,16 +229,20 @@ function updateCamera(dt, hero, t) {
   const clear = Math.max(0.12, Math.min(world.solids.sight(tmp, want, 0.25, true), world.solids.sight(chest, want, 0.25, true)));
   cam.clear = clear < (cam.clear ?? 1) ? clear : (cam.clear ?? 1) + (clear - (cam.clear ?? 1)) * (1 - Math.exp(-3 * dt));
   if (cam.clear < 0.999) want.sub(tmp).multiplyScalar(cam.clear).add(tmp);
+  // backed against a wall he would fill the picture: there the camera sits over his head, with a wider view that keeps both in it
+  const squeeze = aimed && !cam.portrait ? 1 - THREE.MathUtils.smoothstep(cam.clear, SQUEEZE.from, SQUEEZE.to) : 0, crown = chest.y + SQUEEZE.up * squeeze;
+  if (squeeze > 0 && want.y < crown) { front.set(want.x, crown, want.z); want.y += (crown - want.y) * Math.min(world.solids.sight(want, front, 0.25, true), world.solids.sight(chest, front, 0.1, true)); }
   const k = 1 - Math.exp(-(slow || diving(hero) ? 30 : 14) * dt);
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
   world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
-  const look = scenes.on ? scenes.frame(camera, cam.look) : kills.frame(camera, cam.look, world.solids), star = scenes.now?.half ?? scenes.now?.star ?? foe;
+  const look = scenes.on ? scenes.frame(camera, cam.look) : kills.frame(camera, sight.copy(cam.look), world.solids), star = scenes.now?.half ?? scenes.now?.star ?? foe;
   if (scenes.on && scenes.fixed && star) { cam.portrait = cam.blend = 0; cam.yaw = Math.atan2(star.position.x - p.x, star.position.z - p.z); cam.pitch = 0.1; }      // by the time the game has the camera back it faces the boss
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
-  camera.lookAt(look); glance(scenes.on || cam.portrait ? null : aimed, p, dt);
-  const fov = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
-  cam.fov ??= camera.fov; cam.fov += (fov - cam.fov) * (1 - Math.exp(-4 * dt)); if (Math.abs(cam.fov - kills.zoom - camera.fov) > 0.02) { camera.fov = cam.fov - kills.zoom; camera.updateProjectionMatrix(); }
+  if (squeeze > 0 && !scenes.on && !kills.now) look.lerp(aimed.pos, 0.2 * squeeze * THREE.MathUtils.smoothstep(aimed.pos.distanceTo(p), 0.5, 2.5));      // straight down at him there is no telling left from right
+  camera.lookAt(look); glance(scenes.on || cam.portrait ? null : aimed, p, dt, 0.8 + squeeze * (0.15 + 0.3 * (1 - THREE.MathUtils.smoothstep(Math.hypot(camera.position.x - p.x, camera.position.z - p.z), 0.5, 1.3))));      // from right over his head the enemy matters more than he does
+  const fov = (innerWidth < innerHeight ? 52 : 38) + (SQUEEZE.wide * squeeze + 6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
+  cam.fov ??= camera.fov; cam.fov += (fov - cam.fov) * (1 - Math.exp(-(4 + 5 * squeeze) * dt)); if (Math.abs(cam.fov - kills.zoom - camera.fov) > 0.02) { camera.fov = cam.fov - kills.zoom; camera.updateProjectionMatrix(); }
   output.uniforms.edge.value = kills.shade * 1.1;
 }
 
