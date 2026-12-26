@@ -159,6 +159,7 @@ export class Gargoyle {
       if (this.st >= D.Taunt) this._stalk(0.15);
     }
     else if (s === 'wake') {
+      if (this.hold > 0) { this.hold -= dt; this.st = this.clock.Wake = 0; this.rattle = 1; this._dust(fx, 2); return [0, 0]; }      // a cutscene keeps him shaking for a while first
       this.u.stone.value = 1 - smoothstep(this.st, 0.15, 0.95); turn = this.st > 0.6 ? 1.5 : 0;
       if (this.st < 0.9) this._dust(fx, 2);
       if (swing(1.15) && c.boss) { fx.kick = Math.max(fx.kick, 1); this.roared = true; }

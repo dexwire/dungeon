@@ -1,0 +1,101 @@
+import * as THREE from 'three';
+
+/**
+ * The cutscenes: one as each level begins and one as each boss appears. They are short camera moves in the running game.
+ * Each plays once a visit, and any jump or attack button ends it.
+ *
+ * To add a level: put its key in ORDER and an entry in LEVELS. A half-boss that has `entering` and `shot()` brings its own camera, so it only needs a name in HALVES.
+ */
+export const ORDER = ['yard', 'hall'];                                    // levels in the order they are played, by their key in world.js
+
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const mix = (out, a, b, k) => out.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k));
+
+// ---------------------------------------------------------------- shots: [seconds, draw(o, k, g), when]
+// draw sets o.eye and o.look for k from 0 to 1. g is what `update` was given. A shot whose `when` is false as its turn comes is left out.
+/** A straight move of the camera, and of the point it looks at. */
+const move = (time, e0, e1, l0, l1 = l0) => [time, (o, k) => { mix(o.eye, e0, e1, k); mix(o.look, l0, l1, k); }];
+/** Round an enemy: angles are measured from the way he faces, distances and heights in multiples of his size. */
+const round = (time, pick, [a0, a1], [d0, d1], [y0, y1], tall) => [time, (o, k, g) => {
+  const e = pick(g), s = e.c.scale, a = e.homeYaw + lerp(a0, a1, k), d = lerp(d0, d1, k) * s, p = e.position; o.look.set(p.x, p.y + tall * s, p.z); o.eye.set(p.x + Math.sin(a) * d, p.y + lerp(y0, y1, k) * s, p.z + Math.cos(a) * d);
+}, (g) => !!pick(g)];
+/** Settles into the camera of the game, from `far` times its distance. */
+const home = (time, far) => [time, (o, k, g) => {
+  const j = k * k * (3 - 2 * k); o.look.copy(o.at); o.eye.subVectors(o.from, o.at).multiplyScalar(lerp(far, 1, j)).add(o.at); o.eye.y += (1 - j) * 0.8;
+  const clear = g.solids.sight(o.at, o.eye); if (clear < 1) o.eye.sub(o.at).multiplyScalar(clear).add(o.at);
+}];
+
+const statue = (kind) => (g) => g.guards?.list.filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0], boss = (g) => g.foe;
+
+const LEVELS = {
+  yard: { name: 'The Graveyard Court', shots: [
+    move(3.8, [-9.5, 1.3, -70], [-7.5, 5.2, -52], [2, 11, -18.6], [0, 17, -18.6]),
+    round(2.6, statue('lion'), [0.75, 0.35], [3.6, 3.0], [0.7, 1.0], 0.9),
+    home(2.2, 2.2),
+  ] },
+  hall: { name: 'The Cathedral', title: [2.1, 3.2], shots: [
+    [2.0, (o, k, { hero: { position: p } }) => { o.look.set(p.x * 0.6, 2.2 + 1.2 * k, p.z - 4); o.eye.set(p.x * 0.4 + 1.6, 0.8 + 0.4 * k, p.z + 5.5 + 1.2 * k); }],
+    move(4.4, [0, 2.4, 2], [0, 10.5, 36], [0, 11, 40], [0, 13, 92]),
+    round(2.6, boss, [-0.75, -0.35], [5.0, 4.2], [0.3, 0.9], 1.5),
+    home(1.8, 1.6),
+  ] },
+};
+const STIR = 1.5;                                                         // how long the gargoyle shakes on his plinth before he bursts out
+const BOSS = { kicker: 'Lord of the cathedral', name: 'The Gargoyle', title: [STIR + 1.1, 2.0], face: true, shots: [
+  round(STIR + 0.3, boss, [0.55, 0.35], [2.9, 2.5], [1.2, 1.5], 1.6),
+  round(2.3, boss, [-0.5, -0.35], [4.2, 5.6], [0.25, 0.5], 1.7),
+  home(1.1, 1.3),
+] };
+/** The half-bosses, by the level they end. title: when their name appears, counted from the start of their entrance, and for how long. */
+const HALVES = { yard: { kicker: 'Keeper of the great window', name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { kicker: 'Guardian of the crypt', name: 'The Stone Lion', title: [2.5, 2.5] } };
+
+const COUNT = ['One', 'Two', 'Three', 'Four', 'Five'];
+
+export class Scenes {
+  /** el: the element that holds the bars, the title and the skip button. calm: the player asked for less motion. */
+  constructor(el, { calm = false, off = false } = {}) {
+    this.el = el; this.calm = calm; this.off = off; this.now = null; this.seen = new Set(); this.level = null; this.moved = false; this.asked = false;
+    this.eye = new THREE.Vector3(); this.look = new THREE.Vector3(); this.from = new THREE.Vector3(); this.at = new THREE.Vector3(); this.own = { eye: new THREE.Vector3(), look: new THREE.Vector3(), w: 0 };
+    el.querySelector('button').addEventListener('click', (e) => { this.asked = true; e.currentTarget.blur(); });      // keep Space for jumping
+  }
+
+  get on() { return !!this.now; }
+  /** How dark the screen is: a level fades in. */
+  get veil() { return this.now?.fade ? 1 - smoothstep(this.t, 0.1, 1.1) : 0; }
+
+  /** Starts whatever is due and moves it on. Call at the start of a frame; g: { level, hero, guards, foe, half, solids }. skip: the player pressed something. Returns true while the owl must hold still. */
+  update(dt, g, skip) {
+    this.g = g; skip ||= this.asked; this.asked = false;
+    if (g.half?.entering) { if (this.now?.half !== g.half) this._play({ ...HALVES[g.level], half: g.half }); }
+    else if (g.level !== this.level) { this.level = g.level; const l = LEVELS[g.level]; if (l && this._first(g.level)) this._play({ kicker: `Level ${COUNT[ORDER.indexOf(g.level)] ?? ''}`, title: [1.0, 3.4], fade: true, ...l }); }
+    else if (g.foe?.state === 'wake' && this._first('boss')) { this._play(BOSS); g.foe.hold = STIR; }
+    const s = this.now; if (!s) return false;
+    if (s.half) {
+      if (!s.half.entering) { this._stop(); return false; }
+      this.t = s.half.shown ?? s.half.st; if (skip && this.t > 0.8) s.half.skip();
+    } else {
+      this.t += dt; this.st += dt; if (skip && this.t > 0.4) { this._stop(); return false; }
+      while (this.shot && this.st >= this.shot[0]) { const over = this.st - this.shot[0]; this._next(); this.st = over; } if (!this.shot) { this._stop(); return false; }
+    }
+    this.el.classList.toggle('named', !!s.name && this.t > s.title[0] && this.t < s.title[0] + s.title[1]); return true;
+  }
+
+  _first(k) { if (this.off || this.seen.has(k)) return false; this.seen.add(k); return true; }
+  _play(s) {
+    if (this.now) this._stop(); this.now = s; this.t = this.st = 0; this.queue = [...(s.shots ?? [])]; this._next();
+    this.el.querySelector('small').textContent = s.kicker ?? ''; this.el.querySelector('b').textContent = s.name ?? ''; document.body.classList.add('film');
+  }
+  _next() { do this.shot = this.queue.shift(); while (this.shot && !(this.shot[2]?.(this.g) ?? true)); this.st = 0; }
+  _stop() { this.ended = this.now; if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
+
+  /** Puts the camera back where the game left it. Call before the game moves it. */
+  release(camera) { if (this.moved) { camera.position.copy(this.from); this.moved = false; } }
+
+  /** Takes the camera over, once the game has placed it looking at `at`. Returns the point to look at, and in `fixed` whether nothing of the game's own view is left. */
+  frame(camera, at) {
+    const s = this.now; this.fixed = false; if (!s) return at;
+    this.from.copy(camera.position); this.at.copy(at); this.moved = true;
+    if (s.half) { const o = s.half.shot(this.g.hero.position, this.own); camera.position.lerp(o.eye, o.w); camera.position.y += 2.5 * Math.sin(o.w * Math.PI); this.fixed = o.w === 1; return this.look.lerpVectors(at, o.look, o.w); }
+    const t = clamp(this.st / this.shot[0], 0, 1), k = this.calm ? 1 : lerp(t, smoothstep(t, 0, 1), 0.5); this.shot[1](this, k, this.g); camera.position.copy(this.eye); this.fixed = !!s.face; return this.look;
+  }
+}

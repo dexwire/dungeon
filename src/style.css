@@ -49,3 +49,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #sound i.on { background: #ffb02e; }
 #wake { position: fixed; left: 50%; top: max(110px, calc(env(safe-area-inset-top) + 100px)); transform: translateX(-50%); width: max-content; max-width: 86vw; padding: 10px 16px; border-radius: 14px; background: #0c1218cc; border: 1px solid #ffffff38; color: #ffe4b0; text-align: center; pointer-events: none; }
 @media (max-width: 600px) { #sound { padding: 0 9px; } #sound span { display: none; } #foe, #left { top: max(62px, calc(env(safe-area-inset-top) + 52px)); } }
+/* cutscenes: bars above and below, and the name of the level or the boss */
+#film { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+#film::before, #film::after { content: ""; position: absolute; left: 0; right: 0; height: 10vh; background: #05070a; transition: transform .6s; }
+#film::before { top: 0; transform: translateY(-101%); }
+#film::after { bottom: 0; transform: translateY(101%); }
+.film #film::before, .film #film::after { transform: none; }
+#film p { position: absolute; left: 0; right: 0; bottom: 17vh; margin: 0; padding: 0 20px; text-align: center; text-shadow: 0 2px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity .7s; }
+#film.named p { opacity: 1; }
+#film small { display: block; font-size: 15px; font-weight: 600; color: #ffd27a; }
+#film p b { font: 600 clamp(30px, 6vw, 60px)/1.15 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; color: #f4ecdd; text-wrap: balance; }
+#film button { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); bottom: max(calc(5vh - 20px), env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 650; color: #ffe4b0; background: none; border: 0; cursor: pointer; visibility: hidden; touch-action: manipulation; }
+.film #film button { visibility: visible; pointer-events: auto; }
+#film button:focus-visible { outline: 2px solid #ffb02e; outline-offset: -2px; }
+#film kbd { font: 700 12px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; padding: 6px 8px; border-radius: 6px; border: 1px solid #ffffff3a; color: #ffd27a; }
+#film kbd[hidden] { display: none; }
+.film :is(#hp, #foe, #left, #hints, #touch) { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #film::before, #film::after, #film p { transition: none; } }
