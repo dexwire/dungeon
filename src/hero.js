@@ -213,7 +213,8 @@ export class Hero {
       // legs keep running or hanging while the upper body lets fly
       layer(bn, g === 'legs' ? burstW * (1 - w.move) * (1 - w.air) : burstW, bt);
       layer('Smash', smashW, smashT); layer('Dive', w.dive, loop('Dive')); layer(dn, dashW, dt2); layer('Glide', w.glide, loop('Glide')); layer('Air', w.air, airT); layer('Land', landW, Math.min(this.landT, D.Land));
-      layer('Run', w.move * w.run, this.phase * D.Run); layer('Walk', w.move * (w.run < 1 ? 1 : 0), this.phase * D.Walk); layer('Idle', 1, loop('Idle'));
+      const run = arm ? smoothstep(this.speed, RUN * 0.6, RUN * 0.95) : w.run;      // arms stay hanging until he is really running
+      layer('Run', w.move * run, this.phase * D.Run); layer('Walk', w.move * (run < 1 ? 1 : 0), this.phase * D.Walk); layer('Idle', 1, loop('Idle'));
     }
     // wings: dash beat, flap, glide, else spread or folded. They tuck in on the move to keep the view clear.
     const flapping = this.flapT < D.WingsFlap;
