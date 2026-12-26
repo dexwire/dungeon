@@ -16,7 +16,7 @@ export class Solids extends Array {
     let bump = false;
     for (const s of this) {
       if (s === skip || p.y > (s[3] ?? TOP)) continue;
-      const dx = p.x - s[0], dz = p.z - s[1], l = Math.hypot(dx, dz), q = s[2] - BODY + r; if (l < q && l > 0) { p.x = s[0] + dx / l * q; p.z = s[1] + dz / l * q; }
+      const dx = p.x - s[0], dz = p.z - s[1], l = Math.hypot(dx, dz), q = s[2] - BODY + r; if (l < q && l > 0) { const k = (s[3] ?? TOP) < 5 ? Math.min(q, l + 0.3) : q; p.x = s[0] + dx / l * k; p.z = s[1] + dz / l * k; }      // someone landing on a low thing slides off it
     }
     for (const [x0, x1, y0, y1, z0, z1] of this.boxes) {
       const l = p.x - x0 + r, m = x1 + r - p.x, n = p.z - z0 + r, o = z1 + r - p.z, under = p.y + h - y0; if (l <= 0 || m <= 0 || n <= 0 || o <= 0 || under <= 0 || p.y >= y1) continue;

@@ -104,8 +104,9 @@ export class Hero {
     return true;
   }
 
-  revive() {
-    this.position.set(0, 0, 0); this.down = null; this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
+  /** Stands up, healed, at [x, z]. */
+  revive([x, z]) {
+    this.position.set(x, 0, z); this.down = null; this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
   }
 
   // ---------------------------------------------------------------- commands

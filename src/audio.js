@@ -158,7 +158,7 @@ export class Audio {
   }
 
   _sky(world) {
-    if (world.doors?.moved) this.play('crumble', null, { gain: 1.3, rate: 0.6, wet: 0.6 }); if (world.doors?.shut) this.play('slam', null, { rate: 0.8, wet: 0.7 });
+    const d = world.doors; if (d.moved) this.play('crumble', d.at, { gain: 2.4, rate: 0.55, wet: 0.6 }); if (d.shut) this.play('slam', d.at, { gain: 1.6, rate: 0.7, wet: 0.7 });
     const s = world.strike; if (!s || !this._new(s)) return;
     this.play('thunder', s.p, { gain: 2 + Math.random() * 1.5, delay: 0.5 + Math.random() * 1.3, wet: 0.5 });
   }

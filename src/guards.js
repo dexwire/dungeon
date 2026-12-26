@@ -18,9 +18,15 @@ const LION = {
   walk: 1.5, run: 4.8, turn: 5, near: 1.5, body: 0.75, tall: 1.2, gait: { Walk: 0.95, Run: 3.6 },
   swipe: { damage: 8, reach: 2.0, arc: 0.9, from: 2.1 }, pounce: { damage: 11, reach: 1.15, from: [2.6, 6.8], air: 0.55 }, dive: null, color: 0x35463d,
 };
+/** The middle sizes: slower to fall, harder to stagger, longer in the arm. The gargoyle also spits fire from the air. */
+const MID = {
+  imp: { ...IMP, hp: 12, scale: 0.86, ledge: 0.8, plinth: 1.65, size: 0.7, wakeRange: 11, near: 1.9, body: 0.8, tall: 1.5, hover: 5.4, height: [1.9, 0.6], poise: 4, rubble: 54, dust: 0.7,
+    swipe: { damage: 10, reach: 2.4, arc: 1.1, from: 2.5, combo: 0.5 }, dive: { damage: 13, reach: 1.4, speed: 13.5 }, spit: { damage: 9, radius: 1.2, speed: 10 } },
+  lion: { ...LION, hp: 14, scale: 1.45, ledge: 0.6, plinth: 1.95, size: 0.8, wakeRange: 11, near: 2.1, body: 1.05, tall: 1.6, walk: 1.8, run: 5.4, poise: 4, rubble: 54, dust: 0.75,
+    swipe: { damage: 12, reach: 2.8, arc: 0.9, from: 2.9 }, pounce: { damage: 15, reach: 1.55, from: [3.4, 8], air: 0.62 } },
+};
 const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive']);
 
-const GROUP = 4;                                                          // spots come in pairs, lions then small gargoyles; two pairs wake together
 const ATTACKERS = 2;                                                    // how many may go for the owl at the same time
 
 class Imp extends Gargoyle { kind = 'imp'; }
@@ -69,26 +75,26 @@ class Lion extends Gargoyle {
   }
 }
 
-/** The small enemies that stand between the owl and the boss. */
+/** The enemies of one level that stand between the owl and whatever comes next. */
 export class Guards {
-  /** world.spawns.guards holds their spots, [x, z] in the order they are met. */
-  static async load(world) {
-    const [imp, lion] = await Promise.all(['assets/imp.glb', 'assets/lion.glb'].map((u) => Gargoyle.fetch(u)));
-    return new Guards(world, imp, lion);
-  }
+  static async fetch() { const [imp, lion] = await Promise.all(['assets/imp.glb', 'assets/lion.glb'].map((u) => Gargoyle.fetch(u))); return { imp, lion }; }
 
-  constructor(world, imp, lion) {
-    this.quiet = 99; this.world = world;
-    this.list = world.spawns.guards.map((home, i) => {
-      const L = i % 4 < 2, src = L ? lion : imp, scene = clone(src.scene);
+  /** spots: [{ kind, mid, team, at: [x, z] }]. A team wakes together. face: the point their plinths are turned to. */
+  constructor(world, models, spots, face) {
+    this.quiet = 99; this.world = world; this.sealed = false;
+    this.list = spots.map(({ kind, mid, team, at }) => {
+      const L = kind === 'lion', src = models[kind], scene = clone(src.scene);
       scene.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });      // each one flashes and turns to stone by itself
-      const g = new (L ? Lion : Imp)({ scene, animations: src.animations }, world.stone, { ...(L ? LION : IMP), home }, world);
-      if (!L) for (const [b, k] of [['head', 1.22], ['hand_L', 1.2], ['hand_R', 1.2]]) g.bones[b].scale.setScalar(k);      // big head and hands on a small body
-      g.group.name = g.kind; g.team = Math.floor(i / GROUP); g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; return g;
+      const g = new (L ? Lion : Imp)({ scene, animations: src.animations }, world.stone, { ...(mid ? MID[kind] : L ? LION : IMP), home: at, face }, world), big = mid ? 0.4 : 1;
+      if (!L) for (const [b, k] of [['head', 0.22], ['hand_L', 0.2], ['hand_R', 0.2]]) g.bones[b].scale.setScalar(1 + k * big);      // big head and hands on a small body
+      g.group.name = kind; g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; return g;
     });
   }
 
-  get left() { return this.list.filter((g) => g.target.dead <= 0).length; }
+  /** On the level the owl is not in, nobody wakes or can be aimed at. */
+  seal(on) { this.sealed = on; for (const g of this.list) g.seal(on); }
+  show(on) { for (const g of this.list) g.group.visible = on; }
+  get left() { return this.list.filter((g) => g.sealed || g.target.dead <= 0).length; }
 
   /** Everyone back on their plinths. */
   reset() { for (const g of this.list) g.reset(); this.quiet = 99; }

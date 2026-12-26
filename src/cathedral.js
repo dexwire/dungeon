@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { arc, GLASS, glassTexture, bannerTexture } from './glass.js';
+import { arc, GLASS } from './glass.js';
+import { Mason, frame, archPoints, opening, slab, sweep, trim, v3, column, pierRings, web, rnd, STONE, PALE, DARK, GOLD, IRON, WAX } from './masonry.js';
+import { MOON, litStone, glassMesh, bannerMesh, flameMesh, beamMesh } from './glow.js';
 
 /**
  * The cathedral, in metres. It runs along z: west door, five nave bays, crossing with two transepts, choir, five-sided apse.
@@ -13,10 +14,7 @@ export const PLAN = {
   breach: [5.5, 27, 5.2],                                                 // a hole in the nave vault: x, z, radius
 };
 const P = PLAN, TOP = P.spring + P.rise, NAVE = [0, 1, 2, 3, 4].map((i) => P.west + P.bay * (i + 0.5)), PIERS = [-4, 8, 20, 32];
-export const MOON = new THREE.Vector3(0.60, 0.80, -0.12).normalize();
 const WIN = { nave: { a: 3.4, y: 17.5, spring: 23, rise: 7 }, tall: { a: 2.6, y: 6, spring: 20.5, rise: 5.5 }, aisle: { a: 1.7, y: 3, spring: 6.6, rise: 3.2 } }, ROSE = { y: 21, r: 6.4 };
-const rnd = (i, k = 0) => { const s = Math.sin(i * 91.7 + k * 47.3 + 3.1) * 43758.5453; return s - Math.floor(s); };
-const STONE = [0.50, 0.49, 0.55], PALE = [0.68, 0.65, 0.66], DARK = [0.20, 0.20, 0.25], GOLD = [0.95, 0.62, 0.22], IRON = [0.09, 0.09, 0.11], WOOD = [0.24, 0.13, 0.08], WAX = [1.1, 0.95, 0.70];
 
 // ---------------------------------------------------------------- pieces
 const groin = (u, a, v, b, rise) => Math.max(arc(u, a, rise), arc(v, b, rise));
@@ -26,73 +24,11 @@ const inArmGap = (x, z) => Math.hypot((x - 27) * 0.9, z - 58) < 6.6 + 1.0 * Math
 
 /** Underside of the building above a point; the crossing is open to the sky. */
 export function ceilingAt(x, z) {
-  const X = Math.abs(x);
+  const X = Math.abs(x); if (z < P.west - 0.1) return 60;                      // out of doors
   if (z > P.cross0 && z < P.cross1) return X < P.half + P.wall ? 60 : P.spring + groin(X - 25.7, 11.3, z - 56, 12, P.rise);
   if (z >= P.apse) { const r = Math.hypot(x, z - P.apse); return P.spring + arc(Math.min(r, 13), 13, P.rise) + 1.5; }
   const v = ((z - P.west) % P.bay + P.bay) % P.bay - P.bay / 2;
   return X > P.half + P.wall ? P.low.spring + groin(X - 18, 3.5, v, 6, P.low.rise) : P.spring + groin(Math.min(X, 13), 13, v, 6, P.rise);
-}
-
-/** Gathers coloured pieces and merges them by zone, so whole parts of the building can be skipped when out of view. */
-class Mason {
-  constructor() { this.zones = new Map(); this.m = new THREE.Matrix4(); }
-
-  add(geo, colour, m = this.m.identity(), { box = true, scale = 0.25 } = {}) {
-    const g = geo.index ? geo : geo.clone(); g.applyMatrix4(m); const p = g.attributes.position, n = g.attributes.normal, N = p.count;
-    if (!g.index) g.setIndex([...Array(N).keys()]);
-    const uv = new Float32Array(N * 2), col = new Float32Array(N * 3); let z = 0;
-    for (let i = 0; i < N; i++) {
-      const x = p.getX(i), y = p.getY(i), w = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); z += w;
-      if (box) { if (ay > ax && ay > az) uv.set([x * scale, w * scale], i * 2); else uv.set([(ax > az ? w : x) * scale, y * scale], i * 2); } else uv.set([g.attributes.uv.getX(i) * scale, g.attributes.uv.getY(i) * scale], i * 2);
-      col.set(colour, i * 3);
-    }
-    z /= N; const zone = z < 14 ? 0 : z < P.cross0 ? 1 : z < P.cross1 + 1 ? 2 : 3, out = new THREE.BufferGeometry();
-    out.setAttribute('position', new THREE.Float32BufferAttribute(p.array, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(n.array, 3)); out.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); out.setAttribute('color', new THREE.BufferAttribute(col, 3)); out.setIndex([...g.index.array]);
-    if (!this.zones.has(zone)) this.zones.set(zone, []); this.zones.get(zone).push(out);
-  }
-
-  build(mat) { return [...this.zones.values()].map((list) => { const m = new THREE.Mesh(mergeGeometries(list), mat); m.matrixAutoUpdate = false; m.geometry.computeBoundingSphere(); return m; }); }
-}
-
-/** A wall's own frame: u runs along it, y up, depth away from the room. */
-const frame = (x, z, yaw) => new THREE.Matrix4().makeRotationY(yaw).setPosition(x, 0, z);
-const archPoints = (u, a, y, rise, n = 10) => Array.from({ length: n * 2 + 1 }, (_, i) => { const t = -a * Math.cos(i / (n * 2) * Math.PI); return new THREE.Vector2(u + t, y + arc(t, a, rise)); });
-const opening = (u, w, n) => [new THREE.Vector2(u - w.a, w.y), ...archPoints(u, w.a, w.spring, w.rise, n), new THREE.Vector2(u + w.a, w.y)];
-
-/** A slab of wall from u0 to u1 with openings cut through it. */
-function slab(u0, u1, y0, y1, holes, depth, door = null) {
-  const s = new THREE.Shape(); s.moveTo(u0, y0); if (door) for (const q of [new THREE.Vector2(door.u - door.a, y0), ...archPoints(door.u, door.a, door.spring, door.rise), new THREE.Vector2(door.u + door.a, y0)]) s.lineTo(q.x, q.y);
-  s.lineTo(u1, y0); s.lineTo(u1, y1); s.lineTo(u0, y1); s.closePath(); for (const h of holes) s.holes.push(new THREE.Path(h));
-  return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false });
-}
-
-/** Round moulding along a line of points; `side` is any direction roughly across the line. */
-function sweep(pts, r, side = new THREE.Vector3(0, 0, 1), sides = 6, squash = 1) {
-  const pos = [], nor = [], uv = [], idx = [], t = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(); let len = 0;
-  pts.forEach((p, i) => {
-    t.subVectors(pts[Math.min(i + 1, pts.length - 1)], pts[Math.max(i - 1, 0)]).normalize(); a.crossVectors(t, side).normalize(); b.crossVectors(t, a); if (i) len += p.distanceTo(pts[i - 1]);
-    for (let j = 0; j <= sides; j++) { const q = j / sides * 6.2832, c = Math.cos(q), s = Math.sin(q); nor.push(a.x * c + b.x * s, a.y * c + b.y * s, a.z * c + b.z * s); pos.push(p.x + (a.x * c + b.x * s * squash) * r, p.y + (a.y * c + b.y * s * squash) * r, p.z + (a.z * c + b.z * s * squash) * r); uv.push(j / sides * r * 6, len); }
-  });
-  for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < sides; j++) { const k = i * (sides + 1) + j, l = k + sides + 1; idx.push(k, k + 1, l, k + 1, l + 1, l); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g;
-}
-const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
-const trim = (points, d) => points.map((q) => v3(q.x, q.y, d));
-
-/** Clustered column: rings are [height, size]; lobes are the shafts round it. */
-function column(r, rings, lobes = 8, seg = 48) {
-  const pos = [], uv = [], idx = [];
-  rings.forEach(([y, s, round = 0]) => { for (let i = 0; i <= seg; i++) { const a = i / seg * 6.2832, k = 0.80 + 0.20 * Math.pow(Math.abs(Math.cos(a * lobes / 2)), 0.7), q = r * s * (k + (1 - k) * round); pos.push(Math.cos(a) * q, y, Math.sin(a) * q); uv.push(a * r, y); } });
-  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < seg; i++) { const k = j * (seg + 1) + i, l = k + seg + 1; idx.push(k, l, k + 1, k + 1, l, l + 1); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
-}
-const pierRings = (h) => [[0, 1.55, 1], [0.45, 1.55, 1], [0.55, 1.32, 1], [0.8, 1.32, 1], [1.0, 1, 0], [h - 0.75, 1, 0], [h - 0.72, 1.14, 1], [h - 0.6, 1.14, 1], [h - 0.55, 1.02, 0.2], [h - 0.1, 1.22, 0.7], [h - 0.08, 1.32, 1], [h + 0.12, 1.32, 1], [h + 0.12, 0, 1]];
-
-/** Underside of a vault: `at(u, v)` gives a point for u, v in 0..1; cells where `gone` says so are left out. */
-function web(at, nu, nv, gone = null) {
-  const pos = [], uv = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const p = at(i / nu, j / nv); pos.push(p.x, p.y, p.z); uv.push(p.x, p.z + p.y); }
-  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const k = j * (nu + 1) + i, l = k + nu + 1; if (gone) { const c = at((i + 0.5) / nu, (j + 0.5) / nv); if (gone(c.x, c.z)) continue; } idx.push(k, k + 1, l, k + 1, l + 1, l); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
 /** Ribbed groin vault over a rectangle centred at (x, z). */
@@ -106,9 +42,6 @@ function vault(k, x, z, a, b, spring, rise, { gone = null, n = 14, rib = 0.24, r
 
 // ---------------------------------------------------------------- the shader every stone shares
 const LIGHT = /* glsl */`
-  uniform sampler2D panes; uniform float time, flash; uniform vec3 moonDir; varying vec3 wp; varying vec3 wn;
-  float h2(vec2 p){ p=fract(p*vec2(.1031,.1030)+.07); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*13.7); }
-  float n2(vec2 x){ vec2 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
   float bayZ(float z){ return mod(z+16.,12.)-6.; }
   vec3 naveGlass(float z, float y, float lod){ vec2 q=vec2((bayZ(z)+3.4)/6.8,(y-17.5)/12.5); return any(greaterThan(abs(q-.5),vec2(.5)))?vec3(0.):textureLod(panes,vec2(q.x/3.,q.y),lod).rgb; }
   // moonlight reaching a point: coloured through the glass, white through the broken roof
@@ -125,7 +58,6 @@ const LIGHT = /* glsl */`
     return c;
   }
   float candleAt(float z){ float k=floor((z+16.)/12.+.5); k=clamp(k,0.,8.); if(k>5.5&&k<6.5) k=z<56.?5.:7.; return -16.+12.*k; }
-  float flick(float id){ return .86+.09*sin(time*7.3+id*3.1)+.07*sin(time*13.1+id*1.7); }
   vec3 candles(vec3 p, vec3 n){
     float z=candleAt(p.z), e=0.; for(int i=0;i<2;i++){ float s=i==0?-1.:1.; vec3 d=vec3(s*11.5,2.3,z)-p; float l=dot(d,d); e+=max(0.,dot(n,d)/sqrt(l+.01)*.62+.38)/(1.+.30*l)*flick(z+s); }
     return vec3(1.,.47,.15)*e*4.6;
@@ -138,30 +70,8 @@ const LIGHT = /* glsl */`
     c+=smoothstep(70.,92.,p.z)*vec3(.16,.10,.26);
     return c*(1.+flash*1.5)+flash*vec3(.05,.12,.24);
   }`;
-const SHADE = /* glsl */`
-  vec3 geometryPosition=-vViewPosition, geometryNormal=normal, geometryViewDir=normalize(vViewPosition), geometryClearcoatNormal=vec3(0.);
-  IncidentLight directLight;
-  #if NUM_POINT_LIGHTS > 0
-    #pragma unroll_loop_start
-    for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) { getPointLightInfo( pointLights[ i ], geometryPosition, directLight ); RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight ); }
-    #pragma unroll_loop_end
-  #endif
-  vec3 N=inverseTransformDirection(normal,viewMatrix); float grime=.72+.56*n2(wp.xz*.35+wp.y*.4)*n2(vec2(wp.x+wp.z,wp.y)*1.3+4.)*1.5;
-  vec3 lit=hall(wp,N)+candles(wp,N); float facing=dot(N,moonDir); if(facing>0.) lit+=moon(wp)*facing*(1.15+flash*1.6);
-`;
-
-function stoneMaterial(shared, textures, floor = false) {
-  const m = new THREE.MeshLambertMaterial({ ...textures, vertexColors: !floor, side: THREE.FrontSide });
-  m.normalScale.setScalar(0.5);
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, shared);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 wp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nwp=(modelMatrix*vec4(position,1.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('varying vec3 wn;', '').replace('#include <common>', `#include <common>\n${LIGHT.replace('varying vec3 wn;', '')}`)
-      .replace('#include <lights_fragment_maps>', '').replace('#include <lights_fragment_end>', '')
-      .replace('#include <lights_fragment_begin>', SHADE + (floor ? `
-        #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-          DirectionalLightShadow ds=directionalLightShadows[0]; float shade=getShadow(directionalShadowMap[0],ds.shadowMapSize,ds.shadowIntensity,ds.shadowBias,ds.shadowRadius,vDirectionalShadowCoord[0]); lit*=mix(.42,1.,shade);
-        #endif
+const SHADE = 'vec3 lit=hall(wp,N)+candles(wp,N); float facing=dot(N,moonDir); if(facing>0.) lit+=moon(wp)*facing*(1.15+flash*1.6);';
+const FLOOR = /* glsl */`
         // a worn carpet up the nave, and an inlaid star where the boss is fought
         float worn=n2(wp.xz*3.)*.35+n2(wp.xz*11.)*.2, cx=abs(wp.x)+worn*.22, inNave=step(-13.,wp.z)*smoothstep(43.,42.,wp.z+worn*3.); float rug=smoothstep(2.62,2.56,cx)*inNave*step(.13,worn);
         vec3 dye=mix(vec3(.105,.020,.055),vec3(.34,.19,.05),smoothstep(2.06,2.10,cx)*smoothstep(2.34,2.30,cx)); vec3 base=mix(diffuseColor.rgb,dye*(.7+.9*n2(wp.xz*vec2(26.,9.))),rug);
@@ -176,34 +86,17 @@ function stoneMaterial(shared, textures, floor = false) {
         if(R.z<-.05){ vec3 q=wp+R*((-16.-wp.z)/R.z); vec2 g=vec2(-q.x,q.y-21.)/12.8+.5; if(all(lessThan(abs(g-.5),vec2(.5)))) refl+=textureLod(panes,vec2(.5+g.x*.5,.25+g.y*.75),3.).rgb*1.6; }
         { vec3 q=wp+R*(33./R.y); refl+=vec3(.10,.16,.24)*(1.+flash*5.)*smoothstep(13.,10.,length(vec2(q.x,q.z-56.))); }
         float cz=candleAt(wp.z+R.z*6.); for(int i=0;i<2;i++){ vec3 d=normalize(vec3(i==0?-11.5:11.5,2.1,cz)-wp); refl+=vec3(2.6,1.15,.34)*pow(max(0.,dot(R,d)),180.); }
-        reflectedLight.directDiffuse+=refl*fres*wet*(1.-rug*.92)*(1.+flash);` : 'reflectedLight.indirectDiffuse+=diffuseColor.rgb*lit*grime;'));
-  };
-  m.customProgramCacheKey = () => `cathedral-${floor}`; return m;
-}
-
-/** Cut stone in courses, half a metre high, tiling every four metres. */
-function ashlar(size = 512) {
-  const H = new Float32Array(size * size), col = new Uint8Array(size * size * 4), nrm = new Uint8Array(size * size * 4), rows = 8;
-  const vn = (x, y, f, k) => { x *= f; y *= f; const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const q = (a, b) => rnd(((a % f) + f) % f + (((b % f) + f) % f) * f, k); return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    const v = y / size * rows, r = Math.floor(v), n = 4 + (r % 3 === 1 ? 1 : 0), u = (x / size + rnd(r, 5)) * n, c = ((Math.floor(u) % n) + n) % n, fx = (u % 1) / n * rows, fy = v % 1, ex = Math.min(fx, rows / n - fx), ey = Math.min(fy, 1 - fy);
-    const e = Math.min(1, Math.max(0, (Math.min(ex, ey) + (vn(x / size, y / size, 40, 2) - 0.5) * 0.025 - 0.006) / 0.04)), id = rnd(r * 7 + c, 9), g = vn(x / size, y / size, 16, 1) * 0.6 + vn(x / size, y / size, 64, 3) * 0.4, k = y * size + x;
-    H[k] = e * (0.8 + id * 0.3) + g * 0.35; const m = 255 * Math.min(1, (0.52 + 0.48 * e) * (0.66 + 0.20 * id) * (0.74 + 0.45 * g)); col.set([m, m, m, 255], k * 4);
-  }
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) { const at = (i, j) => H[((j + size) % size) * size + (i + size) % size], a = (at(x - 1, y) - at(x + 1, y)) * 1.8, b = (at(x, y - 1) - at(x, y + 1)) * 1.8, l = Math.hypot(a, b, 1); nrm.set([(a / l * 0.5 + 0.5) * 255, (b / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255, 255], (y * size + x) * 4); }
-  const tex = (d, srgb) => { const t = new THREE.DataTexture(d, size, size); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; };
-  return { map: tex(col, true), normalMap: tex(nrm) };
-}
+        reflectedLight.directDiffuse+=refl*fres*wet*(1.-rug*.92)*(1.+flash);`;
 
 // ---------------------------------------------------------------- building it
 export class Cathedral {
-  /** uniforms: { time, flash } shared with the sky. flags: cracked flagstone textures for the floor. */
-  constructor(scene, uniforms, flags, solids) {
-    this.shared = { time: uniforms.time, flash: uniforms.flash, panes: { value: glassTexture() }, moonDir: { value: MOON } }; this.group = new THREE.Group(); scene.add(this.group);
+  /** shared: uniforms every surface reads. flags: cracked flagstone textures for the floor. cut: cut stone for the walls. */
+  constructor(scene, shared, flags, cut, solids) {
+    this.shared = shared; this.px = { value: 1 }; this.group = new THREE.Group(); scene.add(this.group);
     this.panes = []; this.flames = []; this.beams = [];
-    const k = new Mason(); this._nave(k); this._crossing(k); this._choir(k); this._furnish(k); this._castle(k);
-    const stone = stoneMaterial(this.shared, ashlar()); for (const m of k.build(stone)) this.group.add(m);
-    this._floor(flags); this._glass(); this._banners(); this._fire(); this._beamMesh(); this._collide(solids);
+    const k = new Mason((z) => (z < 14 ? 0 : z < P.cross0 ? 1 : z < P.cross1 + 1 ? 2 : 3)); this._nave(k); this._crossing(k); this._choir(k); this._furnish(k); this._castle(k);
+    const wall = (tex) => litStone(this.shared, tex, { key: 'hall', light: LIGHT, shade: SHADE }); this.wood = wall(cut); for (const m of k.build(this.wood)) this.group.add(m);
+    this._floor(flags); this.group.add(glassMesh(this.panes, this.shared), flameMesh(this.flames, this.shared, this.px), ...bannerMesh([...PIERS, 72.5].flatMap((z) => [-1, 1].map((s) => [s * (z > 70 ? 12.7 : 12.15), z, s, 16])), wall)); this._beamMesh(); this._collide(solids);
     this.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); });
   }
 
@@ -245,7 +138,6 @@ export class Cathedral {
     const F = frame(0, P.west, Math.PI), circle = (r, n = 40) => Array.from({ length: n + 1 }, (_, i) => new THREE.Vector2(Math.cos(i / n * 6.2832) * r, ROSE.y + Math.sin(i / n * 6.2832) * r));
     this.circle = circle; const door = { u: 0, a: 3.2, spring: 5.2, rise: 4.6 };
     k.add(slab(-22, 22, 0, TOP + 0.2, [circle(ROSE.r)], 1.6, door), STONE, F); k.add(sweep(trim(circle(ROSE.r), 0), 0.34), PALE, F, { box: false }); this.panes.push({ geo: new THREE.PlaneGeometry(12.8, 12.8).translate(0, ROSE.y, 0), F, region: GLASS.rose, d: 0.8, glow: 1 });
-    this._panel(k, F, 0, 5.2, 7, 10.4, 1.3); for (let i = 0; i < 8; i++) k.add(new THREE.BoxGeometry(0.76, 10, 0.2).translate(-2.8 + i * 0.8, 5, 0.9), WOOD, F); for (const y of [1.6, 4.4, 7]) k.add(new THREE.BoxGeometry(6.4, 0.3, 0.12).translate(0, y, 0.74), IRON, F);
     for (let i = 0; i < 4; i++) k.add(sweep([v3(-door.a - i * 0.34, 0, -i * 0.12), ...trim(archPoints(0, door.a + i * 0.34, door.spring, door.rise + i * 0.42), -i * 0.12), v3(door.a + i * 0.34, 0, -i * 0.12)], 0.2), i % 2 ? GOLD : PALE, F, { box: false });
     k.add(new THREE.BoxGeometry(26, 0.4, 0.6).translate(0, 13.1, 0), PALE, F); for (const s of [-1, 1]) this._shaft(k, s * P.half, P.west, 0, P.spring);
   }
@@ -331,62 +223,33 @@ export class Cathedral {
 
   _floor(flags) {
     const g = new THREE.PlaneGeometry(76, 112).rotateX(-Math.PI / 2).translate(0, 0, 39), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 7, -p.getZ(i) / 7);
-    const m = new THREE.Mesh(g, stoneMaterial(this.shared, { map: flags.map, normalMap: flags.normalMap }, true)); m.material.color.setRGB(2.5, 2.4, 2.45); m.receiveShadow = true; this.group.add(m);
-  }
-
-  _glass() {
-    const list = this.panes.map(({ geo, F, region: [a, b, c, e], d, glow }) => {
-      const g = geo.rotateY(0), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, a + uv.getX(i) * (c - a), b + uv.getY(i) * (e - b)); g.translate(0, 0, d).applyMatrix4(F); g.setAttribute('glow', new THREE.Float32BufferAttribute(new Array(uv.count).fill(glow), 1)); return g;
-    });
-    const m = new THREE.Mesh(mergeGeometries(list), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { panes: this.shared.panes, flash: this.shared.flash },
-      vertexShader: 'attribute float glow; varying vec2 u; varying float g, far; void main(){ u=uv; g=glow; vec4 m=viewMatrix*vec4(position,1.); far=length(m.xyz); gl_Position=projectionMatrix*m; }',
-      fragmentShader: 'uniform sampler2D panes; uniform float flash; varying vec2 u; varying float g, far; void main(){ vec3 c=texture2D(panes,u).rgb; c=c*g*(1.9+flash*4.)+c*c*flash*2.; gl_FragColor=vec4(mix(vec3(.030,.036,.070),c,exp(-far*.008)),1.); }' })); this.group.add(m);
-  }
-
-  _banners() {
-    const list = []; for (const z of [...PIERS, 72.5]) for (const s of [-1, 1]) list.push(new THREE.PlaneGeometry(1.9, 7.6, 4, 12).translate(0, 12.2, 0).applyMatrix4(frame(s * (z > 70 ? 12.7 : 12.15), z, -s * Math.PI / 2)));
-    const m = stoneMaterial(this.shared, { map: bannerTexture() }), g = mergeGeometries(list), base = m.onBeforeCompile; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1.7), 3)); m.alphaTest = 0.5; m.side = THREE.DoubleSide;
-    m.onBeforeCompile = (s) => { base(s); s.vertexShader = s.vertexShader.replace('varying vec3 wp;', 'varying vec3 wp; uniform float time;').replace('#include <begin_vertex>\n', '#include <begin_vertex>\nfloat loose=(1.-uv.y); transformed.x+=-sign(position.x)*(.10+loose*(.16+.16*sin(time*1.1+position.z+loose*4.)));\n'); }; m.customProgramCacheKey = () => 'cathedral-banner';
-    this.group.add(new THREE.Mesh(g, m));
-    for (const z of [...PIERS, 72.5]) for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.2, 6).rotateX(Math.PI / 2), this.rod ??= new THREE.MeshBasicMaterial({ color: 0x3a2a12 })); r.position.set(s * (z > 70 ? 12.6 : 12.05), 16, z); this.group.add(r); }
-  }
-
-  _fire() {
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.flames.flatMap(([x, y, z]) => [x, y, z]), 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(this.flames.map((f) => f[3]), 1)); this.px = { value: 1 };
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: this.shared.time, px: this.px },
-      vertexShader: 'attribute float size; uniform float time,px; varying float f; void main(){ vec4 m=viewMatrix*vec4(position,1.); f=.8+.2*sin(time*11.+position.x*31.+position.z*17.)*sin(time*7.+position.y*23.); gl_Position=projectionMatrix*m; gl_PointSize=min(160.,px*58.*size/max(.3,-m.z)); }',
-      fragmentShader: 'varying float f; void main(){ vec2 p=(gl_PointCoord-.5)*2.; float y=-p.y; float halo=pow(max(0.,1.-length(p)),2.2)*.30; vec2 q=vec2(p.x*(5.2+3.*max(0.,y)*2.),(y-.05)*(y>0.05?2.7/f:4.6)); float core=smoothstep(1.,.25,length(q)); gl_FragColor=vec4((vec3(1.6,.60,.16)*halo+vec3(2.6,1.55,.55)*core)*f,1.); }' }));
-    m.renderOrder = 3; m.frustumCulled = false; this.group.add(m);
+    const m = new THREE.Mesh(g, litStone(this.shared, flags, { key: 'hall', light: LIGHT, shade: SHADE, ground: FLOOR })); m.material.color.setRGB(2.5, 2.4, 2.45); m.receiveShadow = true; this.group.add(m);
   }
 
   /** Shafts of moonlight hanging in the dust. */
   _beamMesh() {
-    const pos = [], uv = [], col = [], idx = [], add = (pts, axis, len, c) => { const [a, b] = pts, n = pos.length / 3; for (const [p, u] of [[a, 0], [b, 1]]) for (const v of [0, 1]) { pos.push(p.x - MOON.x * len * v, p.y - MOON.y * len * v, p.z - MOON.z * len * v); uv.push(u, v); col.push(...c); } idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); };
+    const list = [], add = ([a, b], axis, len, c) => list.push({ a, b, dir: MOON, len, c });
     for (const z of [...NAVE, 74]) for (const [o, y] of [[-0.9, 21], [0.9, 25]]) { add([v3(12.9, y, z - 3 + o), v3(12.9, y, z + 3 + o)], 0, y / MOON.y, [0.20, 0.24, 0.62]); add([v3(12.9, y - 3, z + o), v3(12.9, y + 3, z + o)], 0, y / MOON.y, [0.24, 0.20, 0.55]); }
     for (let i = 0; i < 5; i++) { const x = -8 + i * 4, c = [0.26, 0.38, 0.62]; add([v3(x + 5, 33, 46 + i), v3(x - 2, 33, 65 - i)], 0, 33 / MOON.y, c); } for (let i = 0; i < 2; i++) add([v3(5.5 - 4 + i * 2, 30, 23 + i), v3(5.5 + 4 - i * 2, 30, 31 - i)], 0, 30 / MOON.y, [0.30, 0.42, 0.66]); add([v3(36, 21, 50), v3(36, 21, 62)], 0, 21 / MOON.y, [0.26, 0.38, 0.62]); add([v3(36, 15, 56), v3(36, 27, 56)], 0, 24 / MOON.y, [0.26, 0.38, 0.62]);
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { time: this.shared.time, flash: this.shared.flash },
-      vertexShader: 'attribute vec3 color; varying vec3 c, w, nn; varying vec2 u; void main(){ c=color; u=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 c, w; varying vec2 u; uniform float time, flash; void main(){ vec3 n=normalize(cross(dFdx(w),dFdy(w))), v=w-cameraPosition; float d=length(v), face=abs(dot(n,v/d)); float s=.72+.28*sin(u.x*23.+sin(u.x*51.)*1.3+time*.08); float a=pow(sin(u.x*3.14159),1.4)*s*mix(1.,.12,u.y)*smoothstep(0.,.03,u.y)*smoothstep(.05,.6,face)*smoothstep(1.5,9.,d); gl_FragColor=vec4(c*a*(.16+flash*.5),1.); }' }));
-    m.renderOrder = 2; m.frustumCulled = false; this.group.add(m);
+    this.group.add(beamMesh(list, this.shared));
   }
 
   _collide(solids) {
     const B = solids.boxes, A = P.arcade, steps = 6, far = 60;
     for (const s of [-1, 1]) {
       const x = (a, b) => (s > 0 ? [a, b] : [-b, -a]), add = (a, b, y0, y1, z0, z1) => B.push([...x(a, b), y0, y1, z0, z1]);
-      add(P.half, P.aisle + 4, A.spring + A.rise, far, P.west - 5, P.cross0 + 1);               // everything above the aisles
-      add(P.aisle, far, 0, far, P.west - 5, P.cross0); add(P.arm, far, 0, far, 40, 72); add(P.half, far, 0, far, P.cross1, P.apse);
+      add(P.half, P.aisle + 4, A.spring + A.rise, far, P.west - 2.6, P.cross0 + 1);               // everything above the aisles
+      add(P.aisle, far, 0, far, P.west - 2.6, P.cross0); add(P.arm, far, 0, far, 40, 72); add(P.half, far, 0, far, P.cross1, P.apse);
       for (const z of NAVE) for (const q of [-1, 1]) for (let i = 0; i < steps; i++) { const u0 = A.a * i / steps, u1 = A.a * (i + 1) / steps, y = A.spring + arc(u1, A.a, A.rise); add(P.half, P.half + P.wall, y, far, Math.min(z + q * u0, z + q * u1), Math.max(z + q * u0, z + q * u1)); }
       for (const z of [P.west, ...PIERS, P.cross0]) add(P.half, P.half + P.wall, A.spring, far, z - 1.3, z + 1.3);
       add(14, 15.2, 0, far, P.cross0 - 1, P.cross0 + 1); add(20.8, P.aisle, 0, far, P.cross0 - 1, P.cross0); add(P.half, P.aisle, 10, far, P.cross0 - 1, P.cross0);
       for (const z of PIERS) solids.push([s * 13.4, z, 2.5, 13]); for (const z of [P.cross0, P.cross1]) solids.push([s * 14, z, 3.4, far]); solids.push([s * 11.5, P.west + 1.4, 1.2, 2.5], [s * 11.5, P.apse, 1.2, 2.5]);
-      for (const z of NAVE) add(19.05, P.aisle, 0, 1.4, z - 1.6, z + 1.6);
+      for (const z of NAVE) add(19.05, P.aisle + 4, 0, 1.4, z - 1.6, z + 1.6);
       // the great arches of the crossing, stepped
       for (const [z, half] of [[P.cross0, 11.4], [P.cross1, 11.4]]) for (let i = 0; i < steps; i++) { const u0 = half * i / steps, u1 = half * (i + 1) / steps; add(u0, i === steps - 1 ? 16 : u1, P.spring + arc(u1, half, 14.6), far, z - 0.8, z + 1.4); }
       for (const q of [-1, 1]) for (let i = 0; i < steps; i++) { const u0 = 10.3 * i / steps, u1 = 10.3 * (i + 1) / steps, z0 = 56 + q * u0, z1 = 56 + q * (i === steps - 1 ? 12 : u1); add(P.half, P.half + P.wall, P.spring + arc(u1, 10.3, 14.6), far, Math.min(z0, z1), Math.max(z0, z1)); }
     }
-    B.push([-far, far, 0, far, P.west - 6, P.west], [-3.7, 3.7, 0, 1.9, 86.2, 89.8]); for (const [x, z, r] of this.heaps) solids.push([x, z, r + 0.4, 1.3]);
+    for (const s of [-1, 1]) B.push(s > 0 ? [3.2, far, 0, far, -18.6, P.west] : [-far, -3.2, 0, far, -18.6, P.west]); B.push([-3.2, 3.2, 8.6, far, -18.6, P.west], [-3.7, 3.7, 0, 1.9, 86.2, 89.8]); for (const [x, z, r] of this.heaps) solids.push([x, z, r + 0.4, 1.3]);
     solids.facetZ = P.apse; solids.facetC = P.apse; for (let i = 0; i < 5; i++) { const th = (i - 2) * Math.PI / 5; solids.facets.push([Math.sin(th), Math.cos(th), P.inradius]); }
     solids.ceiling = ceilingAt;
   }
