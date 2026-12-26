@@ -167,6 +167,8 @@ He sits on a plinth below the apse windows as a statue, and wakes when the small
 | Green fire, on the ground or in the air | Dash sideways |
 | Dive from the air, after a short hang | Dash when he stops in the air |
 
+Glass knights join him while the fight lasts. The first steps out of an apse window after 8 seconds, then one every 14, coming faster each time, up to three at once. Beating one keeps the next away for at least 8 seconds, so you can leave them and let them add up, or clear them and have him to yourself for a while. When he falls they break too. The timing is in `RESERVE` in `src/reserve.js`.
+
 Enough damage in a row makes him flinch, or knocks him out of the sky. At zero health he turns to stone and breaks apart, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
 
 ## Sound
