@@ -27,7 +27,7 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Pick another target, with the camera on one | Flick the right stick | Tab, or swipe |
 | Camera behind, or onto the gargoyle in a fight | R3 | R |
 | Zoom | D-pad up / down | Wheel |
-| Show or hide the list of controls | View | H |
+| Show or hide the list of controls (hidden at first) | View | H |
 | Pause, and back | Menu | Esc or P |
 | Volume | D-pad left / right | - and =, M to mute |
 
