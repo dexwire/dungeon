@@ -143,10 +143,17 @@ function follow(hero, dt) {
 /** Target camera: the boss unless another was picked by hand, and back to him when that one falls. Returns the target while the camera is on one. */
 function lockOn(hero, dt) {
   if (!cam.focus || cam.portrait) return (fx.focus = null);
-  if (fx.focus && fx.focus.dead > 0 && fx.targets.includes(fx.focus) && (cam.mourn = (cam.mourn ?? 0) + dt) < (fx.focus.boss || fx.focus === foe?.target ? 5 : 1)) return fx.focus;      // watch a fallen enemy break apart before moving on
-  cam.mourn = 0; if (!(fx.focus?.dead <= 0)) { fx.focus = null; cam.manual = false; }
+  const way = input.flick ?? (input.pressed('nextTarget') ? { x: 1, y: 0 } : null);
+  // a fallen enemy keeps the camera only until he breaks apart, and hardly at all while another is about; picking the next one by hand never waits
+  if (fx.focus?.dead > 0 && !way) {
+    cam.mourn = (cam.mourn ?? 0) + dt / Math.max(0.05, kills.pace * scenes.pace);
+    const falls = fx.focus === foe?.target || everyone().some((e) => e.target === fx.focus && e.state === 'dead' && e.st < e.c.end);
+    if (falls && cam.mourn < (kills.busy(fx.targets, hero, fx.focus) ? 0.2 : 4)) return fx.focus;
+  }
+  cam.mourn = 0; const from = way && fx.focus?.dead > 0 ? fx.nextTarget(camera, way) : null; if (from) { fx.focus = from; cam.manual = true; input.rumble(0.05, 0.3, 60); return from; }
+  if (!(fx.focus?.dead <= 0)) { fx.focus = null; cam.manual = false; }
   if (!cam.manual) fx.focus = fx.autoTarget(hero.position);
-  const way = input.flick ?? (input.pressed('nextTarget') ? { x: 1, y: 0 } : null), next = way && fx.focus ? fx.nextTarget(camera, way) : null;
+  const next = way && fx.focus ? fx.nextTarget(camera, way) : null;
   if (next) { fx.focus = next; cam.manual = true; input.rumble(0.05, 0.3, 60); }
   return fx.focus;
 }
@@ -388,7 +395,7 @@ function play(hero, dt, held = false, device = input.device) {
   if (!title) half?.update(dt, prey, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, prey, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } reserve?.update(dt, prey, foe, fx, world.solids, scenes.on); }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
-  if (!lesson && !title) felled(hero, boss, half);
+  if (!lesson && !title) felled(hero, boss);
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
   audio.still = title || scenes.on; audio.follow(hero, boss, fx, world, camera, lesson ? [] : boss && reserve && guards ? [...guards.list, ...reserve.list] : guards?.list, half);
@@ -405,10 +412,14 @@ function play(hero, dt, held = false, device = input.device) {
   if (cam.over) { cam.over = false; leaveLessons(hero, 'Tutorial finished.'); }
 }
 
+/** Every enemy of the level but the gargoyle, whose fall is the ending. */
+function everyone() {
+  const all = [...(guards?.list ?? hung)], half = halves[world.level]; if (half) all.push(half); if (world.level === 'hall' && reserve) all.push(...reserve.list); return all;
+}
+
 /** The moment an enemy falls. The gargoyle's own is the ending. */
-function felled(hero, boss, half) {
-  const all = [...(guards?.list ?? hung)]; if (half) all.push(half); if (boss && reserve) all.push(...reserve.list);
-  const k = kills.watch(all, hero, camera); if (k === null) return; if (scenes.on || hero.down || (boss && boss.state === 'dead')) { kills.stop(); return; }
+function felled(hero, boss) {
+  const k = kills.watch(everyone(), hero, camera, fx.targets); if (k === null) return; if (scenes.on || hero.down || (boss && boss.state === 'dead')) { kills.stop(); return; }
   if (k > 0.3) { audio.play('smash', kills.at, { gain: k, rate: THREE.MathUtils.lerp(0.72, 0.4, k), wet: 0.9 }); fx.kick = Math.max(fx.kick, k); } input.rumble(0.25 + 0.75 * k, 0.45, 80 + 620 * k);
 }
 
