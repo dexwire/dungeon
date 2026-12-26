@@ -15,7 +15,7 @@ export const TUNE = {
   backTime: 0.9, backSpeed: 1.5, backFly: 4,                            // stick pulled back: retreat this long, still facing forward, then turn round
   dashMemory: 0.9,                                                      // a dash this soon after changing direction is still a sidestep or backstep
   walkZone: 0.68,                                                       // share of the stick's travel that walks
-  launchTap: 0.22, launchCharge: 0.75,                                  // Y on the ground: hold this long past a tap for the purple blast
+  launchTap: 0.22, launchCharge: 0.75,                                  // B on the ground: hold this long past a tap for the purple blast
   launchUp: 11, launchHigh: 17,                                         // take-off speeds, about 5 m and 12 m up
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
   chord: 0.16,                                                          // both bumpers within this window = the big blast
@@ -79,10 +79,10 @@ export class Hero {
       }
     }
     const p = this.root.position; p.set(0, 0, 0);
-    Object.assign(this, { heading: 0, turn: 0, speed: 0, phase: 0, t: 0, vy: 0, grounded: true, airTime: 0, still: 9, wingsOpen: true, blinkIn: 2, jumpHeld: 0, dashCool: 0, landT: 9, flapT: 9, squash: 0 });
+    Object.assign(this, { heading: 0, turn: 0, speed: 0, phase: 0, t: 0, vy: 0, grounded: true, airTime: 0, still: 9, blinkIn: 2, jumpHeld: 0, dashCool: 0, landT: 9, flapT: 9, squash: 0 });
     this.w = { move: 0, run: 0, air: 0, glide: 0, fold: 0, flap: 0, dash: 0 };
     this.hp = TUNE.health; this.hurtT = 9; this.struck = false; this.down = null; this.downW = 0; this.knock = new THREE.Vector3();
-    this.dash = null; this.burst = null; this.launch = null; this.launched = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.base = 0; this.baseT = 0; this.camYaw = null; this.lastTap = -9; this.beat = 0; this.pitch = 0;
+    this.dash = null; this.burst = null; this.launch = null; this.launched = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.base = 0; this.baseT = 0; this.camYaw = null; this.focusYaw = null; this.lastTap = -9; this.beat = 0; this.pitch = 0;
     this.lights = [['cast_socket_L', 0xff8a3a, 0.55], ['cast_socket_R', 0x5a7dff, 0.55], ['gem_socket', 0xff4a4a, 0.35]].map(([b, c, i]) => {
       const l = new THREE.PointLight(c, i, 3, 1.7); l.userData = { bone: this.bones[b], i }; return l;
     });
@@ -116,17 +116,22 @@ export class Hero {
     this.flying = true; this.gliding = false; return 'fly';
   }
 
-  /** Airborne: glide on or off (off returns to hovering). Grounded: crouch for the launch, which goes off when the button is let go. */
+  /** Crouch for the ground launch, which goes off when the button is let go. */
+  startLaunch() {
+    if (!this.grounded || this.swoop || this.launch || this.dash || this.down || (this.burst && !this.burst.fired)) return false;
+    this.launch = { t: 0, real: 0, hold: 0, power: 0, let: false, fired: false }; for (const a of Object.values(this.aim)) a.held = a.pending = false; return true;
+  }
+
+  /** Glide on or off in the air; off returns to hovering. */
   toggleGlide() {
-    if (this.swoop) return;
-    if (this.grounded) { if (!this.launch && !this.dash && !this.down && !(this.burst && !this.burst.fired)) { this.launch = { t: 0, real: 0, hold: 0, power: 0, let: false, fired: false }; for (const a of Object.values(this.aim)) a.held = a.pending = false; } return; }
+    if (this.swoop || this.grounded) return;
     this.launch = null; this.gliding = !this.gliding; this.flying = !this.gliding;
   }
 
   /** dir: world-space stick vector; with the stick at rest he dashes the way he faces. Eight directions, measured from the way he faced before the stick moved. */
   startDash(dir) {
     if (this.dashCool > 0 || this.swoop) return false; this.launch = null;
-    const from = this.gliding ? this.heading : this.base, ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, n = dir.length() > 0.1 ? Math.round(wrap(ang - from) / (Math.PI / 4)) : 0, face = wrap(ang - n * Math.PI / 4);
+    const from = this.gliding ? this.heading : this.focusYaw ?? this.base, ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, n = dir.length() > 0.1 ? Math.round(wrap(ang - from) / (Math.PI / 4)) : 0, face = wrap(ang - n * Math.PI / 4);
     this.dash = { clip: DASH[(n + 8) % 8], face, t: 0, x: Math.sin(ang), z: Math.cos(ang) }; this.dashCool = TUNE.dashTime + TUNE.dashCooldown; this.backT = this.baseT = 0; this.base = face;
     if (!this.flying && !this.gliding) this.vy = this.grounded ? TUNE.dashHop : Math.max(this.vy, 1.2);
     this.grounded = false; return true;
@@ -187,8 +192,9 @@ export class Hero {
       this.base = wrap(this.base + dCam); const off = wrap(ang - this.base); this.baseT = Math.abs(off) > 0.35 && !this.dash ? this.baseT + dt : 0;
       if (this.baseT > TUNE.dashMemory) { this.base = ang; this.baseT = 0; } else if (!this.dash) this.base = wrap(this.base + clamp(off, -0.8 * dt, 0.8 * dt));
     }
+    this.focusYaw = ctl.focus ? Math.atan2(ctl.focus.x - p.x, ctl.focus.z - p.z) : null;      // with the camera on a target he squares up to it at rest, and dashes around it
     let face = null, rate = this.gliding ? 3.2 : 10;
-    if (this.dash) { face = this.dash.face; rate = 16; } else if (mag > 0.03) face = this.backing ? this.heading : ang; else if (charging) face = ctl.camYaw;
+    if (this.dash) { face = this.dash.face; rate = 16; } else if (mag > 0.03) face = this.backing ? this.heading : ang; else if (charging) face = ctl.camYaw; else if (this.focusYaw !== null && !this.gliding && !this.swoop && !this.down) face = this.focusYaw;
     if (aiming && !this.dash) { const q = ctl.target ? Math.atan2(ctl.target.x - p.x, ctl.target.z - p.z) : ctl.camYaw; if (face === null || Math.abs(wrap(q - face)) > 0.9) { face = q; rate = 12; } }
     const err = face === null ? 0 : wrap(face - this.heading);
     this.heading = wrap(this.heading + err * (1 - Math.exp(-rate * dt))); this.turn = damp(this.turn, clamp(err, -1, 1), 7, dt);
@@ -268,7 +274,7 @@ export class Hero {
     // wings: dash beat, flap, glide, else spread or folded. They tuck in on the move to keep the view clear.
     const flapping = this.flapT < D.WingsFlap;
     w.flap = damp(w.flap, flapping ? 1 : 0, flapping ? 22 : 9, dt);
-    const open = !this.grounded || burstW > 0.1 || la || (this.wingsOpen && this.still > 0.9); w.fold = damp(w.fold, open ? 0 : 1, open ? 9 : 5, dt);
+    const open = !this.grounded || burstW > 0.1 || la || (this.focusYaw === null && this.still > 0.9); w.fold = damp(w.fold, open ? 0 : 1, open ? 9 : 5, dt);
     let rem = 1; const wing = (n, k, time) => { put(n, rem * k, time); rem *= 1 - k; };
     wing('WingsLaunch', launchW, launchT); wing('WingsFlare', smashW, smashT); wing('WingsDive', w.dive, loop('WingsDive')); wing(`Wings${dn}`, dashW, dt2); w.fly = damp(w.fly ?? 0, this.flying ? 1 : 0, 7, dt); wing('WingsFlap', Math.max(w.flap, w.fly), w.fly > 0.05 ? this.beat * D.WingsFlap : Math.min(this.flapT, D.WingsFlap)); wing('WingsGlide', w.glide, loop('WingsGlide')); wing('WingsFolded', w.fold, loop('WingsFolded')); wing('WingsSpread', 1, loop('WingsSpread'));
     this.blinkIn -= dt; if (this.blinkIn < -D.Blink) this.blinkIn = 1.5 + Math.random() * 4;

@@ -4,11 +4,11 @@
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_ACTIONS = {
   jump: [PAD.A], fireShot: [PAD.LT], boltShot: [PAD.RT], fireBurst: [PAD.LB], boltBurst: [PAD.RB], dash: [PAD.X], swoop: [PAD.B],
-  glide: [PAD.Y], portrait: [PAD.BACK], recenter: [PAD.R3], help: [PAD.START], quieter: [PAD.LEFT], louder: [PAD.RIGHT],
+  glide: [PAD.L3], focus: [PAD.Y], portrait: [PAD.BACK], recenter: [PAD.R3], help: [PAD.START], quieter: [PAD.LEFT], louder: [PAD.RIGHT],
 };
 const KEY_ACTIONS = {
   jump: ['Space'], fireShot: ['KeyJ', 'KeyF'], boltShot: ['KeyK', 'KeyG'], fireBurst: ['Digit1', 'KeyU'], boltBurst: ['Digit2', 'KeyI'], bothBurst: ['Digit3', 'KeyO'], dash: ['KeyQ'], swoop: ['KeyE'],
-  glide: ['KeyT'], portrait: ['KeyC'], recenter: ['KeyR'], help: ['KeyH'], mute: ['KeyM'], quieter: ['Minus', 'NumpadSubtract'], louder: ['Equal', 'NumpadAdd'],
+  glide: ['KeyT'], focus: ['KeyV'], nextTarget: ['Tab'], portrait: ['KeyC'], recenter: ['KeyR'], help: ['KeyH'], mute: ['KeyM'], quieter: ['Minus', 'NumpadSubtract'], louder: ['Equal', 'NumpadAdd'],
 };
 
 /** Radial dead zone with a soft response curve, so slow walks are easy to hold. */
@@ -24,6 +24,8 @@ export class Input {
     this.move = { x: 0, y: 0 };        // -1..1, y forward
     this.look = { x: 0, y: 0 };        // radians this frame
     this.zoom = 0;
+    this.flick = null;                 // { x, y } on the frame the look stick is flicked, y up; also a mouse or touch swipe
+    this.airborne = false;             // set by the game: L3 glides in the air and holds the run on the ground
     this.run = false;
     this.device = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard';
     this.padName = '';
@@ -35,6 +37,7 @@ export class Input {
     this._padPrev = [];
     this._runLatch = false;
     this._mouse = [0, 0];
+    this._swipe = null; this._flickReady = true;
     this._wheel = 0;
     this._touch = { stick: null, look: null, move: [0, 0] };
 
@@ -42,7 +45,7 @@ export class Input {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       this._keys.add(e.code);
       for (const [a, codes] of Object.entries(KEY_ACTIONS)) if (codes.includes(e.code)) this._hits.add(a);
-      if (/^(Space|Arrow)/.test(e.code)) e.preventDefault();
+      if (/^(Space|Arrow|Tab)/.test(e.code)) e.preventDefault();
       this._use('keyboard');
     });
     addEventListener('keyup', (e) => this._keys.delete(e.code));
@@ -51,6 +54,7 @@ export class Input {
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); this._wheel += Math.sign(e.deltaY) * 0.12; }, { passive: false });
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
+      if (e.pointerType !== 'touch' || e.clientX >= innerWidth * 0.42) this._swipe = { x: 0, y: 0 };
       if (e.pointerType === 'touch') {
         this._use('touch');
         const slot = e.clientX < innerWidth * 0.42 ? 'stick' : 'look';
@@ -68,7 +72,7 @@ export class Input {
       } else if (this._drag) { this._mouse[0] += e.movementX; this._mouse[1] += e.movementY; }
     });
     const up = (e) => {
-      this._drag = false;
+      this._drag = false; if (this._touch.stick?.id !== e.pointerId) this._swipe = null;
       if (this._touch.stick?.id === e.pointerId) { this._touch.stick = null; this._touch.move = [0, 0]; }
       if (this._touch.look?.id === e.pointerId) this._touch.look = null;
     };
@@ -108,6 +112,8 @@ export class Input {
     this.look.x = this._mouse[0] * 0.0042;
     this.look.y = this._mouse[1] * 0.0036;
     this.zoom = this._wheel;
+    this.flick = null; const w = this._swipe;
+    if (w) { w.x += this._mouse[0]; w.y -= this._mouse[1]; const l = Math.hypot(w.x, w.y); if (l > 60) { this.flick = { x: w.x / l, y: w.y / l }; this._swipe = null; } }      // one per drag
     this._mouse = [0, 0]; this._wheel = 0;
 
     if (this._touch.stick) {
@@ -123,7 +129,9 @@ export class Input {
       const hit = (i) => down[i] && !this._padPrev[i];
       if (lx || ly || rx || ry || down.some(Boolean)) this._use('gamepad', p.id);
       if (lx || ly) { x = lx; y = -ly; } else this._runLatch = false;
-      if (hit(PAD.L3)) this._runLatch = !this._runLatch;
+      const tilt = Math.hypot(p.axes[2], p.axes[3]);
+      if (tilt < 0.3) this._flickReady = true; else if (tilt > 0.6 && this._flickReady) { this._flickReady = false; this.flick = { x: p.axes[2] / tilt, y: -p.axes[3] / tilt }; }
+      if (hit(PAD.L3) && !this.airborne) this._runLatch = !this._runLatch;
       if (this._runLatch) {
         this.run = true;
         m = Math.hypot(x, y); if (m > 0) { x /= m; y /= m; }

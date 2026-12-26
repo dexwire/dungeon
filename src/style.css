@@ -31,6 +31,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #fade { background: #0c1218; }
 #touch { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #touch button { font: inherit; font-weight: 650; color: #ffe4b0; background: #0c1218b0; border: 1px solid #ffffff38; border-radius: 14px; width: 70px; height: 52px; padding: 4px; font-size: 12px; line-height: 1.15; touch-action: manipulation; }
+#touch .wide { grid-column: 1 / -1; width: auto; height: 38px; }
 #touch button:active { background: #ffb02e; color: #0c1218; }
 @media (prefers-reduced-motion: reduce) { .eyes i { animation: none; } }
 #sound { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 14px; background: #0c1218b0; border: 1px solid #ffffff38; color: #ffe4b0; cursor: pointer; touch-action: manipulation; }

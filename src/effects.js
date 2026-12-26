@@ -134,7 +134,26 @@ export class Effects {
   }
 
   /** Best target near the middle of the view and in range. */
+  /** The target the camera turns to by itself: the boss while he lives, else the nearest. */
+  autoTarget(from) {
+    const live = this.targets.filter((t) => t.dead <= 0);
+    return live.find((t) => t.foe) ?? live.sort((a, b) => a.pos.distanceTo(from) - b.pos.distanceTo(from))[0] ?? null;
+  }
+
+  /** The next target from the current one in the direction flicked, as seen from the camera; dir is { x: right, y: up }. */
+  nextTarget(camera, dir) {
+    const at = (t) => { const d = this._b.subVectors(t.pos, camera.position); return [Math.atan2(d.x, d.z), Math.atan2(d.y, Math.hypot(d.x, d.z))]; };
+    const [a0, e0] = at(this.focus); let best = null, score = Infinity;
+    for (const t of this.targets) {
+      if (t.dead > 0 || t === this.focus) continue;
+      const [a, e] = at(t), x = -Math.atan2(Math.sin(a - a0), Math.cos(a - a0)), y = e - e0, l = Math.hypot(x, y) || 1e-3, c = (x * dir.x + y * dir.y) / l;
+      if (c > 0.35 && l / c < score) { score = l / c; best = t; }
+    }
+    return best;
+  }
+
   pick(camera, from) {
+    if (this.focus?.dead <= 0) return (this.locked = this.focus);
     const f = camera.getWorldDirection(this._a); let best = null, score = -Infinity;
     for (const t of this.targets) {
       if (t.dead > 0) continue;
@@ -251,7 +270,7 @@ export class Effects {
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
     const r = this.reticle, t = this.locked; r.visible = !!t && t.dead <= 0 && !this.hideReticle;
-    if (r.visible) { r.position.copy(t.pos); r.scale.setScalar(t.foe ? 1.5 : 1); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
+    if (r.visible) { r.position.copy(t.pos); r.scale.setScalar((t.foe ? 1.5 : 1) * (t === this.focus ? 1.25 : 1)); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
   }
 }
 const K2 = (k) => KINDS[k].light;
