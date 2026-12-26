@@ -18,7 +18,7 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Swoop smash, in the air: fire and lightning where the fist lands. Hold to hover and charge; at full charge it is purple. A dash or a jump calls it off | B | E |
 | Fire sweep: a quarter ring rolls out at the target, without turning. Hold to charge | LB | 1 |
 | Call lightning down on a target near by, or in front; works in the air. Hold to charge | RB | 2 |
-| Purple blast (large area). Hold to charge | LB + RB | 3 |
+| Double blast (large area), fire on his left and lightning on his right. Hold to charge; at full charge it is purple | LB + RB | 3 |
 | Purple homing shot | Charge LT and RT together, then let go | Hold F and G |
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |

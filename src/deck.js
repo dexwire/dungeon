@@ -10,7 +10,7 @@ const WINGS = 'M3.4 1C7 1 10-2 12.4-6.4C13 0 10 5.4 3.4 6ZM-3.4 1C-7 1-10-2-12.4
 const DISCS = {
   L: { x: 52, y: 142, r: 27, hue: 'fire', act: 'fireShot', icon: `<path d="${FLAME}"/>` },
   fire: { x: 142, y: 112, r: 29, hue: 'fire', act: 'fireBurst', icon: `${tongue(-48, .5)}${tongue(0, .66)}${tongue(48, .5)}<path class="line" d="M-12 9.4A14.6 14.6 0 0 1 12 9.4"/>` },
-  both: { x: 250, y: 96, r: 40, hue: 'both', act: 'bothBurst', icon: `<path d="M${spikes}Z"/>` },
+  both: { x: 250, y: 96, r: 40, hue: 'twin', act: 'bothBurst', icon: `<path d="M${spikes}Z"/>` },
   bolt: { x: 358, y: 112, r: 29, hue: 'bolt', act: 'boltBurst', icon: `<path transform="translate(0 -3) scale(.8)" d="${BOLT}"/><path class="line" d="M-4.6 7.2C-9 7.8-11 9-11 10C-11 12-6 13 0 13S11 12 11 10C11 9 9 7.8 4.6 7.2"/>` },
   R: { x: 448, y: 142, r: 27, hue: 'bolt', act: 'boltShot', icon: `<path d="${BOLT}"/>` },
   launch: { x: 193, y: 32, r: 24, hue: 'twin', act: 'swoop', icon: `<path d="M0-12L5.4-5.4H2V5H-2V-5.4H-5.4Z${WINGS}M-3.4 8.4H-1L-2.2 13ZM1 8.4H3.4L2.2 13Z"/>` },
@@ -65,7 +65,7 @@ export class Deck {
       if (hero.denied === k) this._pulse(d.g, 'no');
     }
     // the joins light up while both halves are being held
-    this._set('bumpers', use.both >= 0, (v) => this.joins.bumpers.classList.toggle('live', v)); this._set('triggers', aim.L.held && aim.R.held, (v) => this.joins.triggers.classList.toggle('live', v));
+    this._set('bumpers', use.both >= 0, (v) => this.joins.bumpers.classList.toggle('live', v)); this._set('merged', use.both === 1, (v) => this.joins.bumpers.classList.toggle('full', v)); this._set('triggers', aim.L.held && aim.R.held, (v) => this.joins.triggers.classList.toggle('live', v));
     this._set('fused', !!hero.fused, (v) => { this.joins.triggers.classList.toggle('full', v); for (const k of 'LR') this.discs[k].g.classList.toggle('fused', v); });
     this._set('hp', Math.ceil(1000 * hero.hp / TUNE.health) / 1000, (v) => { this.hp.querySelector('b').style.transform = `scaleX(${v})`; this.hp.classList.toggle('low', v < 0.3); });
     this._set('stamina', Math.floor(200 * hero.stamina / TUNE.stamina) / 200, (v) => this.stamina.querySelector('b').style.transform = `scaleX(${v})`);

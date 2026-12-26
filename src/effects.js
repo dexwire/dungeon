@@ -57,18 +57,18 @@ export class Effects {
     this.lights = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffffff, 0, 16, 1.6); scene.add(l); return l; });
     // ball cores: a small pool shared by missiles and charge-ups
     const ball = () => new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, hot: { value: new THREE.Vector3() }, cool: { value: new THREE.Vector3() }, k: { value: 0 }, shell: { value: 0 } },
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, hot: { value: new THREE.Vector3() }, cool: { value: new THREE.Vector3() }, k: { value: 0 }, shell: { value: 0 }, hot2: { value: new THREE.Vector3() }, cool2: { value: new THREE.Vector3() }, side: { value: new THREE.Vector3() } },
       vertexShader: `varying vec3 q,nn,vv; uniform float t,shell; ${NOISE} void main(){ q=normalize(position); float d=fbm(q*2.4+vec3(0.,-t*2.2,t)); vec3 p=position*(1.+(d-.45)*mix(.55,.22,shell)); vec4 m=modelViewMatrix*vec4(p,1.); nn=normalize(normalMatrix*normal); vv=normalize(-m.xyz); gl_Position=projectionMatrix*m; }`,
-      fragmentShader: `varying vec3 q,nn,vv; uniform float t,k,shell; uniform vec3 hot,cool; ${NOISE} void main(){ float f=abs(dot(nn,vv)); float a=fbm(q*mix(3.2,4.5,shell)+vec3(t*.7,-t*2.8,t)); float body=smoothstep(.0,.9,f)*(.55+a);
-        float s=smoothstep(.30+.55*(1.-k),.75+.3*(1.-k),a)*(.35+pow(1.-f,2.)*1.6); float e=mix(body*1.5,s*1.3,shell); vec3 c=mix(cool,hot,clamp(e*mix(1.,.8,shell),0.,1.)); gl_FragColor=vec4(c*e*k,1.); }`,
+      fragmentShader: `varying vec3 q,nn,vv; uniform float t,k,shell; uniform vec3 hot,cool,hot2,cool2,side; ${NOISE} void main(){ float f=abs(dot(nn,vv)); float a=fbm(q*mix(3.2,4.5,shell)+vec3(t*.7,-t*2.8,t)); float body=smoothstep(.0,.9,f)*(.55+a);
+        float s=smoothstep(.30+.55*(1.-k),.75+.3*(1.-k),a)*(.35+pow(1.-f,2.)*1.6); float e=mix(body*1.5,s*1.3,shell); float two=smoothstep(.25,-.25,dot(q,side)+(a-.5)*.9)*step(.5,dot(side,side)); vec3 c=mix(mix(cool,cool2,two),mix(hot,hot2,two),clamp(e*mix(1.,.8,shell),0.,1.)); gl_FragColor=vec4(c*e*k,1.); }`,
     });
     const geo = new THREE.IcosahedronGeometry(1, 14);
     this.balls = Array.from({ length: 14 }, () => { const m = new THREE.Mesh(geo, ball()); m.visible = false; m.frustumCulled = false; scene.add(m); return m; });
     const ringGeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     this.rings = Array.from({ length: 4 }, () => {
-      const m = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, c: { value: new THREE.Vector3() } },
+      const m = new THREE.Mesh(ringGeo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 }, c: { value: new THREE.Vector3() }, c2: { value: new THREE.Vector3() }, side: { value: new THREE.Vector3() } },
         vertexShader: 'varying vec2 u; void main(){ u=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader: `varying vec2 u; uniform float k; uniform vec3 c; ${NOISE} void main(){ float r=length(u); float a=n(vec3(u*9.,k*3.)); float e=smoothstep(.55,.93,r)*smoothstep(1.,.95,r)+.35*smoothstep(1.,.0,r)*smoothstep(.35,.8,a); gl_FragColor=vec4(c*e*(1.-k)*(1.-k)*(.6+a)*1.6,1.); }` }));
+        fragmentShader: `varying vec2 u; uniform float k; uniform vec3 c,c2,side; ${NOISE} void main(){ float r=length(u); float a=n(vec3(u*9.,k*3.)); float e=smoothstep(.55,.93,r)*smoothstep(1.,.95,r)+.35*smoothstep(1.,.0,r)*smoothstep(.35,.8,a); gl_FragColor=vec4(mix(c2,c,smoothstep(-.2,.2,dot(u,side.xz)+(a-.5)*.4))*e*(1.-k)*(1.-k)*(.6+a)*1.6,1.); }` }));
       m.position.y = 0.03; m.visible = false; scene.add(m); return m;
     });
     this.waves = []; this.strikes = []; this.zones = []; this._makeWaves(); this._makeZones(); this.t = 0; this._a = new THREE.Vector3(); this._b = new THREE.Vector3();
@@ -231,8 +231,9 @@ export class Effects {
   }
 
   _ball() { return this.balls.find((b) => !b.visible) ?? null; }
-  _dress(b, kind, r, k, shell) {
-    b.visible = true; b.scale.setScalar(r); const u = b.material.uniforms; u.t.value = this.t + b.id; u.hot.value.fromArray(KINDS[kind].hot); u.cool.value.fromArray(KINDS[kind].cool); u.k.value = k; u.shell.value = shell;
+  /** side: points to his left on an attack that is fire on that side and lightning on the other; without it the ball is all one colour. */
+  _dress(b, kind, r, k, shell, side) {
+    b.visible = true; b.scale.setScalar(r); const u = b.material.uniforms; u.t.value = this.t + b.id; const A = KINDS[side ? 'fire' : kind], B = KINDS[side ? 'bolt' : kind]; u.hot.value.fromArray(A.hot); u.cool.value.fromArray(A.cool); u.hot2.value.fromArray(B.hot); u.cool2.value.fromArray(B.cool); side ? u.side.value.copy(side) : u.side.value.set(0, 0, 0); u.k.value = k; u.shell.value = shell;
   }
 
   shoot(kind, from, dir, target, power = 0) {
@@ -241,27 +242,30 @@ export class Effects {
   }
 
   /** Energy streaming into a point while an attack winds up; k runs 0..1. */
-  charge(kind, at, k, size) {
+  charge(kind, at, k, size, side) {
     const K = KINDS[kind], tick = Math.floor(this.t * 20);
-    this.frameBalls.push([kind, at.clone(), size * (0.25 + 0.75 * k) * (1 + 0.07 * Math.sin(this.t * 50)), 0.5 + k * 0.25]);
-    for (let i = 0; i < 3; i++) { const d = this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(0.35 + size * 3); this.sparks.add(at.x + d.x, at.y + d.y, at.z + d.z, -d.x * 4.6, -d.y * 4.6, -d.z * 4.6, 0.2, 0.035, K.hot, K.cool, { drag: 0 }); }
-    if (kind !== 'fire') for (let i = 0; i < 4; i++) { const d = this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(size * (1.3 + k * 2)).add(at); this.bolts.bolt(at, d, { color: K.color, width: 0.004, jag: 0.3, depth: 4, seed: tick + i * 13, power: 0.6 + k, forks: 1 }); }
+    this.frameBalls.push([kind, at.clone(), size * (0.25 + 0.75 * k) * (1 + 0.07 * Math.sin(this.t * 50)), 0.5 + k * 0.25, side]);
+    for (let i = 0; i < 3; i++) { const d = this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(0.35 + size * 3); this.sparks.add(at.x + d.x, at.y + d.y, at.z + d.z, -d.x * 4.6, -d.y * 4.6, -d.z * 4.6, 0.2, 0.035, this._half(K, d, side).hot, this._half(K, d, side).cool, { drag: 0 }); }
+    if (kind !== 'fire') for (let i = 0; i < 4; i++) { const d = this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(size * (1.3 + k * 2)), color = this._half(K, d, side).color; d.add(at); this.bolts.bolt(at, d, { color, width: 0.004, jag: 0.3, depth: 4, seed: tick + i * 13, power: 0.6 + k, forks: 1 }); }
   }
 
+  /** The colours of the side d is on, for an attack that is half fire and half lightning. */
+  _half(K, d, side) { return side ? KINDS[d.x * side.x + d.z * side.z > 0 ? 'fire' : 'bolt'] : K; }
+
   /** Power gathering round his feet while a bumper is held, so the charge shows from behind him too. */
-  gather(kind, at, k) {
-    const K = KINDS[kind], tick = Math.floor(this.t * 20), r = 1.5 - 0.5 * k;
-    for (let i = 0; i < 2 + 4 * k; i++) { const a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a), flame = kind !== 'bolt' && i % 2; this.sparks.add(at.x + c * r, at.y + 0.05, at.z + s * r, -s * 2.2 - c, 1.2 + 2.4 * k * Math.random(), c * 2.2 - s, 0.35 + 0.4 * k, flame ? 0.26 : 0.055, K.hot, K.cool, { rise: 2, drag: 1, grow: flame ? 0.4 : 0 }); }
-    if (kind !== 'fire') for (let i = 0; i < 4; i++) { const a = tick * 0.9 + i * 1.571, b = a + 1; this.bolts.bolt(new THREE.Vector3(at.x + Math.cos(a) * r, at.y + 0.05, at.z + Math.sin(a) * r), new THREE.Vector3(at.x + Math.cos(b) * r, at.y + 0.05 + 0.5 * k * (i % 2), at.z + Math.sin(b) * r), { color: K.color, width: 0.005 + 0.008 * k, jag: 0.2, depth: 4, seed: tick + i * 29, power: 0.4 + k, forks: 1 }); }
+  gather(kind, at, k, side) {
+    const half = (x, z) => this._half(KINDS[kind], this._b.set(x, 0, z), side), tick = Math.floor(this.t * 20), r = 1.5 - 0.5 * k;
+    for (let i = 0; i < 2 + 4 * k; i++) { const a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a), K = half(c, s), flame = K !== KINDS.bolt && i % 2; this.sparks.add(at.x + c * r, at.y + 0.05, at.z + s * r, -s * 2.2 - c, 1.2 + 2.4 * k * Math.random(), c * 2.2 - s, 0.35 + 0.4 * k, flame ? 0.26 : 0.055, K.hot, K.cool, { rise: 2, drag: 1, grow: flame ? 0.4 : 0 }); }
+    if (kind !== 'fire') for (let i = 0; i < 4; i++) { const a = tick * 0.9 + i * 1.571, b = a + 1; this.bolts.bolt(new THREE.Vector3(at.x + Math.cos(a) * r, at.y + 0.05, at.z + Math.sin(a) * r), new THREE.Vector3(at.x + Math.cos(b) * r, at.y + 0.05 + 0.5 * k * (i % 2), at.z + Math.sin(b) * r), { color: half(Math.cos(a), Math.sin(a)).color, width: 0.005 + 0.008 * k, jag: 0.2, depth: 4, seed: tick + i * 29, power: 0.4 + k, forks: 1 }); }
   }
 
   /** stacks: how much burning a fire leaves. grand: both bumpers, which stun even a boss. seen: enemies this attack has already touched, whom its lightning will not leap to. */
-  explode(kind, at, radius, big, damage = 1, pure = false, { stacks = 1, grand = false, seen = new Set() } = {}) {
-    const K = KINDS[kind]; this.blasts.push({ kind, pure, p: at.clone(), r: radius, t: 0, life: big ? 0.85 : 0.5, big, ball: this._ball(), core: this._ball(), ring: big ? this.rings.find((r) => !r.visible) : null });
+  explode(kind, at, radius, big, damage = 1, pure = false, { stacks = 1, grand = false, seen = new Set(), side = null } = {}) {
+    const K = KINDS[kind]; this.blasts.push({ kind, pure, side, p: at.clone(), r: radius, t: 0, life: big ? 0.85 : 0.5, big, ball: this._ball(), core: this._ball(), ring: big ? this.rings.find((r) => !r.visible) : null });
     const n = (big ? (kind === 'both' ? 380 : 240) : 60) * this.rich;
     for (let i = 0; i < n; i++) {
-      const d = this._a.set(rand(), rand() * 0.8 + 0.25, rand()).normalize(), s = radius * (0.7 + Math.random() * 2.4), flame = kind !== 'bolt' && i % 2;
-      this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + Math.min(radius, 7) * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
+      const d = this._a.set(rand(), rand() * 0.8 + 0.25, rand()).normalize(), s = radius * (0.7 + Math.random() * 2.4), C = this._half(K, d, side), flame = C !== KINDS.bolt && i % 2;
+      this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + Math.min(radius, 7) * 0.035 : 0.045, C.hot, C.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
     const dmg = big && K.damage ? Math.max(K.damage, damage) : K.damage ? damage : 0; if (!dmg) return;
@@ -305,14 +309,14 @@ export class Effects {
     this.shots = this.shots.filter((s) => !s.done);
     for (const b of this.blasts) {
       b.t += dt; const k = Math.min(1, b.t / b.life), out = 1 - Math.pow(1 - k, 3), K = KINDS[b.kind], thin = Math.min(1, 7 / b.r) ** 1.6;      // the view is often inside the widest ones, so they are fainter
-      if (b.ball) { this._dress(b.ball, b.kind, Math.max(0.05, b.r * out), Math.pow(1 - k, 1.2) * (b.big ? thin : 0.9), 1); b.ball.position.copy(b.p); }
-      if (b.core) { this._dress(b.core, b.kind, Math.max(0.02, b.r * 0.34 * Math.sin(Math.min(1, k * 1.6) * Math.PI)), Math.max(0, 1 - k * 1.6) * 0.75 * thin, 0); b.core.position.copy(b.p); }
-      if (b.ring) { b.ring.visible = true; b.ring.position.set(b.p.x, 0.03, b.p.z); b.ring.scale.setScalar(Math.max(0.1, b.r * 1.15 * out)); b.ring.material.uniforms.k.value = k; b.ring.material.uniforms.c.value.fromArray(K.color).multiplyScalar(thin); }
+      if (b.ball) { this._dress(b.ball, b.kind, Math.max(0.05, b.r * out), Math.pow(1 - k, 1.2) * (b.big ? thin : 0.9), 1, b.side); b.ball.position.copy(b.p); }
+      if (b.core) { this._dress(b.core, b.kind, Math.max(0.02, b.r * 0.34 * Math.sin(Math.min(1, k * 1.6) * Math.PI)), Math.max(0, 1 - k * 1.6) * 0.75 * thin, 0, b.side); b.core.position.copy(b.p); }
+      if (b.ring) { b.ring.visible = true; b.ring.position.set(b.p.x, 0.03, b.p.z); b.ring.scale.setScalar(Math.max(0.1, b.r * 1.15 * out)); b.ring.material.uniforms.k.value = k; const u = b.ring.material.uniforms; u.c.value.fromArray(b.side ? FIRE : K.color).multiplyScalar(thin); u.c2.value.fromArray(b.side ? BLUE : K.color).multiplyScalar(thin); b.side ? u.side.value.copy(b.side) : u.side.value.set(0, 0, 0); }
       if (b.kind !== 'fire' && k < 0.75) {
         const m = b.big ? (b.pure ? 9 : b.kind === 'both' ? 16 : 13) : 6;
         for (let i = 0; i < m; i++) {
-          const a = i / m * 6.283 + Math.floor(tick / 2) * 1.7, e = this._a.set(Math.cos(a), b.big ? (i % 3 ? -b.p.y / (b.r * out + 0.01) : 0.7) : Math.sin(i * 5), Math.sin(a)).multiplyScalar(b.r * out).add(b.p); e.y = Math.max(0.03, e.y);
-          this.bolts.bolt(b.p, e, { color: b.kind === 'both' && !b.pure && i % 4 === 0 ? FIRE : K.color, width: b.big ? 0.014 : 0.006, jag: 0.17, depth: 5, seed: tick + i * 19, power: (1 - k) * 1.7, forks: b.big ? 2 : 0 });
+          const a = i / m * 6.283 + Math.floor(tick / 2) * 1.7, e = this._a.set(Math.cos(a), b.big ? (i % 3 ? -b.p.y / (b.r * out + 0.01) : 0.7) : Math.sin(i * 5), Math.sin(a)), C = b.side ? this._half(K, e, b.side).color : b.kind === 'both' && !b.pure && i % 4 === 0 ? FIRE : K.color; e.multiplyScalar(b.r * out).add(b.p); e.y = Math.max(0.03, e.y);
+          this.bolts.bolt(b.p, e, { color: C, width: b.big ? 0.014 : 0.006, jag: 0.17, depth: 5, seed: tick + i * 19, power: (1 - k) * 1.7, forks: b.big ? 2 : 0 });
         }
       }
       if (k >= 1) { b.done = true; for (const m of [b.ball, b.core, b.ring]) if (m) m.visible = false; }
@@ -337,9 +341,9 @@ export class Effects {
     this.strikes = this.strikes.filter((s) => !s.done);
     // charge-ups are declared fresh every frame
     this._held?.forEach((b) => { b.visible = false; });
-    this._held = this.frameBalls.map(([kind, p, r, k]) => { const b = this._ball(); if (b) { this._dress(b, kind, r, k, 0); b.position.copy(p); } return b; }).filter(Boolean);
+    this._held = this.frameBalls.map(([kind, p, r, k, side]) => { const b = this._ball(); if (b) { this._dress(b, kind, r, k, 0, side); b.position.copy(p); } return b; }).filter(Boolean);
     // three real lights go to whatever is brightest
-    const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.zones.map((z) => [new THREE.Vector3(z.p.x, 0.8, z.p.z), K2(z.pure ? 'both' : 'fire'), 12 * z.k]), ...this.blasts.map((b) => [b.p, K2(b.kind), (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2)]), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power])].sort((a, b) => b[2] - a[2]);
+    const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.zones.map((z) => [new THREE.Vector3(z.p.x, 0.8, z.p.z), K2(z.pure ? 'both' : 'fire'), 12 * z.k]), ...this.blasts.flatMap((b) => { const k = (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2); return b.side ? [['fire', 1.5], ['bolt', -1.5]].map(([n, d]) => [b.p.clone().addScaledVector(b.side, d), K2(n), k * 0.7]) : [[b.p, K2(b.kind), k]]; }), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power])].sort((a, b) => b[2] - a[2]);
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
     const r = this.reticle, t = this.locked; r.visible = !!t && t.dead <= 0 && !this.hideReticle;

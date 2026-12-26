@@ -12,7 +12,7 @@ export const NAMES = {
   ps: { move: 'Left stick', look: 'Right stick', flick: 'Right stick', jump: '✕', glide: 'Click left stick', dash: '□', focus: '△', L: 'L2', R: 'R2', LR: 'L2 + R2', fire: 'L1', bolt: 'R1', both: 'L1 + R1', swoop: '○', pause: 'Options' },
   nintendo: { move: 'Left stick', look: 'Right stick', flick: 'Right stick', jump: 'B', glide: 'Click left stick', dash: 'Y', focus: 'X', L: 'ZL', R: 'ZR', LR: 'ZL + ZR', fire: 'L', bolt: 'R', both: 'L + R', swoop: 'A', pause: '+' },
   keyboard: { move: 'WASD', look: 'Mouse drag', flick: 'Tab', jump: 'Space', glide: 'T', dash: 'Q', focus: 'V', L: 'F', R: 'G', LR: 'F + G', fire: '1', bolt: '2', both: '3', swoop: 'E', pause: 'Esc' },
-  touch: { move: 'Drag on the left', look: 'Drag on the right', flick: 'Swipe on the right', jump: 'Jump / fly', glide: 'Glide', dash: 'Dash', focus: 'Camera on target', L: 'Fire', R: 'Bolt', LR: 'Fire + Bolt', fire: 'Fire sweep', bolt: 'Call bolt', both: 'Purple blast', swoop: 'Blast off / swoop', pause: 'Pause' },
+  touch: { move: 'Drag on the left', look: 'Drag on the right', flick: 'Swipe on the right', jump: 'Jump / fly', glide: 'Glide', dash: 'Dash', focus: 'Camera on target', L: 'Fire', R: 'Bolt', LR: 'Fire + Bolt', fire: 'Fire sweep', bolt: 'Call bolt', both: 'Double blast', swoop: 'Blast off / swoop', pause: 'Pause' },
 };
 
 // ---------------------------------------------------------------- the lessons
@@ -50,7 +50,7 @@ const LESSONS = [
     ['fire', 'Sweep fire at everything in front', ({ hero }) => +(hero.burstFired === 'fire')],
     ['bolt', 'Call lightning down on the target', ({ hero }) => +(hero.burstFired === 'bolt')],
   ] },
-  { title: 'The purple blast', note: 'You are burning! Burning, poison and bleeding stop you healing, and a boss’s never wear off by themselves.', start: ({ hero }) => hero.ails.add('burn', true), tasks: [
+  { title: 'The double blast', note: 'Hold it for longer and it turns purple. You are burning! Burning, poison and bleeding stop you healing, and a boss’s never wear off by themselves.', start: ({ hero }) => hero.ails.add('burn', true), tasks: [
     ['both', 'Clear it, and hit everything around you', ({ hero }) => +(hero.burstFired === 'both')],
   ] },
   { title: 'Blasting off', note: 'The quickest way out of trouble. The ground you leave keeps burning.', tasks: [
