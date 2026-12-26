@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Gallery, GALLERY, galleryCeiling } from './gallery.js';
 import { Crypt, CRYPT, cryptCeiling } from './crypt.js';
 import { Yard, YARD, yardCeiling } from './yard.js';
 import { Cathedral, PLAN, ceilingAt } from './cathedral.js';
@@ -93,22 +94,25 @@ export class World {
     const shared = { time: this.uniforms.time, flash: this.uniforms.flash, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
     this.panes = shared.panes; this.rose = shared.rose;                  // rose: how brightly the yard's great window shines
     // where the fight takes place, for whoever puts the enemies in
-    this.ceiling = 22; this.starts = { crypt: [0, -203], yard: [0, -106], hall: [0, 0] };
+    this.ceiling = 22; this.hang = GALLERY.hang; this.starts = { gallery: [0, -302], crypt: [0, -203], yard: [0, -106], hall: [0, 0] };
     const pair = (kind, x, z, team, mid = false) => [-x, x].map((X) => ({ kind, mid, team, at: [X, z] }));
+    const lustre = (x, z, team, mid = false) => ({ kind: 'spider', mid, team, at: [x, z], lamp: new THREE.Vector4(x, GALLERY.hang + 0.5, z, mid ? 1.45 : 1) }), lustres = (x, z, team) => [lustre(-x, z, team), lustre(x, z, team)];
     this.spawns = {
       boss: [0, 74], den: [CRYPT.den.x, CRYPT.den.z],                      // the gargoyle, and the stone lion
+      gallery: [...lustres(3.6, -286, 0), ...lustres(4.2, -266, 1), lustre(0, -259, 1, true), ...lustres(4.2, -246, 2), lustre(0, -239, 2, true), ...lustres(3.6, -228, 3), ...pair('lion', 4.6, -217.5, 4, true)],      // the chandeliers, then two lions before the doors
       crypt: [...pair('imp', 3.2, -183, 0), ...pair('lion', 10, -179, 0), ...pair('lion', 3.4, -166, 1), ...pair('imp', 9.6, -161, 1)],
       yard: [...pair('lion', 4.4, -93, 0), ...pair('imp', 9, -89.5, 0), ...pair('lion', 9.5, -70, 1, true), ...pair('imp', 15.5, -64.5, 1), ...pair('imp', 10.5, -37, 2, true), ...pair('lion', 15.5, -31.5, 2)],
       hall: [...pair('lion', 5, 13.5, 0), ...pair('imp', 9, 17, 0, true), ...pair('imp', 6.5, 22, 0), ...pair('lion', 4.5, 28.5, 1), ...pair('lion', 9.5, 30, 1, true), ...pair('imp', 6.5, 35, 1), ...pair('glass', 20, 40.6, 9)],      // the glass pair come out of the aisle windows last
     };
-    this.solids = new Solids(); this.cathedral = new Cathedral(scene, shared, flags, cut, this.solids); this.yard = new Yard(scene, shared, flags, cut, this.solids, this.spawns.yard.map((s) => s.at)); this.crypt = new Crypt(scene, shared, flags, cut, this.solids, this.spawns.crypt.map((s) => s.at));
-    this.solids.ceiling = (x, z) => (z < YARD.gate - 1.6 ? cryptCeiling(x, z) : z < PLAN.west - 0.1 ? yardCeiling(x, z) : ceilingAt(x, z));
-    this.levels = { crypt: this.crypt, yard: this.yard, hall: this.cathedral };
+    this.solids = new Solids(); this.cathedral = new Cathedral(scene, shared, flags, cut, this.solids); this.yard = new Yard(scene, shared, flags, cut, this.solids, this.spawns.yard.map((s) => s.at)); this.gallery = new Gallery(scene, shared, cut, this.solids, this.spawns.gallery.map((s) => s.at), this.spawns.gallery.filter((s) => s.lamp).map((s) => s.lamp)); this.crypt = new Crypt(scene, shared, flags, cut, this.solids, this.spawns.crypt.map((s) => s.at));
+    this.solids.ceiling = (x, z) => (z < CRYPT.south - 1.6 ? galleryCeiling(x, z) : z < YARD.gate - 1.6 ? cryptCeiling(x, z) : z < PLAN.west - 0.1 ? yardCeiling(x, z) : ceilingAt(x, z));
+    this.levels = { gallery: this.gallery, crypt: this.crypt, yard: this.yard, hall: this.cathedral };
     this.exits = {                                                       // each level's way out
+      gallery: new Doors(scene, this.gallery.wood, this.solids, { hinge: CRYPT.south - 0.7, ahead: [GALLERY.north, CRYPT.south + 12], behind: [GALLERY.south - 4, CRYPT.south] }),
       crypt: new Doors(scene, this.crypt.wood, this.solids, { hinge: YARD.gate - 0.7, ahead: [CRYPT.den.z + CRYPT.den.r, YARD.gate + 12], behind: [CRYPT.south - 4, YARD.gate] }),
       yard: new Doors(scene, this.cathedral.wood, this.solids, { hinge: -16.7, ahead: [YARD.front, -5], behind: [YARD.gate - 1.6, -16] }),
     };
-    this.enter('crypt');
+    this.enter('gallery');
     const rnd = (i, k) => { const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return s - Math.floor(s); };
 
     // embers and drifting motes
@@ -133,7 +137,7 @@ export class World {
     this.next = 2.5; this.strike = null;
   }
 
-  /** 'crypt', then 'yard', then 'hall', the cathedral. Every way out before this level is shut for good. */
+  /** 'gallery', then 'crypt', then 'yard', then 'hall', the cathedral. Every way out before this level is shut for good. */
   enter(level) { this.level = level; this.start = this.starts[level]; const names = Object.keys(this.levels); for (const l of names.slice(0, names.indexOf(level))) this.exits[l].shutBehind(); this._show(); }
   /** The way out of the level the owl is in; the cathedral has none. */
   get doors() { return this.exits[this.level]; }
@@ -152,7 +156,7 @@ export class World {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
     this.sky.position.copy(camera.position); for (const l of Object.values(this.levels)) l.px.value = this.px.value; for (const d of Object.values(this.exits)) d.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
-    this.mid = { crypt: -150, yard: -50, hall: 50 }[this.level];
+    this.mid = { gallery: -258, crypt: -150, yard: -50, hall: 50 }[this.level];
     if (t > this.next) {
       const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 70, 20, this.mid + Math.sin(a) * 70);        // outside the walls: seen through the broken roof and transept, and lighting the windows
       this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.set(Math.cos(a) * 52, 40, Math.sin(a) * 52).normalize(); this.next = t + 2 + Math.random() * 5;

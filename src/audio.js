@@ -7,6 +7,7 @@ const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25;
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
   lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
+  spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', collapse: 'glassBreak' },
   greatlion: { size: 2.6, rate: 0.62, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite' },
 };
 
@@ -128,6 +129,7 @@ export class Audio {
     if (fresh) { if (s === 'stir') say('crumble', { gain: 0.9, rate: 1.1 }); else if (s === 'paw') say('growl', { gain: 1.1 }); else if (s === 'charge') say('roar', { gain: 0.9 }); else if (s === 'daze') { say('slam', { rate: 1.4, wet: 0.5 }); say('crumble', { gain: 0.7, rate: 1.5 }); } else if (s === 'spit' && as.size) say('roar', { gain: 0.8 }); }
     if (s === 'charge') say('stomp', { gain: 1.2, gap: 0.24 });
     if (s === 'swipe' && f.st >= 0.30 * dur(f.clip) && (fresh || w.st < 0.30 * dur(f.clip))) say('swipe');
+    if (as.crash) { if (fresh && s === 'climb') say('crumble', { rate: 1.3 }); if ((s === 'wake' || s === 'drop') && let_go) say('crash', { wet: 0.6 }); }      // a chandelier hitting the floor
     if (s === 'wake' && let_go && !as.wake) say('roar', { wet: 0.6 });
     if (s === 'taunt' && let_go) say('roar', { gain: 0.8, wet: 0.6 });
     if ((s === 'pounce' || s === 'hop') && let_go) this.play('swipe', p, { gain: s === 'hop' ? 0.6 : 1.1, rate: 0.85 });      // leaves the ground

@@ -6,7 +6,7 @@ import * as THREE from 'three';
  *
  * To add a level: put its key in ORDER and an entry in LEVELS. A half-boss that has `entering` and `shot()` brings its own camera, so it only needs a name in HALVES.
  */
-export const ORDER = ['crypt', 'yard', 'hall'];                           // levels in the order they are played, by their key in world.js
+export const ORDER = ['gallery', 'crypt', 'yard', 'hall'];                           // levels in the order they are played, by their key in world.js
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const mix = (out, a, b, k) => out.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k));
@@ -28,6 +28,11 @@ const home = (time, far) => [time, (o, k, g) => {
 const statue = (kind) => (g) => g.guards?.list.filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0], boss = (g) => g.foe;
 
 const LEVELS = {
+  gallery: { name: 'The Hall of Chandeliers', shots: [
+    move(4.6, [0.4, 1.5, -299], [0.4, 3.6, -276], [0, 5.6, -280], [0, 6.4, -240]),
+    [3.0, (o, k, g) => { const e = statue('spider')(g), p = e.position, s = e.c.scale; if (k > 0.25 && k < 0.8) e.twitch = 1; o.look.set(p.x, p.y + 1.1 * s, p.z); o.eye.set(p.x + lerp(1.5, 0.7, k), lerp(1.7, 2.3, k), p.z - lerp(4.6, 3.6, k)); }, (g) => !!statue('spider')(g)],      // up at one of them, and a leg stirs
+    home(2.2, 2.2),
+  ] },
   crypt: { name: 'The Crypt', shots: [
     move(4.4, [0.6, 2.2, -200], [0.6, 3.6, -178], [0, 4.5, -170], [0, 5, -140]),
     [...move(3.0, [6.5, 1.5, -146.5], [4.2, 2.0, -147.5], [-1.5, 4.4, -131]), (g) => !!g.half],      // the stone lion in his den
