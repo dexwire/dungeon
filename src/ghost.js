@@ -249,6 +249,9 @@ export class Ghost {
     if (!smoulder && this.hurtSum >= this.c.poise && this.guard <= 0 && this.state !== 'lance') this._stagger();
   }
 
+  /** Breaks at once, however strong he still was, and even while he is only taking shape. */
+  shatter() { if (['glass', 'statue', 'dead', 'gone'].includes(this.state)) return; this.target.dead = 0; this.hurt(1e6); }
+
   _stagger() { this.hurtSum = 0; this.guard = 3; this.line.visible = this.sweep.visible = false; for (const s of this.shots) if (s.wait > 0) { s.dead = true; s.m.visible = false; } this._go('hit'); }
 
   /** Whatever he was doing ends, and he hangs there reeling for that long. Returns whether it took. */
@@ -416,10 +419,10 @@ export class Ghost {
 /** A lesser knight for a crowd: he answers to Guards as the stone ones do, asleep as 'statue' inside his window and stepping out as 'wake'. */
 export class Squire extends Ghost {
   kind = 'glass';
-  /** at: [x, z] just inside the wall under his window. */
-  constructor(world, at, coat) {
-    const s = Math.sign(at[0]), [x, z] = at; super(world, SQUIRE, { rose: { value: 1 }, bounds: [-20, 20, -14, 77], window: v3(x + s * 1.2, 6.2, z), along: v3(0, 0, s), span: new THREE.Vector2(1.6, 3), coat });
-    this.home = v3(x - s * 2.2, 5.2, z); this.floor = v3(s * 8.5, SQUIRE.hover, z - 1); this.yaw = -s * Math.PI / 2; this.solid = [x, z, 0, -1]; this.sealed = false; this.reset();
+  /** at: [x, z] just inside the wall under his window, on one of the long sides. For any other wall, o says where everything is; c in it holds other numbers. */
+  constructor(world, at, coat, o = {}) {
+    const s = Math.sign(at[0]), [x, z] = at; super(world, o.c ?? SQUIRE, { rose: { value: 1 }, bounds: [-20, 20, -14, 77], window: v3(x + s * 1.2, 6.2, z), along: v3(0, 0, s), span: new THREE.Vector2(1.6, 3), coat, ...o });
+    this.home = o.home ?? v3(x - s * 2.2, 5.2, z); this.floor = o.floor ?? v3(s * 8.5, SQUIRE.hover, z - 1); this.yaw = o.yaw ?? -s * Math.PI / 2; this.solid = [x, z, 0, -1]; this.sealed = false; this.reset();
   }
 
   get awake() { return !['statue', 'dead', 'gone'].includes(this.state); }

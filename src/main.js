@@ -12,6 +12,7 @@ import { Lightning } from './lightning.js';
 import { Effects } from './effects.js';
 import { Gargoyle, FOE } from './gargoyle.js';
 import { Guards } from './guards.js';
+import { Reserve } from './reserve.js';
 import { AILS } from './ailments.js';
 import { Ghost, GHOST } from './ghost.js';
 import { StoneLion, GREAT } from './stonelion.js';
@@ -191,6 +192,7 @@ function updateCamera(dt, hero, t) {
 let time = 0, last = 0, slowFrames = 0, held = 0;
 const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst', 'glide'];
 const aimPoint = new THREE.Vector3();
+let reserve = null;                                                      // the glass knights who join the boss as his fight goes on
 let foe = null, guards = null;                                            // the boss, and the enemies of the level the owl is in
 const ghost = new Ghost(world, GHOST, { fire: YARD.flame });              // the half-boss of the yard
 const ORDER = Object.keys(world.levels), after = (l) => ORDER[ORDER.indexOf(l) + 1];
@@ -308,11 +310,11 @@ function play(hero, dt, held = false, device = input.device) {
   const boss = world.level === 'hall' && !lesson ? foe : null, half = lesson ? null : halves[world.level]; if (!title && !lesson) advance(hero);
   if (lesson) learn(hero, dt); else guards?.update(dt, hero, fx, world.solids, camera, boss); if (!guards && !lesson) for (const s of hung) s.update(dt, hero, fx, world.solids, camera);
   if (!title) half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
-  if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
+  if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } reserve?.update(dt, hero, foe, fx, world.solids, scenes.on); }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
-  audio.follow(hero, boss, fx, world, camera, lesson ? [] : guards?.list, half);
+  audio.follow(hero, boss, fx, world, camera, lesson ? [] : boss && reserve && guards ? [...guards.list, ...reserve.list] : guards?.list, half);
   if (hero.smashed) input.rumble(1, 1, hero.smashed === 'both' ? 520 : 340); else if (hero.swoop?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -357,8 +359,8 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
     }
     if (q.get('level') === 'ghost') crews.yard.clear();
   }).catch((e) => { console.error('The small enemies did not load.', e); if (!guards) enterLevel('hall'), hero.revive(world.start); });
-  const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || (world.level === 'yard' && world.doors.want > 0); foe = g; }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, menu, lessons, audio, scenes, get foe() { return foe; }, get guards() { return guards; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || (world.level === 'yard' && world.doors.want > 0); foe = g; const r = new Reserve(world); for (const e of r.list) await enter(e); reserve = r; }).catch((e) => console.error('The gargoyle did not load.', e));
+  if (debug) window.game = { ready, menu, lessons, audio, scenes, get foe() { return foe; }, get guards() { return guards; }, get reserve() { return reserve; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));
