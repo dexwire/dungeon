@@ -32,7 +32,7 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Volume | D-pad left / right | - and =, M to mute |
 
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
-Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
+The camera hangs on a loose leash, so the owl can move about on screen before it follows; `LEASH` in `src/main.js` says how far. Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
 ## Menus and tutorial
 

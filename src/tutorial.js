@@ -128,7 +128,7 @@ export class Tutorial {
   }
 
   /** The owl at rest in one spot, with nothing of his still in the air. */
-  _place(at) { const { hero, fx, cam } = this.game; hero.halt(); hero.revive(at); fx.clear(); cam.init = false; cam.y = undefined; }
+  _place(at) { const { hero, fx, cam } = this.game; hero.halt(); hero.revive(at); fx.clear(); cam.init = false; }
 
   skip() { if (this.i < LESSONS.length) this._next(); }
 
