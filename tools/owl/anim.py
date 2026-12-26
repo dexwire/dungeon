@@ -378,6 +378,7 @@ DASHES = {'DashForward': (dash_forward, (0, 1)), 'DashBack': (dash_back, (0, -1)
 
 
 # ---------------------------------------------------------------- wings
+# A wing is two parts: whum from the back to the one joint, and wfore beyond it. whand is only the fixed curve of the tip, so no clip bends it.
 FL = rig.flight_layout()
 WN = V(0, 1, 0)
 SEG = [norm(WING[i + 1] - WING[i]) for i in range(3)]
@@ -390,7 +391,6 @@ def wings_spread(t, flap=0.0):
     for sd in 'LR':
         p.side(sd, 'whum', RY(-a(0)) @ RZ(sweep))
         p.side(sd, 'wfore', RY(-a(1)) @ RZ(sweep * .4))
-        p.side(sd, 'whand', RY(-a(2)))
         for i, (n, *_r) in enumerate(FL):
             k = i / len(FL)
             p.side(sd, n, RY(-a(3) * (.25 + .4 * (1 - k)) + .008 * np.sin(w * 2 + i * .9)) @ RX((.02 * np.sin(w + i * .4)) if not flap else .30 * np.sin(w - .6) * (1 - .4 * k)))
@@ -399,11 +399,11 @@ def wings_spread(t, flap=0.0):
 
 def wings_folded(t):
     p = Pose(); w = TAU * t; b = .012 * np.sin(w)
-    tgt = [V(.34, .17 + b, -.66), V(.17 + b, -.03, 1.0), V(-.06, .16, -.70)]
-    nrm = [V(.35, .92, .25), V(.42, .90, .05), V(.42, .90, .1)]
+    tgt = [V(.42 + b, .34, .80), V(.30 + b, .06, -1)]              # up off the back to the one joint, then straight down
+    nrm = V(.42, .90, 0)
     for sd in 'LR':
-        for b_, d0, d1, n1 in zip(('whum', 'wfore', 'whand'), SEG, tgt, nrm):
-            p.side(sd, b_, aim(d0, WN, norm(d1), n1), True)
+        for b_, d0, d1 in zip(('whum', 'wfore'), SEG, tgt):
+            p.side(sd, b_, aim(d0, WN, norm(d1), nrm), True)
         for i, (n, par, r, d, L, W) in enumerate(FL):
             k = i / (len(FL) - 1)
             d1 = norm(V(lerp(.04, -.60, k), .12 + .06 * k + b, -1))
@@ -416,7 +416,7 @@ def wings_glide(t):
     p = Pose(); w = TAU * t
     for sd in 'LR':
         b = .035 * np.sin(w)
-        p.side(sd, 'whum', RY(.34 - b) @ RZ(.20)); p.side(sd, 'wfore', RY(.30 - b * .6) @ RZ(-.10)); p.side(sd, 'whand', RY(.05 - b))
+        p.side(sd, 'whum', RY(.34 - b) @ RZ(.20)); p.side(sd, 'wfore', RY(.30 - b * .6) @ RZ(-.10))
         for i, (n, *_r) in enumerate(FL):
             k = i / len(FL)
             p.side(sd, n, RY(-.10 * (1 - k) + .012 * np.sin(w * 3 + i * .8)) @ RX(.02 * np.sin(w * 2 + i * .5)))
@@ -435,7 +435,7 @@ def wings_dash(name):
             # a wing that has to cross the body goes round behind it, or up and over when the stream runs forward
             d = norm(s + V(.42, 0, .32) + inward * V(.12, lerp(.25, .75, back), lerp(1.0, .22, back)))
             hang = V(.35, 0, -.9) + .45 * s
-            for b, d0, bend in zip(('whum', 'wfore', 'whand'), SEG, (V(.22, 0, .22), V(0, 0, .05), .35 * s)):
+            for b, d0, bend in zip(('whum', 'wfore'), SEG, (V(.22, 0, .22), .15 * s)):
                 a = norm(d + bend); T = aim(d0, WN, a, norm(np.cross(a, hang)))
                 p.abs[f'{b}_{sd}'] = C.T @ turn(C, T if m > 0 else M @ T @ M, g)
             for i, (n, *_r) in enumerate(FL):
@@ -449,7 +449,7 @@ def wings_dive(t):
     p = Pose(); w = TAU * t
     for sd in 'LR':
         b = .02 * np.sin(w * 2)
-        p.side(sd, 'whum', RZ(.85 + b) @ RY(.12)); p.side(sd, 'wfore', RZ(.30)); p.side(sd, 'whand', RZ(.20))
+        p.side(sd, 'whum', RZ(.85 + b) @ RY(.12)); p.side(sd, 'wfore', RZ(.30))
         for i, (n, *_r) in enumerate(FL):
             p.side(sd, n, RY(.28 * (1 - i / len(FL)) + .015 * np.sin(w * 4 + i)))
     return p
@@ -460,7 +460,7 @@ def wings_flare(t):
     p = Pose(); g = smooth(0, .06, t); k = 1 - smooth(.60, 1, t); q = np.exp(-t / .10) * np.sin(t * 60) * .10
     for sd in 'LR':
         p.side(sd, 'whum', RX(-.85 * k) @ RY(-.10 * k + (1 - g) * .4 + q) @ RZ(-.18 * k), True)
-        p.side(sd, 'wfore', RY(.16 * k + q)); p.side(sd, 'whand', RY(-.14 * k))
+        p.side(sd, 'wfore', RY(.16 * k + q))
         for i, (n, *_r) in enumerate(FL):
             p.side(sd, n, RY((.5 - i / len(FL)) * -.20 * k))
     return p
