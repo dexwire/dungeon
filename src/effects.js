@@ -121,7 +121,7 @@ export class Effects {
   /** The ground launch: fire and lightning side by side under the hands, or one purple blast at full power. Either leaves the ground burning. */
   geyser(l, r, power) {
     this._zone(l, r, power);
-    if (power === 1) { this.explode('both', l.clone().add(r).multiplyScalar(0.5), 4.6, true, 1, true); return; }
+    if (power === 1) { this.explode('both', l.clone().add(r).multiplyScalar(0.5), 4.6, true, 1, true, { force: 1 }); return; }
     for (const [kind, p] of [['fire', l], ['bolt', r]]) { this.explode(kind, p, 2.4 + power, false, 1 + Math.round(power)); this._ring(this.blasts.at(-1)); }
     this._skirt(l); this.kick = Math.max(this.kick, 0.8);
   }
@@ -185,7 +185,7 @@ export class Effects {
       }
       if (z.t >= z.next && z.t < z.life) {
         z.next += 0.5;
-        for (const t of this.targets) if (t.dead <= 0 && t.pos.y < 2.6 && Math.hypot(t.pos.x - z.p.x, t.pos.z - z.p.z) < z.r + t.size * 0.5) this._hurt(t, z.damage, z.pure ? 'both' : 'fire');
+        for (const t of this.targets) if (t.dead <= 0 && t.pos.y < 2.6 && Math.hypot(t.pos.x - z.p.x, t.pos.z - z.p.z) < z.r + t.size * 0.5) this._hurt(t, z.damage, z.pure ? 'both' : 'fire', { force: 0 });
       }
       if (z.t >= z.life) { z.done = true; z.mesh.visible = false; }
     }
@@ -260,7 +260,7 @@ export class Effects {
   }
 
   /** stacks: how much burning a fire leaves. grand: both bumpers, which stun even a boss. seen: enemies this attack has already touched, whom its lightning will not leap to. */
-  explode(kind, at, radius, big, damage = 1, pure = false, { stacks = 1, grand = false, seen = new Set(), side = null } = {}) {
+  explode(kind, at, radius, big, damage = 1, pure = false, { stacks = 1, grand = false, seen = new Set(), side = null, force } = {}) {
     const K = KINDS[kind]; this.blasts.push({ kind, pure, side, p: at.clone(), r: radius, t: 0, life: big ? 0.85 : 0.5, big, ball: this._ball(), core: this._ball(), ring: big ? this.rings.find((r) => !r.visible) : null });
     const n = (big ? (kind === 'both' ? 380 : 240) : 60) * this.rich;
     for (let i = 0; i < n; i++) {
@@ -269,13 +269,13 @@ export class Effects {
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
     const dmg = big && K.damage ? Math.max(K.damage, damage) : K.damage ? damage : 0; if (!dmg) return;
-    const hits = this.targets.filter((t) => t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + t.size); for (const t of hits) { seen.add(t); this._hurt(t, dmg, kind, { stacks, grand, stun: true }); }
+    const hits = this.targets.filter((t) => t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + t.size); for (const t of hits) { seen.add(t); this._hurt(t, dmg, kind, { stacks, grand, stun: true, force }); }
     if (kind === 'bolt') this.ails.chain(hits, dmg, seen);
   }
 
-  /** The owl's fire sets things burning, and his purple attacks stun. */
-  _hurt(t, dmg, kind, { stacks = 1, grand = false, stun = false } = {}) {
-    if (!dmg) return; t.onHurt(dmg, kind); if (t.dead > 0) return;
+  /** The owl's fire sets things burning, and his purple attacks stun. force: how big the attack is, 0 (a tap) to 1 (a full purple one), left on the enemy as `blow` for the moment he falls. */
+  _hurt(t, dmg, kind, { stacks = 1, grand = false, stun = false, force = Math.sqrt(Math.max(0, Math.min(1, (dmg - 1) / 6))) } = {}) {
+    if (!dmg) return; t.blow = force; t.onHurt(dmg, kind); if (t.dead > 0) return;
     if (kind === 'fire') this.ails.burn(t, stacks); else if (kind === 'both' && stun) this.ails.stun(t, grand);
   }
 

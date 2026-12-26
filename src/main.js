@@ -396,8 +396,8 @@ function play(hero, dt, held = false, device = input.device) {
 /** The moment an enemy falls. The gargoyle's own is the ending. */
 function felled(hero, boss, half) {
   const all = [...(guards?.list ?? hung)]; if (half) all.push(half); if (boss && reserve) all.push(...reserve.list);
-  const kind = kills.watch(all, hero, camera); if (!kind || scenes.on || hero.down || (boss && boss.state === 'dead')) { if (kind) kills.stop(); return; }
-  if (kind === 'last' || kind === 'boss') { const big = kind === 'boss'; audio.play('smash', kills.at, { gain: big ? 0.9 : 0.5, rate: big ? 0.42 : 0.55, wet: 0.9 }); input.rumble(big ? 1 : 0.7, 0.4, big ? 700 : 320); fx.kick = Math.max(fx.kick, big ? 1 : 0.6); } else input.rumble(0.35, 0.5, 110);
+  const k = kills.watch(all, hero, camera); if (k === null) return; if (scenes.on || hero.down || (boss && boss.state === 'dead')) { kills.stop(); return; }
+  if (k > 0.3) { audio.play('smash', kills.at, { gain: k, rate: THREE.MathUtils.lerp(0.72, 0.4, k), wet: 0.9 }); fx.kick = Math.max(fx.kick, k); } input.rumble(0.25 + 0.75 * k, 0.45, 80 + 620 * k);
 }
 
 /** The tutorial's part of a frame. */

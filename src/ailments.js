@@ -53,7 +53,7 @@ export class Ailments {
       let best = null, near = CHAIN.reach;
       for (const a of from) for (const b of this.fx.targets) { if (b.dead > 0 || !b.awake || seen.has(b)) continue; const l = a.pos.distanceTo(b.pos) - a.size - b.size; if (l < near) { near = l; best = [a, b]; } }
       if (!best) return;
-      const [a, b] = best; d *= CHAIN.keep; seen.add(b); from.push(b); this.arcs.push({ a: a.pos.clone(), b: b.pos, t: 0, life: 0.45, seed: Math.random() * 900 }); this.fx.explode('bolt', b.pos, 0.5, false, 0); this.fx._hurt(b, d, 'bolt');
+      const [a, b] = best; d *= CHAIN.keep; seen.add(b); from.push(b); this.arcs.push({ a: a.pos.clone(), b: b.pos, t: 0, life: 0.45, seed: Math.random() * 900 }); this.fx.explode('bolt', b.pos, 0.5, false, 0); this.fx._hurt(b, d, 'bolt', { force: 0 });
     }
   }
 
@@ -65,7 +65,7 @@ export class Ailments {
       if (a.burn && !this.paused) {
         a.left -= dt; a.next -= dt; const s = t.size;
         for (let i = Math.random() + 1 + a.burn * 0.35 + s * 0.5; i > 1; i--) sparks.add(t.pos.x + rand(0.7 * s), t.pos.y + rand(0.9 * s), t.pos.z + rand(0.7 * s), rand(0.4), 0.6 + Math.random(), rand(0.4), 0.3 + Math.random() * 0.4, Math.random() < 0.25 ? 0.05 : 0.12 + 0.10 * s + 0.02 * a.burn, F.hot, F.cool, { rise: 3, drag: 1.4 });
-        if (a.next <= 1e-6) { a.next += TICK; t.onHurt(BURN.each * a.burn * TICK, 'burn'); t.singed = t.hp; }
+        if (a.next <= 1e-6) { a.next += TICK; t.blow = 0; t.onHurt(BURN.each * a.burn * TICK, 'burn'); t.singed = t.hp; }
         if (a.left <= 1e-6) a.burn = 0;
       }
       if (a.stun > 0) {                                                 // a crackling band about its head
