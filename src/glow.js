@@ -71,11 +71,12 @@ export function flameMesh(flames, shared, px) {
 
 /** Shafts of light hanging in the dust. beams: [{ a, b: ends of the opening, dir: towards the light, len, c: colour }]. level: a uniform for how bright they are. */
 export function beamMesh(beams, shared, level = { value: 1 }) {
-  const pos = [], uv = [], col = [], idx = [];
-  for (const { a, b, dir, len, c } of beams) { const n = pos.length / 3; for (const [p, u] of [[a, 0], [b, 1]]) for (const v of [0, 1]) { pos.push(p.x - dir.x * len * v, p.y - dir.y * len * v, p.z - dir.z * len * v); uv.push(u, v); col.push(...c); } idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  const pos = [], uv = [], col = [], nor = [], idx = [], side = new THREE.Vector3();
+  for (const { a, b, dir, len, c } of beams) { const n = pos.length / 3; side.subVectors(b, a).cross(dir).normalize(); for (const [p, u] of [[a, 0], [b, 1]]) for (const v of [0, 1]) { pos.push(p.x - dir.x * len * v, p.y - dir.y * len * v, p.z - dir.z * len * v); uv.push(u, v); col.push(...c); nor.push(side.x, side.y, side.z); } idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+  // along its edges a graphics card can sample a beam slightly outside itself, so u is held to 0..1: a root of anything below zero is not a number, and draws as a black line
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { time: shared.time, flash: shared.flash, level },
-    vertexShader: 'attribute vec3 color; varying vec3 c, w; varying vec2 u; void main(){ c=color; u=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 c, w; varying vec2 u; uniform float time, flash, level; void main(){ vec3 n=normalize(cross(dFdx(w),dFdy(w))), v=w-cameraPosition; float d=length(v), face=abs(dot(n,v/d)); float s=.72+.28*sin(u.x*23.+sin(u.x*51.)*1.3+time*.08); float a=pow(sin(u.x*3.14159),1.4)*s*mix(1.,.12,u.y)*smoothstep(0.,.03,u.y)*smoothstep(.05,.6,face)*smoothstep(1.5,9.,d)*smoothstep(1.,.8,u.y); gl_FragColor=vec4(c*a*level*(.16+flash*.5),1.); }' }));
+    vertexShader: 'attribute vec3 color; varying vec3 c, w, n; varying vec2 u; void main(){ c=color; n=normal; u=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+    fragmentShader: 'varying vec3 c, w, n; varying vec2 u; uniform float time, flash, level; void main(){ vec3 v=w-cameraPosition; float x=clamp(u.x,0.,1.), y=clamp(u.y,0.,1.), d=max(length(v),.01), face=abs(dot(n,v/d)); float s=.86+.14*sin(x*17.+sin(x*31.)*1.1+time*.08); float a=pow(max(0.,sin(x*3.14159)),1.7)*s*mix(1.,.12,y)*smoothstep(0.,.06,y)*smoothstep(.05,.6,face)*smoothstep(1.5,9.,d)*(1.-smoothstep(.8,1.,y)); gl_FragColor=vec4(c*a*level*(.16+flash*.5),1.); }' }));
   m.renderOrder = 2; m.frustumCulled = false; return m;
 }
