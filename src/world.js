@@ -10,7 +10,7 @@ import { ashlar } from './masonry.js';
 import { glassTexture } from './glass.js';
 
 const SKY = /* glsl */`
-  varying vec3 d; uniform float time; uniform float flash; uniform vec3 flashDir; uniform float env;
+  varying vec3 d; uniform float time; uniform float flash; uniform vec3 flashDir; uniform float env; uniform float dawn;
   float h(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
     return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
@@ -29,6 +29,7 @@ const SKY = /* glsl */`
     // jagged ruins on the skyline, sunk in haze
     float an=atan(v.x,v.z)*9.; float a0=floor(an*2.3), sk=.02+.07*n(vec3(an*.5,0.,1.))+.07*pow(n(vec3(an*1.7,4.,1.)),3.)+.10*step(.80,h(vec3(a0,3.,7.)))*(.4+.6*h(vec3(a0,1.,2.)))*smoothstep(.5,.0,abs(fract(an*2.3)-.5)); if(env<.5) col=mix(col,col*.38,smoothstep(.004,-.004,v.y-sk)*smoothstep(-.02,.10,v.y+.02));
     if(v.y<0.) col*=mix(1.,.55,smoothstep(0.,-.35,v.y));
+    if(dawn>0.){ float up=clamp(v.y,0.,1.); vec3 day=mix(vec3(1.35,.62,.26),vec3(.30,.42,.72),smoothstep(0.,.75,up)); day=mix(day,vec3(1.25,.80,.52),c*.65*(1.-up*.4)); col=mix(col,day*(.85+.3*c),dawn*(1.-env)); }
     // soft boxes that only the reflections see
     if(env>.5){ col*=1.6;
       col+=smoothstep(.80,.97,dot(v,normalize(vec3(-.25,.75,.75))))*vec3(1.,.93,.84)*7.;
@@ -79,7 +80,8 @@ function stoneTextures(size = 1024) {
 
 export class World {
   constructor(scene, renderer) {
-    this.uniforms = { time: { value: 0 }, flash: { value: 0 }, flashDir: { value: new THREE.Vector3(-0.3, 0.4, -0.8).normalize() }, env: { value: 0 } };
+    this.uniforms = { time: { value: 0 }, flash: { value: 0 }, flashDir: { value: new THREE.Vector3(-0.3, 0.4, -0.8).normalize() }, env: { value: 0 }, dawn: { value: 0 } };
+    this.day = 0;                                                         // 1 when the sun is to rise, at the end of the game
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: SKY });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), skyMat); this.sky.renderOrder = 1; this.sky.frustumCulled = false;      // drawn after the stone, so only the pixels that show it are paid for
     // image based light from the same sky, plus soft boxes
@@ -91,7 +93,7 @@ export class World {
     const stone = stoneTextures();
     const uvScale = (t, s) => { const c = t.clone(); c.repeat.set(s, s); c.needsUpdate = true; return c; };
     this.stone = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
-    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
+    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, dawn: this.uniforms.dawn, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
     this.panes = shared.panes; this.rose = shared.rose;                  // rose: how brightly the yard's great window shines
     // where the fight takes place, for whoever puts the enemies in
     this.ceiling = 22; this.hang = GALLERY.hang; this.starts = { gallery: [0, -302], crypt: [0, -203], yard: [0, -106], hall: [0, 0] };
@@ -157,6 +159,8 @@ export class World {
     this.sky.position.copy(camera.position); for (const l of Object.values(this.levels)) l.px.value = this.px.value; for (const d of Object.values(this.exits)) d.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
     this.mid = { gallery: -258, crypt: -150, yard: -50, hall: 50 }[this.level];
+    const sun = this.uniforms.dawn; sun.value = sun.value < this.day ? Math.min(this.day, sun.value + dt / 4.5) : Math.max(this.day, sun.value - dt / 2);
+    if (this.day) this.next = t + 3;                                       // the storm is over
     if (t > this.next) {
       const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 70, 20, this.mid + Math.sin(a) * 70);        // outside the walls: seen through the broken roof and transept, and lighting the windows
       this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.set(Math.cos(a) * 52, 40, Math.sin(a) * 52).normalize(); this.next = t + 2 + Math.random() * 5;

@@ -60,7 +60,7 @@ const LIGHT = /* glsl */`
     c+=smoothstep(70.,92.,p.z)*vec3(.16,.10,.26);
     return c*(1.+flash*1.5)+flash*vec3(.05,.12,.24);
   }`;
-const SHADE = 'vec3 lit=hall(wp,N)+candles(wp,N); float facing=dot(N,moonDir); if(facing>0.) lit+=moon(wp)*facing*(1.15+flash*1.6);';
+const SHADE = 'vec3 lit=hall(wp,N)+candles(wp,N); float facing=dot(N,moonDir); if(facing>0.) lit+=moon(wp)*facing*(1.15+flash*1.6)*mix(vec3(1.),vec3(3.2,1.75,.75),dawn); lit+=dawn*(lit*.35+vec3(.16,.095,.045));';
 const FLOOR = /* glsl */`
         // a worn carpet up the nave, and an inlaid star where the boss is fought
         float worn=n2(wp.xz*3.)*.35+n2(wp.xz*11.)*.2, cx=abs(wp.x)+worn*.22, inNave=step(-13.,wp.z)*smoothstep(43.,42.,wp.z+worn*3.); float rug=smoothstep(2.62,2.56,cx)*inNave*step(.13,worn);
