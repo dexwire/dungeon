@@ -10,6 +10,7 @@ import { Hero, TUNE } from './hero.js';
 import { Lightning } from './lightning.js';
 import { Effects } from './effects.js';
 import { Gargoyle, FOE } from './gargoyle.js';
+import { Audio } from './audio.js';
 
 const q = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
@@ -34,6 +35,7 @@ const world = new World(scene, renderer, low);
 const bolts = new Lightning(scene);
 const fx = new Effects(scene, bolts);
 const input = new Input(canvas);
+const audio = new Audio();
 
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, target);
@@ -61,10 +63,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Ground: blast off, hold for purple. Air: glide'], ['X', 'Dash with the stick'], ['B', 'Swoop smash, in the air'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Ground: blast off, hold for purple. Air: glide'], ['□', 'Dash with the stick'], ['○', 'Swoop smash, in the air'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['Options', 'Hide help']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Ground: blast off, hold for purple. Air: glide'], ['Y', 'Dash with the stick'], ['A', 'Swoop smash, in the air'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['T', 'Ground: blast off, hold for purple. Air: glide'], ['Q', 'Dash'], ['E', 'Swoop smash, in the air'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Ground: blast off, hold for purple. Air: glide'], ['X', 'Dash with the stick'], ['B', 'Swoop smash, in the air'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Ground: blast off, hold for purple. Air: glide'], ['□', 'Dash with the stick'], ['○', 'Swoop smash, in the air'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Ground: blast off, hold for purple. Air: glide'], ['Y', 'Dash with the stick'], ['A', 'Swoop smash, in the air'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['T', 'Ground: blast off, hold for purple. Air: glide'], ['Q', 'Dash'], ['E', 'Swoop smash, in the air'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
 };
 const hints = $('#hints');
 function showHints(device, name = '') {
@@ -76,6 +78,12 @@ function showHints(device, name = '') {
 input.onDevice = showHints;
 for (const b of document.querySelectorAll('#touch button')) b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); input.trigger(b.dataset.act); });
 for (const b of document.querySelectorAll('#touch button')) for (const e of ['pointerup', 'pointercancel']) b.addEventListener(e, () => input.release(b.dataset.act));
+
+// ---------------------------------------------------------------- volume
+const speaker = $('#sound');
+audio.onChange = (v) => { speaker.dataset.level = v; speaker.setAttribute('aria-pressed', v === 0); speaker.querySelectorAll('i').forEach((b, i) => b.classList.toggle('on', i < v)); };
+audio.onChange(audio.level); speaker.hidden = !audio.ac;
+speaker.addEventListener('click', () => { audio.mute(); speaker.blur(); });      // keep Space for jumping
 
 // ---------------------------------------------------------------- third-person camera
 const cam = { yaw: Math.PI, pitch: 0.10, dist: 6.4, look: new THREE.Vector3(0, 1.5, 0), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
@@ -153,6 +161,8 @@ function updateHud(hero) {
 function step(hero, dt) {
   time += dt;
   input.update(dt);
+  if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
+  $('#wake').hidden = !audio.padWake(input.padDown, dt);
   if (hero.down) { if (hero.down.t > 3) { hero.revive(); foe?.reset(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
@@ -184,6 +194,7 @@ function step(hero, dt) {
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
   updateHud(hero);
   fx.update(dt, camera, world.solids);
+  audio.follow(hero, foe, fx, world, camera);
   if (hero.smashed) input.rumble(1, 1, 450);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -206,7 +217,7 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   const ready = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone).then(async (g) => {
     await renderer.compileAsync(g.group, camera, scene); scene.add(g.group); fx.targets.push(g.target); world.solids.push(g.solid); foe = g;
   }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, get foe() { return foe; }, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  if (debug) window.game = { ready, audio, get foe() { return foe; }, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));
