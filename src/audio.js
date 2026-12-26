@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { renderAll, hall } from './sounds.js';
 
 // the score is three layers of one piece, always playing together: loudness of each
-const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64 * 60 / 66, PAD = 0.25;
+const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25;
 // how each small enemy sounds next to the big gargoyle: pitch, loudness and any sounds of its own
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
-  lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
+  lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
 };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -125,10 +125,12 @@ export class Audio {
     }
     if (s === 'swipe' && f.st >= 0.30 * dur(f.clip) && (fresh || w.st < 0.30 * dur(f.clip))) say('swipe');
     if (s === 'wake' && let_go && !as.wake) say('roar', { wet: 0.6 });
-    if (s === 'pounce' && let_go) this.play('swipe', p, { gain: 1.1, rate: 0.85 });      // leaves the ground
+    if (s === 'taunt' && let_go) say('roar', { gain: 0.8, wet: 0.6 });
+    if ((s === 'pounce' || s === 'hop') && let_go) this.play('swipe', p, { gain: s === 'hop' ? 0.6 : 1.1, rate: 0.85 });      // leaves the ground
+    if (s !== 'hop' && w.state === 'hop' && f.awake) say('stomp', { gain: 1.3 });
     if (s === 'slam' && let_go) say('slam', { wet: 0.5 });
     if (f.awake) {
-      if (s === 'stalk' && f.speed > 0.4 && passed(w.walk, walk, FOE_STEP)) say('stomp', { gap: 0.2 });
+      if (s === 'stalk' && Math.max(f.speed, Math.abs(f.slide ?? 0)) > 0.4 && passed(w.walk, walk, FOE_STEP)) say('stomp', { gap: 0.2 });
       if (['fly', 'aim'].includes(s) && passed(w.fly, fly, DOWNBEAT, 1)) say('wing');
     }
     if (hp < w.hp) say('chip', { gap: 0.08 });
@@ -136,7 +138,7 @@ export class Audio {
     Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, hp });
   }
 
-  /** Organ and a far choir while exploring, strings and drums in any fight, and everything for the boss. */
+  /** A quiet organ while exploring, running pipes and drums in any fight, and the full organ for the boss. */
   _music(h, f, guards) {
     if (!this.scored) return; const t = h.t; if (f?.awake) this.bossUp = t; if (f?.awake || guards.some((g) => g.awake)) this.fightUp = t; if (h.down) this.bossUp = this.fightUp = 0;
     const boss = !h.down && (f?.awake || (this.bossUp && t - this.bossUp < 1.5)), fight = !h.down && this.fightUp && t - this.fightUp < 3, mood = h.down ? 'down' : boss ? 'boss' : fight ? 'fight' : 'calm';
