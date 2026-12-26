@@ -4,13 +4,13 @@ import { Lion, LION } from './guards.js';
 
 /** The half-boss of the crypt: a guardian lion as tall as a gate, in plain grey stone with jade fire inside. */
 export const GREAT = {
-  ...LION, boss: true, hp: 30, scale: 2.6, ledge: 1.0, plinth: 4.6, size: 1.5, wakeRange: 15, near: 4.3, body: 1.75, tall: 2.9,
-  tint: [0.50, 0.50, 0.53], dead: '1.10, 1.10, 1.13', plain: 0.94, edge: 0.4, heat: [0.08, 0.75, 0.42], fx: 'bile', color: 0x3b3d42, rubble: 120, dust: 1.7, poise: 8, gone: 16,
+  ...LION, boss: true, hp: 50, pace: 0.8, scale: 2.6, ledge: 1.0, plinth: 4.6, size: 1.5, wakeRange: 15, near: 4.3, body: 1.75, tall: 2.9,
+  tint: [0.50, 0.50, 0.53], dead: '1.10, 1.10, 1.13', plain: 0.94, edge: 0.4, heat: [0.08, 0.75, 0.42], fx: 'bile', smoke: [[0.28, 0.27, 0.29], [0.19, 0.19, 0.21], [0.22, 0.29, 0.26]], end: 0.9, dust: 1.7, poise: 8, gone: 16,
   roam: 15.6,                                                          // how far he goes from his plinth: he keeps to his den
   walk: 2.3, run: 6, turn: 3, hop: 4, dodge: 0.12,
-  swipe: { damage: 11, reach: 4.7, arc: 0.8, from: 4.7 }, swat: { damage: 10, reach: 4.6, arc: 1.5 },
-  stomp: { damage: 18, radius: 3.2 }, wave: { damage: 11, speed: 9.5, far: 13, leap: 7 },      // jump over the wave, or leave the ground some other way
-  pounce: { damage: 15, reach: 2.5, from: [6, 13], air: 0.85 }, charge: { damage: 17, speed: 12.5, time: 1.5, reach: 1.9 }, spit: { damage: 9, radius: 1.2, speed: 11.5, count: 3 },
+  swipe: { damage: 13, reach: 4.7, arc: 0.8, from: 4.7 }, swat: { damage: 12, reach: 4.6, arc: 1.5 },
+  stomp: { damage: 21, radius: 3.2 }, wave: { damage: 13, speed: 10, far: 13, leap: 7 },      // jump over the wave, or leave the ground some other way
+  pounce: { damage: 18, reach: 2.5, from: [6, 13], air: 0.85, high: 7.5 }, charge: { damage: 20, speed: 13, time: 1.5, reach: 1.9 }, spit: { damage: 10, radius: 1.2, speed: 12, count: 3 }, roar: { damage: 8, half: 0.55, speed: 16, far: 24, rest: 5 },
 };
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -39,7 +39,6 @@ export class StoneLion extends Lion {
   get entering() { return this.intro; }
   /** Beaten, and broken to pieces. */
   get beaten() { return this.state === 'gone'; }
-  get fierce() { return this.target.hp < this.c.hp / 2; }
 
   /** The small ones are down: he breaks loose. */
   rise() { if (this.risen) return; this.risen = this.intro = true; this.shown = 0; this.seal(false); this._go('stir'); }
@@ -48,7 +47,7 @@ export class StoneLion extends Lion {
   /** After the owl falls: back on his plinth, whole again, and awake as soon as the owl comes near. */
   retry() { if (!this.risen || this.beaten || this.state === 'dead') return; this._still(); this.reset(); }
   /** Off the board without a fight. */
-  clear() { this._still(); this.risen = true; this.target.dead = 1e9; this.target.awake = false; this.root.visible = this.rubble.visible = false; this._go('gone', null); }
+  clear() { this._still(); this.risen = true; this.target.dead = 1e9; this.target.awake = false; this.root.visible = false; this._go('gone', null); }
   _still() { this.intro = false; this.waves.length = 0; for (const m of this.rings) m.visible = false; }
 
   /** Where the camera should be during his entrance: how much it counts (0..1), where it stands and what it looks at. */
@@ -73,13 +72,14 @@ export class StoneLion extends Lion {
     if (this.held && this.awake) { p.x = x + a / l * R; p.z = z + b / l * R; }
   }
 
-  _stalk(wait) { super._stalk(wait * (this.fierce ? 0.6 : 1)); }
-
-  _pick(flat, low) {
+  _pick(flat, low, high) {
     const r = Math.random(), was = this.plan;
     if (this.out) return (this.plan = 'spit');                            // he does not follow an owl out of the den
-    let n = !low ? 'spit' : flat < this.c.swipe.from ? (r < 0.36 ? 'Swat' : r < 0.70 ? 'Bite' : 'slam') : flat < 6 ? (r < 0.5 ? 'slam' : 'close') : flat < this.c.pounce.from[1] ? (r < 0.40 ? 'charge' : r < 0.72 ? 'pounce' : r < 0.88 ? 'slam' : 'spit') : r < 0.7 ? 'charge' : 'spit';
-    if (n === was && low) n = flat < this.c.swipe.from ? (n === 'slam' ? 'Bite' : 'slam') : n === 'charge' ? 'pounce' : 'charge';      // never the same thing twice running
+    if (!low) {                                                           // up at him if he is within reach, or down with him
+      const can = [high < this.c.pounce.high && flat < this.c.pounce.from[1] && 'pounce', this.hoarse < 0 && flat < this.c.roar.far * 0.8 && 'roar', 'spit'].filter((k) => k && k !== was); return (this.plan = can.length > 1 && r < 0.45 ? can[1] : can[0] ?? 'spit');
+    }
+    let n = flat < this.c.swipe.from ? (r < 0.36 ? 'Swat' : r < 0.70 ? 'Bite' : 'slam') : flat < 6 ? (r < 0.5 ? 'slam' : 'close') : flat < this.c.pounce.from[1] ? (r < 0.40 ? 'charge' : r < 0.72 ? 'pounce' : r < 0.88 ? 'slam' : 'spit') : r < 0.7 ? 'charge' : 'spit';
+    if (n === was) n = flat < this.c.swipe.from ? (n === 'slam' ? 'Bite' : 'slam') : n === 'charge' ? 'pounce' : 'charge';      // never the same thing twice running
     return (this.plan = n);
   }
 
@@ -90,14 +90,14 @@ export class StoneLion extends Lion {
       this.rattle = 0.5 + this.st; if (Math.random() < 0.5) this._dust(fx, 3); fx.kick = Math.max(fx.kick, 0.12 + 0.12 * this.st); if (this.st > STIR) this._go('wake', 'Wake', 0.1); return [0, 0];
     }
     if (s === 'stalk') {
-      this.think -= dt; const low = h.y < 3; if (!alive) { this._clip('Idle'); return [c.turn, 0]; }
-      if (this.intro) { this.intro = false; this.think = 0.4; }
+      this.think -= dt; const low = h.y < 3; if (this.intro) { this.intro = false; this.think = 0.4; }      // first of all: while his entrance lasts nobody is there to fight
+      if (!alive) { this._clip('Idle'); return [c.turn, 0]; }
       if (this._fidget(dt, fx, flat, off, false)) return [c.turn, 0];
-      if (this.think < 0 && flat < 4.6 && Math.abs(off) > 1.5) { this.plan = 'slam'; this._go('slam', 'Stomp', 0.15); return [2, 0]; }      // someone at his tail
-      if (this.think < 0 && Math.abs(off) < 0.6) {
-        const n = this._pick(flat, low);
+      if (this.think < 0 && low && flat < 4.6 && Math.abs(off) > 1.5) { this.plan = 'slam'; this._go('slam', 'Stomp', 0.15); return [2, 0]; }      // someone at his tail
+      if (this.think < 0 && (Math.abs(off) < 0.6 || (!low && flat < 2.5))) {
+        const n = this._pick(flat, low, h.y);
         if (n === 'Bite' || n === 'Swat') this._go('swipe', n, 0.14); else if (n === 'slam') this._go('slam', 'Stomp', 0.16); else if (n === 'pounce') this._go('pounce', 'Pounce', 0.16);
-        else if (n === 'charge') { this.runs = this.fierce ? 1 : 0; this._go('paw', 'Paw', 0.2); } else if (n === 'spit') { this.spat = 0; this._go('spit', 'Taunt', 0.16); } else this.think = 0.5;
+        else if (n === 'charge') { this.runs = this.fierce ? 1 : 0; this._go('paw', 'Paw', 0.2); } else if (n === 'roar') this._go('roar', 'Taunt', 0.16); else if (n === 'spit') { this.spat = 0; this._go('spit', 'Taunt', 0.16); } else this.think = 0.5;
         return [c.turn, 0];
       }
       // prowls around the owl, a few strides off, first one way and then the other

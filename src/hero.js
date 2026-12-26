@@ -113,6 +113,12 @@ export class Hero {
     return true;
   }
 
+  /** Knocked off the wing: he drops to the floor and cannot spread his wings again before he is down. A dash still works. Returns whether he was in the air. */
+  plummet() {
+    if (this.grounded || this.down) return false;
+    this._unswoop(); this.launch = this.dash = null; this.flying = this.gliding = false; this.noFly = this.felled = true; this.vy = Math.min(this.vy, -5); return true;
+  }
+
   /** Calls off a swoop that is still charging, and hovers on. */
   _unswoop() { if (this.swoop && !this.swoop.let) { this.swoop = null; return true; } return false; }
 
@@ -150,7 +156,7 @@ export class Hero {
   }
 
   /** Drops whatever he is in the middle of: attacks, dashes, dives and charges. */
-  halt() { this.launch = this.launched = this.dash = this.swoop = this.burst = null; this.fused = false; this.dashCool = 0; this.flying = this.gliding = this.backing = false; for (const a of Object.values(this.aim)) { a.held = a.pending = a.fire = false; a.draw = a.w = 0; a.idle = 9; } }
+  halt() { this.felled = false; this.launch = this.launched = this.dash = this.swoop = this.burst = null; this.fused = false; this.dashCool = 0; this.flying = this.gliding = this.backing = false; for (const a of Object.values(this.aim)) { a.held = a.pending = a.fire = false; a.draw = a.w = 0; a.idle = 9; } }
 
   /** Stands up, healed, at [x, z]. */
   revive([x, z]) {
@@ -159,6 +165,7 @@ export class Hero {
 
   // ---------------------------------------------------------------- commands
   jump() {
+    if (this.felled && !this.grounded) return 'drop';
     if (this._unswoop()) return 'fly'; if (this.swoop || (this.launch?.let && !this.launch.fired)) return 'jump'; if (!this.launch?.fired) this.launch = null;
     const dbl = this.t - this.lastTap < TUNE.doubleTap; this.lastTap = this.t; this.jumpHeld = 0; this.noFly = false;
     if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 0; this.flapT = 0.12; return 'jump'; }
@@ -176,7 +183,7 @@ export class Hero {
 
   /** Glide on or off in the air; off returns to hovering. */
   toggleGlide() {
-    if (this.swoop || this.grounded) return;
+    if (this.swoop || this.grounded || this.felled) return;
     this.launch = null; this.gliding = !this.gliding; this.flying = !this.gliding;
   }
 
@@ -193,7 +200,7 @@ export class Hero {
 
   /** Dive from the air into a ground smash. A tap goes at once; held, he hovers and charges until the button is let go. */
   startSwoop() {
-    if (this.grounded || this.swoop || !this._ready('dive')) return false;
+    if (this.grounded || this.swoop || this.felled || !this._ready('dive')) return false;
     this.early = {}; this.swoop = { t: 0, real: 0, power: 0, let: false, hit: false }; for (const a of Object.values(this.aim)) a.held = a.pending = false;
     this.flying = true; this.gliding = false; this.dash = null; this.burst = null; this.launch = null; this.vy = Math.max(this.vy, 1.5); return true;
   }
@@ -282,7 +289,7 @@ export class Hero {
       else this.vy -= TUNE.gravity * (this.dash ? 0.35 : charging ? 0.45 : this.vy < 0 ? 0.92 : 1) * dt;
       if (p.y > TUNE.ceiling) this.vy = Math.min(this.vy, 0);
       this.vy = Math.max(this.vy, this.swoop ? -TUNE.swoopFall : -13); p.y += this.vy * dt;
-      if (p.y <= 0) { p.y = 0; if (this.swoop) { this.swoop.hit = true; this.smashed = sw.power === 1 ? 'both' : 'small'; this.swoop.t = 0; this.speed = 0; } else if (this.vy < -3) { this.landT = 0; this.landed = Math.min(1, -this.vy / 9); } this.vy = 0; this.grounded = true; this.gliding = this.flying = false; }
+      if (p.y <= 0) { p.y = 0; if (this.swoop) { this.swoop.hit = true; this.smashed = sw.power === 1 ? 'both' : 'small'; this.swoop.t = 0; this.speed = 0; } else if (this.vy < -3) { this.landT = 0; this.landed = Math.min(1, -this.vy / 9); } this.vy = 0; this.grounded = true; this.gliding = this.flying = this.felled = false; }
     }
     // half stick walks, the rest of the travel opens up into a run
     const z = TUNE.walkZone; let want = mag < z ? (mag / z) * WALK : WALK + (mag - z) / (1 - z) * (RUN - WALK);

@@ -9,14 +9,14 @@ import { flameMesh } from './glow.js';
  * When the owl comes near it shakes, falls, unfolds and gives chase. It is built by code and has no animation clips: the legs plant their own feet.
  */
 const SMALL = {
-  boss: false, hp: 5, scale: 0.80, size: 0.55, wakeRange: 8.5, near: 1.7, body: 0.75, tall: 1.1, poise: 3, rubble: 40, dust: 0.45, gone: 14, color: 0x8a6424, fx: 'fire',
+  boss: false, hp: 6, pace: 0.85, scale: 0.80, size: 0.55, wakeRange: 8.5, near: 1.7, body: 0.75, tall: 1.1, poise: 3, dust: 0.45, smoke: [[0.44, 0.33, 0.20], [0.34, 0.27, 0.22], [0.52, 0.42, 0.28]], end: 0.35, gone: 14, fx: 'fire',
   tint: [1, 1, 1], dead: '0.80, 0.62, 0.40', edge: 0.35, heat: [0.9, 0.4, 0.1], gait: {}, ledge: 0, dodge: 0.3, hop: 2.2,
-  walk: 2.2, run: 4.6, turn: 6, crush: { damage: 9, radius: 1.5 },        // crush: standing under one as it lands
-  swipe: { damage: 6, reach: 2.2, arc: 0.9, from: 2.2 }, pounce: { damage: 9, reach: 1.1, from: [2.8, 6], air: 0.5 },
-  spit: { damage: 7, radius: 1.1, speed: 11, count: 1, from: [2.8, 14], rest: 2.4 },      // rest: seconds before it can spit again, or a little more
+  walk: 2.2, run: 4.6, turn: 6, crush: { damage: 10, radius: 1.5 },        // crush: standing under one as it lands
+  swipe: { damage: 7, reach: 2.2, arc: 0.9, from: 2.2 }, pounce: { damage: 10, reach: 1.1, from: [2.8, 6], air: 0.5 },
+  spit: { damage: 8, radius: 1.1, speed: 11, count: 1, from: [2.8, 14], rest: 2.4 },      // rest: seconds before it can spit again, or a little more
 };
 /** The big ones do not leap. They haul themselves back up on a thread, glide over the owl and drop: leave the glowing ring. */
-const LARGE = { ...SMALL, hp: 14, scale: 1.25, size: 0.8, wakeRange: 10, near: 2.4, body: 1.1, tall: 1.6, poise: 5, rubble: 64, dust: 0.8, dodge: 0.1, walk: 2, run: 4.2, turn: 4.5, crush: { damage: 14, radius: 2.3 }, swipe: { damage: 10, reach: 3.2, arc: 0.9, from: 3.1 }, pounce: null, spit: { damage: 8, radius: 1.3, speed: 11.5, count: 3, from: [3.2, 16], rest: 3.2 }, web: { from: 11, high: 6.4, glide: 5.4, time: 1.5, warn: 0.5 } };
+const LARGE = { ...SMALL, hp: 17, scale: 1.25, size: 0.8, wakeRange: 10, near: 2.4, body: 1.1, tall: 1.6, poise: 5, dust: 0.8, dodge: 0.1, walk: 2, run: 4.2, turn: 4.5, crush: { damage: 16, radius: 2.3 }, swipe: { damage: 12, reach: 3.2, arc: 0.9, from: 3.1 }, pounce: null, spit: { damage: 9, radius: 1.3, speed: 11.5, count: 3, from: [3.2, 16], rest: 3.2 }, web: { from: 11, high: 6.4, glide: 5.4, time: 1.5, warn: 0.5 } };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rand = (a = 1) => (Math.random() * 2 - 1) * a;
@@ -151,8 +151,8 @@ export class Spider extends Gargoyle {
     if (s === 'fall') { this.open = Math.min(1, this.open + 2 * dt); this.vel.y -= G * dt; if (p.y <= 0.02) { this._dust(fx, 20); this.vel.set(0, 0, 0); this._plant(); this._go('land', 'Land'); } return [0, 0]; }
     if (s === 'land') { this.open = Math.min(1, this.open + 3 * dt); if (this.st > D.Land && this.open === 1) this._stalk(0.8 + Math.random()); return [0, 0]; }
     if (s === 'dead') {
-      if (p.y > 0) { this.vel.x = this.vel.z = 0; this.vel.y -= G * dt; p.y = Math.max(0, p.y + this.vel.y * dt); } this.curl = smoothstep(this.st, 0, 0.55); this.lit = 1 - smoothstep(this.st, 0.1, 0.9);
-      if (!this.cracked && this.st > 1.05 && p.y === 0) { this.cracked = true; this._shatter(fx); this._go('gone', null); } return [0, 0];
+      if (p.y > 0) { this.vel.x = this.vel.z = 0; this.vel.y -= G * dt; p.y = Math.max(0, p.y + this.vel.y * dt); } this.curl = smoothstep(this.st, 0, 0.32); this.lit = 1 - smoothstep(this.st, 0.05, 0.35);
+      if (this.st > c.end && p.y === 0) { this._poof(fx); this._go('gone', null); } return [0, 0];
     }
     return super._act(dt, o);                                             // hopping, showing off, being hurt and lying in pieces are the same as the others'
   }

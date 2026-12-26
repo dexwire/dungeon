@@ -294,7 +294,7 @@ function step(hero, dt) {
 }
 
 /** The owl as his enemies see him. While a scene plays they take him for beaten: they stop, nothing they do can hurt him, and what they have thrown is gone. For a moment afterwards they still cannot hurt him. */
-const SAFE = { hurt: { value: () => false }, afflict: { value: () => {} } }, SHELTER = 0.8;
+const SAFE = { hurt: { value: () => false }, afflict: { value: () => {} }, plummet: { value: () => false } }, SHELTER = 0.8;
 let shelter = 0;
 function asPrey(hero, dt) {
   shelter = scenes.on ? SHELTER : Math.max(0, shelter - dt); if (!shelter) return hero;

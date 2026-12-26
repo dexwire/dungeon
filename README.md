@@ -106,15 +106,15 @@ A short camera scene plays as each level begins and as each boss appears, once a
 
 ## The smaller enemies
 
-Eight small statues stand in the crypt in two groups. Twelve stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
+Eight small statues stand in the crypt in two groups. Twelve stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most three attack at the same time. A beaten enemy of any kind goes up in a puff of smoke (`src/poof.js`).
 
 | Enemy | Health | What it does |
 | --- | --- | --- |
-| Guardian lion | 6 | Stays on the ground. Gallops in, circles, bites (8), and pounces from up to 7 m (11): dash aside or fly |
-| Small gargoyle | 5 | Swipes on the ground (7) and dives from the air (9) |
-| Middle-sized lion | 14 | As the small one, with more reach: bite 12, pounce 15 from up to 8 m |
-| Middle-sized gargoyle | 12 | Swipes (10), dives (13), and spits green fire from the air (9) |
-| Glass knight, two in the cathedral | 11 | The ghost's little brothers. They step out of the last two aisle windows when the rest are down, or once the owl is past them: sword (8), charge (11), three splinters (5 each). Numbers are in `SQUIRE` in `src/ghost.js` |
+| Guardian lion | 8 | Gallops in, circles, bites (9), and pounces from up to 7 m (12): dash aside. It can leap about 3.5 m up at an owl on the wing. One that flies higher, up to 10 m off, it roars at (4) |
+| Small gargoyle | 6 | Swipes on the ground (8) and dives from the air (11) |
+| Middle-sized lion | 17 | As the small one, with more reach: bite 14, pounce 17 from up to 8 m and 4.5 m up, roar 6 |
+| Middle-sized gargoyle | 15 | Swipes (12), dives (15), and spits green fire from the air (10) |
+| Glass knight, two in the cathedral | 13 | The ghost's little brothers. They step out of the last two aisle windows when the rest are down, or once the owl is past them: sword (9), charge (12), three splinters (6 each). Numbers are in `SQUIRE` in `src/ghost.js` |
 
 The big gargoyle cannot be hurt or woken until all of them in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those twelve and the glass knights.
 
@@ -122,23 +122,28 @@ The ten chandelier spiders of the first level hang from the vault until the owl 
 
 | Spider | Health | What it does |
 | --- | --- | --- |
-| Small, eight of them | 5 | Lands on whoever is below (9), stabs with its front legs (6), leaps from up to 6 m after its candles flare (9). Spits a ball of fire from up to 14 m (7), also at an owl in the air |
-| Large, two of them | 14 | Lands on whoever is below (14) and stabs (10). Climbs back up on a thread, follows the owl and drops (14): leave the glowing ring, then strike while it gets up. Spits three balls of fire in a fan (8 each) |
+| Small, eight of them | 6 | Lands on whoever is below (10), stabs with its front legs (7), leaps from up to 6 m after its candles flare (10). Spits a ball of fire from up to 14 m (8), also at an owl in the air |
+| Large, two of them | 17 | Lands on whoever is below (16) and stabs (12). Climbs back up on a thread, follows the owl and drops (16): leave the glowing ring, then strike while it gets up. Spits three balls of fire in a fan (9 each) |
 
 They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and have no animation clips: each leg places its own foot. At most two spit at the same time, and tables and columns stop the fire. When one dies its candles go out, and the hall grows darker.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 
+## The lions' roar
+
+Every lion, large or small, can roar an owl out of the air. It breathes in for most of a second, with dust drawn into its jaws, and then rings of sound run out in a cone. An owl hit in flight drops to the floor and cannot fly, glide or swoop until he lands. To dodge it, dash as the rings arrive, leave the cone, or put a pillar in between. Each lion then needs six seconds or more before the next one. The numbers are under `roar` in `src/guards.js` and `src/stonelion.js`.
+
 ## The stone lion
 
-The half-boss of the level before the yard: a guardian lion in grey stone, over three metres tall on his feet, with jade fire inside. He sits on his plinth until that level's guardians are down, then breaks loose, roars and leaps to the floor. If the owl falls he goes back to his plinth, whole again, and wakes when the owl comes near. He never leaves his den, but spits fire at an owl who does. 30 health; below half he is quicker, stamps twice as many waves and charges twice.
+The half-boss of the level before the yard: a guardian lion in grey stone, over three metres tall on his feet, with jade fire inside. He sits on his plinth until that level's guardians are down, then breaks loose, roars and leaps to the floor. If the owl falls he goes back to his plinth, whole again, and wakes when the owl comes near. He never leaves his den, but spits fire at an owl who does. 50 health; below half he is quicker, stamps twice as many waves and charges twice.
 
 | His move | Answer |
 |---|---|
-| Bite (11) and a wide sweep of the paw (10) | Dash, or stay further off |
-| Rears up and stamps (18 beneath his paws), sending a green wave through the floor (11) | Jump over the wave |
-| Leaps from up to 13 m (15), with a smaller wave as he lands | Dash aside, then jump |
-| Scrapes the floor, then charges in a straight line (17) | Step aside. If he runs into a wall he is dazed for over two seconds and takes half as much damage again |
+| Bite (13) and a wide sweep of the paw (12) | Dash, or stay further off |
+| Rears up and stamps (21 beneath his paws), sending a green wave through the floor (13) | Jump over the wave |
+| Leaps from up to 13 m (18), and over 7 m up at a flying owl, with a smaller wave as he lands | Dash aside, then jump |
+| Roars an owl out of the air (8), from up to 19 m | Dash as the rings arrive |
+| Scrapes the floor, then charges in a straight line (20) | Step aside. If he runs into a wall he is dazed for over two seconds and takes half as much damage again |
 | Roars three to five balls of green fire (9 each), mostly at an owl in the air | Keep moving |
 
 He is `src/stonelion.js` (numbers in `GREAT`). The half-bosses are listed by level in `halves` in `src/main.js` and share the same handles: `rise`, `skip`, `retry`, `clear`, `awake`, `entering`, `beaten` and `shot`.
@@ -151,7 +156,7 @@ The yard's half-boss: a floating knight of coloured panes. When the twelve guard
 |---|---|
 | Sword cuts, up to three in a row | Dash, or step back |
 | Charge with the sword, along the line of light on the ground | Dash sideways once the line stops turning |
-| Six splinters of glass, one after another | Dash, or keep moving |
+| Seven splinters of glass, one after another | Dash, or keep moving |
 | A rose of light under the owl, then a shaft from the sky | Leave the circle; flying up does not help |
 
 Below half health he throws more splinters, calls three roses instead of one, and recovers faster. When he breaks, his colours go back to the window. He is built by code when the game starts, so there is no model file; his numbers are in `GHOST` in `src/ghost.js`.
@@ -162,14 +167,14 @@ He sits on a plinth below the apse windows as a statue, and wakes when the small
 
 | His move | Answer |
 |---|---|
-| Claw swipes, one or two in a row | Dash, or step back |
+| Claw swipes, one to three in a row | Dash, or step back |
 | Two-fisted ground slam | Jump or fly over it |
 | Green fire, on the ground or in the air | Dash sideways |
 | Dive from the air, after a short hang | Dash when he stops in the air |
 
 Glass knights join him while the fight lasts. The first steps out of an apse window after 8 seconds, then one every 14, coming faster each time, up to three at once. Beating one keeps the next away for at least 8 seconds, so you can leave them and let them add up, or clear them and have him to yourself for a while. When he falls they break too. The timing is in `RESERVE` in `src/reserve.js`.
 
-Enough damage in a row makes him flinch, or knocks him out of the sky. At zero health he turns to stone and breaks apart, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
+Enough damage in a row makes him flinch, or knocks him out of the sky. Below half health he is quicker, swipes up to three times running and spits three balls of fire at once. At zero health he goes up in smoke, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
 
 ## Sound
 
@@ -184,7 +189,7 @@ Browsers stay silent until the first click, tap or key press, and some do not co
 Any static server works: `python3 -m http.server` and open http://localhost:8000. There is no build step.
 `?quality=low` or `?quality=high` picks the lighter or fuller version. The normal one lies in between: full textures, but softer edges, fewer sparks and somewhat fewer pixels than `high`.
 
-Whatever appears during play has to go through `ready` in `src/warm.js` while the game loads. It builds the shaders and draws the thing once out of sight, hidden parts included (rubble, rings, shadows). Otherwise the browser does that work the first time it is seen, and the game stops for a moment.
+Whatever appears during play has to go through `ready` in `src/warm.js` while the game loads. It builds the shaders and draws the thing once out of sight, hidden parts included (smoke, rings, shadows). Otherwise the browser does that work the first time it is seen, and the game stops for a moment.
 
 ## The hero model
 

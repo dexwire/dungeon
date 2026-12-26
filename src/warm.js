@@ -5,7 +5,7 @@ const SHADE = { skinned: new THREE.MeshDepthMaterial(), scattered: new THREE.Mes
 
 /**
  * Gets things ready to be drawn before they are first seen. A browser builds a shader, and sends a shape or picture to the graphics card, the first time something is drawn,
- * and the game stands still meanwhile: rubble used to do that at the moment an enemy fell apart. Everything that appears during play has to come through here first.
+ * and the game stands still meanwhile: that used to happen at the moment an enemy was beaten. Everything that appears during play has to come through here first.
  */
 export class Warmer {
   /** like: the render target the game is drawn into. Shaders differ between that and the screen, so it has to be one of the same kind. */

@@ -4,12 +4,12 @@ import { YARD } from './yard.js';
 
 /** The half-boss of the yard: a knight of stained glass who steps out of the rose window once the stone guardians are beaten. */
 export const GHOST = {
-  hp: 40, scale: 1.3, size: 1.1, body: 0.95, hover: 0.55, range: 6.2, tone: 0.55, arms: 1.45,              // the distance he likes to keep
-  speed: 5.4, turn: 5, poise: 6,                                        // poise: damage in quick succession that staggers him
-  slash: { damage: 12, reach: 4.7, from: 3.8, close: 2.8, arc: 1.35, wind: 0.68 },
-  lance: { damage: 16, reach: 4.5, aim: 0.9, lock: 0.62, speed: 25, time: 0.5 },
-  volley: { damage: 7, count: 6, wind: 0.75, gap: 0.15, speed: 14 },
-  rose: { damage: 15, radius: 3.2, chase: 0.55, fuse: 1.25 },
+  hp: 60, pace: 0.8, scale: 1.3, size: 1.1, body: 0.95, hover: 0.55, range: 6.2, tone: 0.55, arms: 1.45,              // the distance he likes to keep
+  speed: 5.9, turn: 5.5, poise: 7,                                        // poise: damage in quick succession that staggers him
+  slash: { damage: 14, reach: 4.7, from: 3.8, close: 2.8, arc: 1.35, wind: 0.68 },
+  lance: { damage: 19, reach: 4.5, aim: 0.9, lock: 0.62, speed: 25, time: 0.5 },
+  volley: { damage: 8, count: 7, wind: 0.75, gap: 0.15, speed: 14 },
+  rose: { damage: 17, radius: 3.2, chase: 0.55, fuse: 1.25 },
   wake: 25,                                                             // after a restart he waits before the doors, and sees the owl from this far
 };
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -22,12 +22,13 @@ const WINDOW = v3(0, 21, YARD.front - 0.3), PERCH = v3(0, 18.4, YARD.front - 5),
 const BOUNDS = [-25, 25, -80, YARD.front - 2.2];
 /** The glass knights of the cathedral: half his size, out of the aisle windows, without the halo and with fewer moves. */
 export const SQUIRE = {
-  ...GHOST, boss: false, hp: 11, scale: 0.78, size: 0.7, body: 0.6, hover: 0.45, range: 4.6, tone: 0.7, arms: 1.15, speed: 5, poise: 4,
-  slash: { damage: 8, reach: 2.7, from: 2.2, close: 1.6, arc: 1.25, wind: 0.6 }, lance: { damage: 11, reach: 2.4, aim: 0.95, lock: 0.65, speed: 19, time: 0.45 }, volley: { damage: 5, count: 3, wind: 0.7, gap: 0.2, speed: 12 }, rose: null,
+  ...GHOST, boss: false, hp: 13, scale: 0.78, size: 0.7, body: 0.6, hover: 0.45, range: 4.6, tone: 0.7, arms: 1.15, speed: 5, poise: 4,
+  slash: { damage: 9, reach: 2.7, from: 2.2, close: 1.6, arc: 1.25, wind: 0.6 }, lance: { damage: 12, reach: 2.4, aim: 0.95, lock: 0.65, speed: 19, time: 0.45 }, volley: { damage: 6, count: 3, wind: 0.7, gap: 0.2, speed: 12 }, rose: null,
 };
 // moments of his entrance, in seconds
 const CUE = { shine: 0.7, gather: 1.7, whole: 3.9, fall: 4.8, down: 6.3, end: 7.4 };
 
+const SMOKE = [[0.14, 0.24, 0.66], [0.36, 0.17, 0.66], [0.62, 0.13, 0.20], [0.66, 0.44, 0.16], [0.16, 0.48, 0.50]];      // the colours he goes up in
 const JEWEL = { blue: [[0.03, 0.12, 0.85], [0.05, 0.22, 1.0], [0.02, 0.07, 0.55], [0.08, 0.38, 0.95]], violet: [[0.28, 0.05, 0.85], [0.42, 0.10, 1.0], [0.16, 0.03, 0.55]], ruby: [[0.95, 0.03, 0.08], [0.70, 0.02, 0.10], [1.0, 0.12, 0.08]], amber: [[1.0, 0.50, 0.06], [1.0, 0.68, 0.18], [0.95, 0.34, 0.03]], teal: [[0.02, 0.60, 0.62], [0.04, 0.78, 0.62]], clear: [[0.80, 0.92, 1.0], [0.62, 0.80, 1.0]] };
 let coat = {};                                                          // which colour stands in for which, while a knight is being cut
 const jewel = (k) => { const a = JEWEL[coat[k] ?? k]; return a[Math.floor(seeded() * a.length)]; };
@@ -283,7 +284,7 @@ export class Ghost {
   }
 
   _float(wait) {
-    this._go('float'); this.think = wait * (this.fierce ? 0.65 : 1); this.side = Math.random() < 0.5 ? -1 : 1;
+    this._go('float'); this.think = wait * this.c.pace * (this.fierce ? 0.65 : 1); this.side = Math.random() < 0.5 ? -1 : 1;
     const r = Math.random(), was = this.plan; this.plan = r < 0.34 ? 'slash' : r < 0.58 ? 'aim' : r < 0.80 || !this.c.rose ? 'volley' : 'rose'; if (this.plan === was) this.plan = was === 'slash' ? 'volley' : 'slash';
   }
 
@@ -335,9 +336,9 @@ export class Ghost {
     if (s === 'dead') {
       this.goal = this._v[0].set(0, 0, 0); const u = this.u; this.pose = 'hit';
       if (t < 0.9) { u.shine.value = t * t * 1.6; u.loose.value = Math.max(u.loose.value, 0.25 + 0.6 * t); if (Math.random() < 0.6) this._spark(fx, 4, this.target.pos, 3, 0.05); }
-      else { if (!this.done) { this.done = true; fx.explode('glass', u.heart.value, 2.45 * this.c.scale, this.target.boss, 0); this._spark(fx, this.target.boss ? 160 : 60, this.target.pos, 6, 0.07); fx.kick = Math.max(fx.kick, this.target.boss ? 1.1 : 0.4); u.loose.value = 0; } u.shine.value = damp(u.shine.value, 0.1, 2.5, dt); u.broke.value = t - 0.9; }
+      else { if (!this.done) { this.done = true; fx.explode('glass', u.heart.value, 2.45 * this.c.scale, this.target.boss, 0); this._spark(fx, this.target.boss ? 160 : 60, this.target.pos, 6, 0.07); fx.kick = Math.max(fx.kick, this.target.boss ? 1.1 : 0.4); u.loose.value = 0; fx.puffs.burst(Object.values(this.joint).map((j) => j.getWorldPosition(v3(0, 0, 0))), SMOKE, 1.25 * this.c.scale, fx.rich); this.root.visible = false; } }      // gone in a coloured cloud
       this.rose.value = lerp(0.07, 1, smoothstep(t, 1.0, 2.8)) + 1.6 * smoothstep(t, 1.0, 1.8) * (1 - smoothstep(t, 1.8, 3.6));      // his colours go home to the window
-      if (u.broke.value > 6.5 && !this.shots.length && !this.blooms.length) { this._go('gone'); this.group.visible = false; this.rose.value = 1; }
+      if (t > 4 && !this.shots.length && !this.blooms.length) { this._go('gone'); this.group.visible = false; this.rose.value = 1; }
     }
     return 0;
   }
@@ -433,7 +434,7 @@ export class Squire extends Ghost {
   show() { this.root.visible = this.state !== 'statue' && this.state !== 'gone'; }
 
   reset() {
-    if (!this.home) return; this._heal(); this._go('statue'); this.heading = this.yaw; this.position.copy(this.home); this.target.dead = 1e9; this.u.gather.value = 1; this.pose = 'still'; this._snap(); this.root.visible = false; this.pool.visible = false;
+    if (!this.home) return; this._heal(); this.group.visible = true; this._go('statue'); this.heading = this.yaw; this.position.copy(this.home); this.target.dead = 1e9; this.u.gather.value = 1; this.pose = 'still'; this._snap(); this.root.visible = false; this.pool.visible = false;
   }
 
   update(dt, hero, fx, solids) {
