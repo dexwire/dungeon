@@ -33,6 +33,22 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
+## Stuns, burning and other lasting effects
+
+| From the owl | Does |
+|---|---|
+| Fire (LT, LB, the fire side of a quick launch) | Sets enemies burning: 0.3 damage a second for each stack, up to 5 stacks, until 4 seconds after the last hit. Charged fire leaves 2 stacks |
+| Lightning (RT, RB, the lightning side of a quick launch) | Leaps on to as many as 3 more awake enemies within 5.5 m of each other, with 60% of the damage each time |
+| Purple (charged LT + RT, charged launch, swoop smash, LB + RB) | Stuns for about 2 seconds, and brings fliers down. Bosses and half-bosses are only stunned by LB + RB, for 1 second and at most once in 6 |
+
+| From enemies | Leaves on the owl |
+|---|---|
+| Spiders' fireballs | Burning |
+| Spit from gargoyles and the stone lion, and the gargoyle's slam | Poison |
+| Glass splinters from the ghost and the glass knights | Bleeding |
+
+Each takes 2 health a second and stops the owl healing. From ordinary enemies it wears off after 4 seconds; from a boss or half-boss it stays. LB + RB clears all of it. The numbers are in `src/ailments.js`.
+
 ## The four levels
 
 All are built by code when the game starts; there are no model files for them. Each ends at a pair of doors that swing open when the level is won and shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.

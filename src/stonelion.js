@@ -59,7 +59,7 @@ export class StoneLion extends Lion {
   }
 
   hurt(d, kind) {
-    if (this.intro || !this.risen) return; if (['charge', 'slam'].includes(this.state) || this.guard > 0) this.hurtSum = 0;      // nothing stops him once he has started
+    if (this.intro || !this.risen) return; if (['charge', 'slam'].includes(this.state) || this.guard > 0) this.hurtSum = 0;      // nothing stops him once he has started, short of a stun
     super.hurt(this.state === 'daze' ? d * 1.5 : d, kind); if (this.state === 'hit') this.guard = 4;
   }
 

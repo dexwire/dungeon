@@ -131,7 +131,7 @@ export class Ghost {
   constructor(world, c = GHOST, o = {}) {
     this.c = c; this.world = world; this.rose = o.rose ?? world.rose; this.bounds = o.bounds ?? BOUNDS; this.fire = o.fire ?? null; this.group = new THREE.Group(); this.root = new THREE.Group(); this.root.scale.setScalar(this.c.scale); this.group.add(this.root); this.vel = v3(0, 0, 0); this.t = 0;
     this.u = { time: { value: 0 }, flash: world.uniforms.flash, gather: { value: 1 }, broke: { value: 0 }, loose: { value: 0 }, hurt: { value: 0 }, shine: { value: 0 }, scale: { value: this.c.scale }, source: { value: o.window ?? WINDOW }, along: { value: o.along ?? v3(1, 0, 0) }, span: { value: o.span ?? new THREE.Vector2(6, 6) }, tone: { value: c.tone }, heart: { value: v3(0, 0, 0) }, drift: { value: v3(0, 0, 0) } };
-    this.target = { foe: true, boss: c.boss !== false, glass: true, pos: v3(0, 3, FLOOR.z), size: c.size, hp: this.c.hp, dead: 1e9, awake: false, onHurt: (d) => this.hurt(d) };
+    this.target = { foe: true, boss: c.boss !== false, glass: true, pos: v3(0, 3, FLOOR.z), size: c.size, hp: this.c.hp, dead: 1e9, awake: false, onHurt: (d, kind) => this.hurt(d, kind), onStun: (s) => this.stun(s) };
     this._v = Array.from({ length: 5 }, () => v3(0, 0, 0)); this.shots = []; this.blooms = [];
     coat = o.coat ?? {}; this._body(); coat = {}; this._light(); this.reset();
   }
@@ -227,7 +227,7 @@ export class Ghost {
   }
 
   _heal() {
-    this.target.hp = this.c.hp; this.target.awake = false; this.hurtSum = this.guard = 0; this.vel.set(0, 0, 0); this.heading = Math.PI; this.lean = 0; this.think = 1; this.plan = 'lance'; this.cuts = 0; this.side = 1; this.root.visible = true;
+    this.target.hp = this.c.hp; this.target.awake = false; this.hurtSum = this.guard = this.stunned = 0; this.vel.set(0, 0, 0); this.heading = Math.PI; this.lean = 0; this.think = 1; this.plan = 'lance'; this.cuts = 0; this.side = 1; this.root.visible = true;
     for (const k of ['broke', 'loose', 'hurt', 'shine']) this.u[k].value = 0; for (const s of this.shots) s.m.visible = false; this.shots.length = 0; this.blooms.length = 0; for (const r of this.roses) r.busy = r.disc.visible = r.shaft.visible = false; this.line.visible = this.sweep.visible = false; this.steel.uniforms.flare.value = 0; this.root.rotation.set(0, this.heading, 0);
   }
 
@@ -242,11 +242,19 @@ export class Ghost {
   /** Off the board without a fight. */
   clear() { this._go('gone'); this.group.visible = false; this.rose.value = 1; this.target.dead = 1e9; this.target.awake = false; }
 
-  hurt(d) {
-    if (!d || this.target.dead > 0) return;
-    this.u.hurt.value = 1; if (this.state === 'wait') this._float(0.8); this.target.hp -= d; this.hurtSum += d;
+  hurt(d, kind) {
+    if (!d || this.target.dead > 0) return; const smoulder = kind === 'burn';      // which never staggers him
+    this.u.hurt.value = Math.max(this.u.hurt.value, smoulder ? 0.3 : 1); if (this.state === 'wait') this._float(0.8); this.target.hp -= d; if (!smoulder) this.hurtSum += d;
     if (this.target.hp <= 0) { this.target.hp = 0; this.target.dead = 1e9; this._go('dead'); for (const q of this.shots) { q.dead = true; q.m.visible = false; } for (const r of this.roses) if (!this.blooms.some((b) => b.r === r && b.t > this.c.rose.fuse)) r.busy = r.disc.visible = r.shaft.visible = false; this.blooms = this.blooms.filter((b) => b.t > this.c.rose.fuse); this.line.visible = this.sweep.visible = false; return; }
-    if (this.hurtSum >= this.c.poise && this.guard <= 0 && this.state !== 'lance') { this.hurtSum = 0; this.guard = 3; this.line.visible = this.sweep.visible = false; for (const s of this.shots) if (s.wait > 0) { s.dead = true; s.m.visible = false; } this._go('hit'); }
+    if (!smoulder && this.hurtSum >= this.c.poise && this.guard <= 0 && this.state !== 'lance') this._stagger();
+  }
+
+  _stagger() { this.hurtSum = 0; this.guard = 3; this.line.visible = this.sweep.visible = false; for (const s of this.shots) if (s.wait > 0) { s.dead = true; s.m.visible = false; } this._go('hit'); }
+
+  /** Whatever he was doing ends, and he hangs there reeling for that long. Returns whether it took. */
+  stun(seconds) {
+    if (!this.awake || this.entering || this.state === 'wake' || this.target.dead > 0) return false;
+    this.stunned = seconds; this.vel.multiplyScalar(0.2); this.cuts = 0; this.cuts2 = false; this._stagger(); return true;
   }
 
   /** Where the camera should be during his entrance: how much it counts (0..1), where it stands and what it looks at. */
@@ -259,7 +267,7 @@ export class Ghost {
   // ---------------------------------------------------------------- behaviour
   /** Call between fx.begin() and fx.update(). */
   update(dt, hero, fx, solids) {
-    this.t += dt; this.st += dt; this.u.time.value = this.t; if (this.state === 'glass' || this.state === 'gone') return;
+    this.t += dt; this.st += dt; if (this.stunned > 0) { this.stunned -= dt; if (this.state === 'hit') this.st = Math.min(this.st, 0.45); } this.u.time.value = this.t; if (this.state === 'glass' || this.state === 'gone') return;
     this.hurtSum = Math.max(0, this.hurtSum - dt * 1.2); this.guard -= dt; const p = this.position, h = hero.position, dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, dz) - this.heading);
     this.target.awake = this.awake && !this.entering; this.goal = null; this.flare = 0;
     const turn = this._act(dt, { hero, fx, h, p, dx, dz, flat, off, solids });
@@ -354,8 +362,8 @@ export class Ghost {
     if (this.awake && !hero.down && Math.abs(h.y - p.y) < 2.6) { const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (l < this.c.body && l > 0 && s !== 'lance') { h.x = p.x + a / l * this.c.body; h.z = p.z + b / l * this.c.body; solids.resolve(h); } }
   }
 
-  _strike(hero, fx, damage, test, from = this.position) {
-    if (hero.down || !test() || !hero.hurt(damage, from)) return; this._spark(fx, 30, this._v[3].copy(hero.position).setY(hero.position.y + 1.1), 4, 0.05); fx.kick = Math.max(fx.kick, 0.7);
+  _strike(hero, fx, damage, test, from = this.position, ail = null) {
+    if (hero.down || !test() || !hero.hurt(damage, from)) return; if (ail) hero.afflict(ail, this.target.boss); this._spark(fx, 30, this._v[3].copy(hero.position).setY(hero.position.y + 1.1), 4, 0.05); fx.kick = Math.max(fx.kick, 0.7);
   }
 
   _spark(fx, n, at, speed, size, rise = -3, spread = 0) {
@@ -372,7 +380,7 @@ export class Ghost {
       } else {
         s.age += dt; const near = b.distanceTo(s.p); if (s.age < 0.7 && !hero.down) { a.subVectors(b, s.p).normalize().multiplyScalar(c.speed); s.v.lerp(a, 1 - Math.exp(-1.3 * dt)).setLength(c.speed); }
         s.p.addScaledVector(s.v, dt); this._spark(fx, 1, s.p, 0.3, 0.07, 0);
-        if (near < 0.8 || s.p.y < 0.1 || s.age > 3 || solids.hits(s.p)) { s.dead = true; s.m.visible = false; this._spark(fx, 14, s.p, 3, 0.05); this._strike(hero, fx, c.damage, () => near < 0.95, s.p); }
+        if (near < 0.8 || s.p.y < 0.1 || s.age > 3 || solids.hits(s.p)) { s.dead = true; s.m.visible = false; this._spark(fx, 14, s.p, 3, 0.05); this._strike(hero, fx, c.damage, () => near < 0.95, s.p, 'bleed'); }
       }
       s.m.position.copy(s.p); s.m.lookAt(s.free ? a.copy(s.p).add(s.v) : b); s.m.rotateZ(this.t * (s.free ? 9 : 1.5) + s.a);
     }

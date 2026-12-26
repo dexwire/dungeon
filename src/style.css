@@ -21,7 +21,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #hp { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); width: min(260px, 40vw); }
 #hp b { background: linear-gradient(#ffd27a, #f0862a); }
 #hp.low b { background: linear-gradient(#ff8a6a, #d5301e); }
-#hp[hidden] { display: none; }
+#hp[hidden], #ails[hidden], #ails [hidden] { display: none; }
+#ails { position: fixed; left: max(18px, env(safe-area-inset-left)); top: calc(max(18px, env(safe-area-inset-top)) + 18px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: min(320px, 46vw); font-size: 13px; text-shadow: 0 1px 4px #000; pointer-events: none; }
+#ails span { --c: #ff9a4a; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--c); color: var(--c); font-weight: 650; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 38%, #0c1218) calc(var(--left) * 100%), #0c1218cc 0); }
+#ails [data-ail=poison] { --c: #7dffb6; }
+#ails [data-ail=bleed] { --c: #ff7d86; }
+#ails .stays { box-shadow: 0 0 0 1px var(--c), 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
+#ails em { font-style: normal; color: #dccbff; }
 #foe { position: fixed; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 34px)); width: min(440px, 70vw); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
 #foe.on { opacity: 1; }
 #foe span { display: block; margin-bottom: 5px; color: #b9f5d6; font-weight: 650; }
@@ -64,5 +70,5 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #film button:focus-visible { outline: 2px solid #ffb02e; outline-offset: -2px; }
 #film kbd { font: 700 12px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; padding: 6px 8px; border-radius: 6px; border: 1px solid #ffffff3a; color: #ffd27a; }
 #film kbd[hidden] { display: none; }
-.film :is(#hp, #foe, #left, #hints, #touch) { visibility: hidden; }
+.film :is(#hp, #ails, #foe, #left, #hints, #touch) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #film::before, #film::after, #film p { transition: none; } }

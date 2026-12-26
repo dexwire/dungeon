@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { FIRE, BLUE, PURPLE, KINDS } from './effects.js';
+import { AILS, Afflicted } from './ailments.js';
 
 // ground speeds the walk and run loops were authored for (metres per second)
 export const WALK = 1.0, RUN = 4.6;
@@ -84,6 +85,7 @@ export class Hero {
     const p = this.root.position; p.set(0, 0, 0);
     Object.assign(this, { heading: 0, turn: 0, speed: 0, phase: 0, t: 0, vy: 0, grounded: true, airTime: 0, still: 9, blinkIn: 2, jumpHeld: 0, dashCool: 0, landT: 9, flapT: 9, squash: 0 });
     this.w = { move: 0, run: 0, air: 0, glide: 0, fold: 0, flap: 0, dash: 0 };
+    this.ails = new Afflicted(); this.sting = 0; this.cleansed = null;
     this.hp = TUNE.health; this.hurtT = 9; this.struck = false; this.down = null; this.downW = 0; this.knock = new THREE.Vector3();
     this.dash = null; this.burst = null; this.launch = null; this.launched = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.base = 0; this.baseT = 0; this.camYaw = null; this.focusYaw = null; this.lastTap = -9; this.beat = 0; this.pitch = 0;
     this.lights = [['cast_socket_L', 0xff8a3a, 0.55], ['cast_socket_R', 0x5a7dff, 0.55], ['gem_socket', 0xff4a4a, 0.35]].map(([b, c, i]) => {
@@ -102,13 +104,24 @@ export class Hero {
     const p = this.position, d = this.knock.set(p.x - from.x, 0, p.z - from.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     d.normalize().multiplyScalar(TUNE.knock * Math.min(1.3, damage / 15)); this.hp = Math.max(0, this.hp - damage); this.hurtT = 0; this.struck = true;
     if (this.burst && !this.burst.fired) this.burst = null; if (!this.launch?.fired) this.launch = null;
-    if (this.hp <= 0) { this.down = { t: 0 }; this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
+    if (this.hp <= 0) this._collapse();
     return true;
+  }
+
+  _collapse() { this.down = { t: 0 }; this.ails.clear(); this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
+
+  /** Burning, poison or bleeding from an enemy. A boss's stays until both bumpers clear it. */
+  afflict(kind, stays) { if (!this.down) this.ails.add(kind, stays); }
+
+  /** Damage over time: it does not shove him or break a charge, and he does not heal meanwhile. */
+  _suffer(dt) {
+    this.sting = Math.max(0, this.sting - dt * 1.2); if (this.down || !this.ails.any) return;
+    const d = this.ails.update(dt); if (d) { this.hp = Math.max(0, this.hp - d); this.sting = 0.35; if (this.hp <= 0) { this.launch = null; this._collapse(); } }
   }
 
   /** Stands up, healed, at [x, z]. */
   revive([x, z]) {
-    this.position.set(x, 0, z); this.down = null; this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
+    this.position.set(x, 0, z); this.down = null; this.ails.clear(); this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
   }
 
   // ---------------------------------------------------------------- commands
@@ -180,7 +193,7 @@ export class Hero {
       }
     }
     const mag = this.swoop || (la && !la.fired) ? 0 : Math.min(1, dir.length()), p = this.position, w = this.w;
-    this.hurtT += dt; if (this.down) this.down.t += dt; else if (this.hurtT > TUNE.regenWait) this.hp = Math.min(TUNE.health, this.hp + TUNE.regen * dt);
+    this.hurtT += dt; if (!ctl.paused) this._suffer(dt); if (this.down) this.down.t += dt; else if (this.hurtT > TUNE.regenWait && !this.ails.any) this.hp = Math.min(TUNE.health, this.hp + TUNE.regen * dt);
     p.x += this.knock.x * dt; p.z += this.knock.z * dt; this.knock.multiplyScalar(Math.exp(-6 * dt));
     this.t += dt; this.dashCool -= dt; this.landT += dt; this.flapT += dt;
     // steering
@@ -358,6 +371,11 @@ export class Hero {
       if (a.fire && !this.fused) { this.fired = kind; fx.shoot(kind, palm, v[1].subVectors(ctl.aimPoint, palm).normalize(), ctl.targetRef, a.power); }
       else if (a.fire && sd === 'R') { this.fired = 'both'; this.at('cast_socket_L', v[1]).add(palm).multiplyScalar(0.5); fx.shoot('both', v[1], v[2].subVectors(ctl.aimPoint, v[1]).normalize(), ctl.targetRef, 1); }
     }
+    this.cleansed = this.burstFired === 'both' && this.ails.any ? this.ails.clear() : null;
+    for (const k of this.cleansed ?? Object.keys(this.ails.on)) {      // it clings to him, and flies off when he is cleansed
+      const A = AILS[k], from = ['chest', 'forearm_L', 'forearm_R', 'spine', 'toes_L', 'toes_R'], r = () => Math.random() - 0.5, out = this.cleansed ? 9 : 0.6;
+      for (let i = this.cleansed ? 60 : 2 + Math.random(); i > 1; i--) { const q = this.at(from[Math.floor(Math.random() * from.length)], v[0]); fx.sparks.add(q.x + r() * 0.8, q.y + r() * 0.4, q.z + r() * 0.8, r() * out, 0.3 + r() * out, r() * out, 0.35 + Math.random() * 0.4, A.size, A.hot, A.cool, { rise: A.rise, drag: 1.4 }); }
+    }
     const fwd = v[4].set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
     if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17 + 0.15 * power); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
     if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.smite(p.clone(), 'both', 6.5); }
@@ -373,7 +391,7 @@ export class Hero {
       for (let i = 0; i < 5; i++) fx.sparks.add(q.x, q.y - i * 0.06, q.z, (Math.random() - 0.5) * 1.4, -7 - Math.random() * 6, (Math.random() - 0.5) * 1.4, 0.18 + Math.random() * 0.25, kind === 'bolt' ? 0.08 : 0.16, K.hot, K.cool, { drag: 1 });
       if (kind !== 'fire') for (let i = 0; i < 2; i++) bolts.bolt(q, v[1].set(q.x + Math.sin(tick * 2.3 + i * 3) * 0.5, Math.max(0.03, q.y - 3.2), q.z + Math.cos(tick * 1.7 + i * 2) * 0.5), { color: K.color, width: 0.010, jag: 0.16, depth: 5, seed: tick + i * 21, power: k, forks: 2 });
     }
-    if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius + 4 * power, true, KINDS.both.damage + Math.round(5 * power));
+    if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius + 4 * power, true, KINDS.both.damage + Math.round(5 * power), false, { grand: true });
     else if (this.burstFired === 'fire') { const t = ctl.target, p = this.at('chest', v[0]).clone(); fx.wave(p, t ? Math.atan2(t.x - p.x, t.z - p.z) : this.heading, this.position.y, t, power); }
     else if (this.burstFired) fx.smite(front, 'bolt', 4.2 + 2 * power, power);
     // purple charge spilling from the gem across the chest, blue-violet to one arm and ember to the other
