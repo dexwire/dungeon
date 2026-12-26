@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { arc, GLASS } from './glass.js';
-import { Mason, frame, archPoints, opening, slab, sweep, trim, v3, column, pierRings, web, vault, groin, rnd, STONE, PALE, DARK, GOLD, IRON, WAX } from './masonry.js';
+import { Mason, frame, archPoints, opening, slab, sweep, trim, v3, column, pierRings, web, coursed, vault, groin, rnd, STONE, PALE, DARK, GOLD, IRON, WAX } from './masonry.js';
 import { MOON, litStone, glassMesh, bannerMesh, flameMesh, beamMesh } from './glow.js';
 
 /**
@@ -169,7 +169,7 @@ export class Cathedral {
       const th = (i - 2) * Math.PI / 5, c = Math.cos(th), s = Math.sin(th), F = frame(s * P.inradius, P.apse + c * P.inradius, th);
       k.add(slab(-half - 0.4, half + 0.4, 0, TOP + 0.2, [opening(0, WIN.tall, 10)], 1.4), STONE, F); this._window(k, F, 0, WIN.tall, 0.8, { region: GLASS.tall, glow: 1.5, r: 0.24 }); k.add(new THREE.BoxGeometry(half * 2, 0.3, 0.5).translate(0, 4.6, 0), GOLD, F);
       for (const u of [-2.4, 0, 2.4]) { const w = { a: 0.95, y: 0.6, spring: 2.8, rise: 1.3 }; k.add(sweep(trim(opening(u, w, 6), 0), 0.12), PALE, F, { box: false }); }
-      k.add(web((u, v) => { const d = Math.max(0.01, v) * P.inradius, S = (u * 2 - 1) * half * d / P.inradius, r = Math.hypot(d, S), y = P.spring + Math.max(arc(Math.min(r, 13), 13, P.rise), arc((u * 2 - 1) * half, half, P.rise) * Math.min(1, d / 4)); return v3(s * d + c * S, y, P.apse + c * d - s * S); }, 12, 12), PALE, undefined, { box: false });
+      k.add(coursed(web((u, v) => { const d = Math.max(0.01, v) * P.inradius, S = (u * 2 - 1) * half * d / P.inradius, r = Math.hypot(d, S), y = P.spring + Math.max(arc(Math.min(r, 13), 13, P.rise), arc((u * 2 - 1) * half, half, P.rise) * Math.min(1, d / 4)); return v3(s * d + c * S, y, P.apse + c * d - s * S); }, 12, 12)), PALE, undefined, { box: false });
     }
     for (let i = 0; i < 6; i++) {
       const th = (i - 2.5) * Math.PI / 5, c = Math.cos(th), s = Math.sin(th); this._shaft(k, s * 12.9, P.apse + c * 12.9, 0, P.spring, 0.36);
