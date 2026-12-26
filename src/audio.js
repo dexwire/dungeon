@@ -170,7 +170,7 @@ export class Audio {
       else if (s === 'hit') { say('glassHit', p, { gain: 1.5, rate: 0.75, wet: 0.5 }); say('ghostWail', p, { gain: 0.6, rate: 1.35, wet: 0.6 }); } else if (s === 'dead') say('ghostWail', p, { gain: 1.4, rate: 0.7, wet: 0.9 });
     }
     if (s === 'slash' && g.done && !w.done) say('swipe', p, { gain: 1.5, rate: 0.75, wet: 0.45 });
-    if (s === 'dead' && g.done && !w.done) { say('poof', p, { wet: 0.7, gain: 1.3 }); say('glassStir', p, { rate: 1.6, gain: 0.8, wet: 0.7 }); }
+    if (s === 'dead' && g.done && !w.done) say('glassBreak', p, { wet: 0.8 });
     if (g.target.hp < (w.hp ?? 0) && g.target.hp !== g.target.singed && s !== 'dead') say('glassHit', p, { gap: 0.08 });
     for (const d of g.shots) if (d.free && this._new(d)) say('swipe', d.p, { gain: 0.6, rate: 1.5 });
     for (const b of g.blooms) if (b.fell && this._new(b)) say('smash', b.p, { gain: 0.45, rate: 1.25, wet: 0.7 });
