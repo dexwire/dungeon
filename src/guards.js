@@ -7,7 +7,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A small gargoyle: the boss's body at about half the size, quick and fragile. It swipes on the ground and dives from the air. */
 const IMP = {
-  ...FOE, boss: false, hp: 6, scale: 0.60, ledge: 0.75, plinth: 1.15, wakeRange: 7, size: 0.5, tint: [0.66, 0.68, 0.74],
+  ...FOE, boss: false, hp: 6, scale: 0.60, ledge: 0.75, plinth: 1.15, wakeRange: 9, size: 0.5, tint: [0.66, 0.68, 0.74],
   walk: 2.5, turn: 5, fly: 6, near: 1.35, body: 0.6, tall: 1.2, hover: 4.6, height: [1.7, 0.5],
   swipe: { damage: 7, reach: 1.75, arc: 1.1, from: 1.8, combo: 0.35 }, slam: null, spit: null, dive: { damage: 9, reach: 1.15, speed: 12 },
   poise: 2, rubble: 34, dust: 0.45,
@@ -20,8 +20,7 @@ const LION = {
 };
 const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive']);
 
-// Where they wait when the world does not say: [x, z] in pairs, lions then small gargoyles, in the order they are met. A group is two pairs and wakes together.
-const SPOTS = [[-3, 7], [3, 7], [-7, 3.4], [7, 3.4], [-3, -6.8], [3, -6.8], [-6.6, -4], [6.6, -4]], GROUP = 4;
+const GROUP = 4;                                                          // spots come in pairs, lions then small gargoyles; two pairs wake together
 const ATTACKERS = 2;                                                    // how many may go for the owl at the same time
 
 class Imp extends Gargoyle { kind = 'imp'; }
@@ -72,15 +71,15 @@ class Lion extends Gargoyle {
 
 /** The small enemies that stand between the owl and the boss. */
 export class Guards {
-  /** world.spawns.guards may hold the spots; see SPOTS for the order. */
+  /** world.spawns.guards holds their spots, [x, z] in the order they are met. */
   static async load(world) {
     const [imp, lion] = await Promise.all(['assets/imp.glb', 'assets/lion.glb'].map((u) => Gargoyle.fetch(u)));
     return new Guards(world, imp, lion);
   }
 
   constructor(world, imp, lion) {
-    this.quiet = 99;
-    this.list = (world.spawns?.guards ?? SPOTS).map((home, i) => {
+    this.quiet = 99; this.world = world;
+    this.list = world.spawns.guards.map((home, i) => {
       const L = i % 4 < 2, src = L ? lion : imp, scene = clone(src.scene);
       scene.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });      // each one flashes and turns to stone by itself
       const g = new (L ? Lion : Imp)({ scene, animations: src.animations }, world.stone, { ...(L ? LION : IMP), home }, world);
@@ -107,7 +106,7 @@ export class Guards {
     const up = this.list.filter((g) => g.awake && g.state !== 'wake'), n = up.length;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
       const a = up[i].position, b = up[j].position, x = b.x - a.x, z = b.z - a.z, l = Math.hypot(x, z), q = up[i].c.body + up[j].c.body + 0.25; if (l >= q || l < 1e-4 || Math.abs(a.y - b.y) > 1.3) continue;
-      const k = (q - l) / l * 0.5 * Math.min(1, 10 * dt); a.x -= x * k; a.z -= z * k; b.x += x * k; b.z += z * k;
+      const k = (q - l) / l * 0.5 * Math.min(1, 10 * dt); a.x -= x * k; a.z -= z * k; b.x += x * k; b.z += z * k; this.world.confine(a, 0.5, 1.2); this.world.confine(b, 0.5, 1.2);
     }
     this.quiet = this.list.some((g) => g.awake || g.state === 'dead') ? 0 : this.quiet + dt;
     if (foe) { if (foe.returned) { foe.returned = false; this.reset(); } foe.seal(this.left > 0); }

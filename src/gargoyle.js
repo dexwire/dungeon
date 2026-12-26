@@ -4,8 +4,8 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { KINDS } from './effects.js';
 
 export const FOE = {
-  boss: true, hp: 44, scale: 1.12, home: [-2.7, 10.4], ledge: 0.9, plinth: 2.3,      // where he perches, how high, and how wide the block is
-  wakeRange: 26,                                                        // he only wakes once the small ones are beaten, see guards.js
+  boss: true, hp: 44, scale: 1.12, ledge: 0.9, plinth: 2.3,      // how high his plinth is, and how wide
+  wakeRange: 22,                                                        // he only wakes once the small ones are beaten, see guards.js
   near: 2.7, body: 1.05, tall: 1.9, hover: 6.5, height: [2.1, 0.7],     // how close he stands, how much room he takes, and how he keeps his distance in the air
   gait: { Walk: 1.55 }, rubble: 90, dust: 1, color: 0x33343d,           // metres per second his walk was animated for; then how he breaks
   walk: 2.1, turn: 3.6, fly: 7, diveSpeed: 17,
@@ -41,10 +41,10 @@ function dress(m, u, wing, dead, plain) {
 
 export class Gargoyle {
   static fetch(url) { return new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url); }
-  static async load(url, stone, world = {}) { return new Gargoyle(await Gargoyle.fetch(url), stone, { ...FOE, home: world.spawns?.boss ?? FOE.home }, world); }
+  static async load(url, stone, world) { return new Gargoyle(await Gargoyle.fetch(url), stone, { ...FOE, home: world.spawns.boss }, world); }
 
   /** c holds his numbers, as in FOE. The small enemies in guards.js are the same creature with other numbers. */
-  constructor(gltf, stone, c = FOE, world = {}) {
+  constructor(gltf, stone, c, world) {
     this.c = c; this.world = world; this.root = gltf.scene; this.root.scale.setScalar(c.scale); this.group = new THREE.Group(); this.group.add(this.root);
     this.u = { stone: { value: 1 }, flash: { value: 0 }, fire: { value: 0 }, heat: { value: new THREE.Vector3(...(c.heat ?? [0.3, 3.6, 2.0])) }, mouth: { value: new THREE.Vector3() } }; this.bones = {};
     this.meshes = []; this.view = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), 3.4 * c.scale);
@@ -76,13 +76,13 @@ export class Gargoyle {
   at(bone, out) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
 
   _plinth(mat) {
-    const g = new THREE.Group(), [x, z] = this.c.home, W = this.c.plinth / 2.3, H = this.c.ledge / 0.9, [sx, sz] = this.world.start ?? [0, 0];
+    const g = new THREE.Group(), [x, z] = this.c.home, W = this.c.plinth / 2.3, H = this.c.ledge / 0.9, [sx, sz] = this.world.start;
     for (const [w, h, y] of [[2.3 * W, 0.22 * H, 0.11 * H], [1.85 * W, 0.50 * H, 0.47 * H], [2.1 * W, 0.18 * H, 0.81 * H]]) {
       const b = new THREE.BoxGeometry(w, h, w, 6, 2, 6), p = b.attributes.position;
       for (let i = 0; i < p.count; i++) { const n = Math.sin(p.getX(i) * 7.1 + y * 9) * Math.cos(p.getZ(i) * 6.3) * 0.022; p.setXYZ(i, p.getX(i) * (1 + n), p.getY(i) + n * 0.5, p.getZ(i) * (1 - n)); }
       b.computeVertexNormals(); const m = new THREE.Mesh(b, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; g.add(m);
     }
-    g.position.set(x, 0, z); this.homeYaw = this.c.boss ? Math.atan2(sx - x, sz - z) : Math.atan2(sx - x * 0.5, sz - z); g.rotation.y = this.homeYaw; this.group.add(g); this.solid = [x, z, 1.55 * W];
+    g.position.set(x, 0, z); this.homeYaw = this.c.boss ? Math.atan2(sx - x, sz - z) : Math.atan2(sx - x * 0.5, sz - z); g.rotation.y = this.homeYaw; this.group.add(g); this.solid = [x, z, 1.55 * W, this.c.ledge + 0.4];
   }
 
   _rubble() {
@@ -158,7 +158,7 @@ export class Gargoyle {
       if (swing(0.56 * D.Spit)) this._spit(hero);
       if (k >= 1) this._stalk(0.8 + Math.random());
     } else if (s === 'fly') {
-      turn = 3.2; this.think -= dt; const high = Math.max(c.height[0], Math.min(this.world.ceiling ?? 22, h.y + c.height[1])) + (c.boss ? 0 : 0.35 * Math.sin(this.t * 1.7 + this.solid[0])), gap = flat - c.hover, circ = this.side * 2.4, v = this.vel;
+      turn = 3.2; this.think -= dt; const high = Math.max(c.height[0], Math.min(this.world.ceiling, h.y + c.height[1])) + (c.boss ? 0 : 0.35 * Math.sin(this.t * 1.7 + this.solid[0])), gap = flat - c.hover, circ = this.side * 2.4, v = this.vel;
       const nx = dx / (flat || 1), nz = dz / (flat || 1), go = clamp(gap * 1.4, -4, c.fly); v.x = damp(v.x, nx * go - nz * circ, 2, dt); v.z = damp(v.z, nz * go + nx * circ, 2, dt); v.y = damp(v.y, clamp((high - p.y) * 1.8, -4, 5), 3, dt);
       if (this.st < 0.5) this._dust(fx, p.y < 2 ? 2 : 0);
       if (this.charge > 0) { this.charge += dt / 0.8; fx.charge('bile', this.at('mouth_socket', this._v[0]).clone(), Math.min(1, this.charge), 0.13); if (this.charge >= 1) { this.charge = 0; this._spit(hero); } }
@@ -196,13 +196,9 @@ export class Gargoyle {
     if (air) p.y = Math.max(0, p.y);
     if (this.awake && this.state !== 'wake') {
       const own = p.y > this.c.ledge * 0.6 ? this.solid : null;             // he may stand on or hang over his own plinth
-      if (solids.resolve) solids.resolve(p, { r: B * 0.6, h: this.c.tall, skip: own });
-      else {
-        const R = Math.hypot(p.x, p.z); if (R > 40) { p.x *= 40 / R; p.z *= 40 / R; }
-        if (p.y < 4) for (const o of solids) { if (o === own) continue; const [x, z, r] = o, a = p.x - x, b = p.z - z, l = Math.hypot(a, b), q = r + B * 0.43; if (l < q && l > 0) { p.x = x + a / l * q; p.z = z + b / l * q; } }
-      }
+      solids.resolve(p, { r: B * 0.9, h: this.c.tall * 1.35, skip: own });
       // he is solid too
-      const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (Math.abs(h.y - p.y) < this.c.tall && l < B && l > 0 && alive) { h.x = p.x + a / l * B; h.z = p.z + b / l * B; }
+      const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (Math.abs(h.y - p.y) < this.c.tall && l < B && l > 0 && alive) { h.x = p.x + a / l * B; h.z = p.z + b / l * B; solids.resolve(h); }
     }
     const v = this.vel; this.pitch = damp(this.pitch, this.state === 'dive' ? clamp(Math.atan2(-v.y, Math.hypot(v.x, v.z)) * 0.8, -0.3, 1) : this.state === 'fly' ? 0.05 * (v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading)) : 0, 7, dt);
     this.root.rotation.set(this.pitch, this.heading, 0, 'YXZ');
@@ -237,7 +233,7 @@ export class Gargoyle {
       if (s.age < 0.9 && !hero.down) { a.subVectors(b, s.p).normalize().multiplyScalar(this.c.spit.speed); s.v.lerp(a, 1 - Math.exp(-1.5 * dt)); }     // bends a little, so a dash beats it
       s.p.addScaledVector(s.v, dt); fx.frameBalls.push(['bile', s.p.clone(), 0.24, 1]);
       for (let i = 0; i < 3; i++) fx.sparks.add(s.p.x + rand(0.08), s.p.y + rand(0.08), s.p.z + rand(0.08), rand(0.8), rand(0.8), rand(0.8), 0.3 + Math.random() * 0.4, 0.17, K.hot, K.cool, { rise: 1.2, grow: 0.5 });
-      if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || (solids.hits?.(s.p) ?? solids.some(([x, z, r]) => Math.hypot(s.p.x - x, s.p.z - z) < r - 0.45 && s.p.y < (x === this.solid[0] ? 1 : 4)))) {
+      if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || solids.hits(s.p)) {
         s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode('bile', s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p);
       }
     }

@@ -150,17 +150,13 @@ function updateCamera(dt, hero, t) {
     want.set(p.x + Math.sin(an) * r, want.y + (front.y - want.y) * b, p.z + Math.cos(an) * r);
   } else if (b >= 0.999) want.copy(front);
   tmp.lerp(front.set(p.x, p.y + py, p.z), b);
-  // slide in front of pillars rather than looking through them
-  let clear = 1;
-  for (const [x, z, r] of world.solids) {
-    const ax = want.x - p.x, az = want.z - p.z, L = ax * ax + az * az, u = ((x - p.x) * ax + (z - p.z) * az) / L; if (u <= 0 || want.y > 5) continue;
-    const d = Math.hypot(p.x + ax * Math.min(u, 1) - x, p.z + az * Math.min(u, 1) - z), R = r - 0.15;
-    if (d < R) clear = Math.min(clear, Math.max(0.3, Math.min(u, 1) - Math.sqrt(R * R - d * d) / Math.sqrt(L)));
-  }
+  // slide in front of piers, walls and vaults rather than looking through them
+  const clear = Math.max(0.12, world.solids.sight(tmp, want));
   cam.clear = clear < (cam.clear ?? 1) ? clear : (cam.clear ?? 1) + (clear - (cam.clear ?? 1)) * (1 - Math.exp(-3 * dt));
   if (cam.clear < 0.999) want.sub(tmp).multiplyScalar(cam.clear).add(tmp);
   const k = 1 - Math.exp(-(slow ? 30 : 14) * dt);
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
+  world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
   camera.lookAt(cam.look);
