@@ -104,6 +104,7 @@ export class Audio {
     if (h.gliding && !w.gliding) this.play('flap', p, { gain: 0.9, rate: 0.85 });
     if (h.grounded && w.grounded === false && !h.swoop) { if (h.landT === 0) this.play('land', p, { gain: 0.5 + 0.8 * h.landed, rate: 1.12 - 0.2 * h.landed }); else this.play('step', p, { gain: 1.2 }); }
     if (fresh('dash')) this.play('dash', p);
+    if (h.denied) this.play('zap', p, { rate: 0.45, gain: 0.8, wet: 0, gap: 0.12 });      // not ready yet: a dull fizzle
     if (fresh('swoop')) this.play('swoop', p);
     if (h.cleansed) this.play('primed', p, { rate: 1.35, gain: 2, wet: 0.6, delay: 0.15, gap: 0 });
     if (h.smashed) this.play('smash', p, { wet: 0.5 });

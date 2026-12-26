@@ -19,10 +19,14 @@ export const TUNE = {
   launchTap: 0.22, launchCharge: 0.75,                                  // B on the ground: hold this long past a tap for the purple blast
   launchUp: 11, launchHigh: 17,                                         // take-off speeds, about 5 m and 12 m up
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
+  stamina: 100, dashCost: 25, staminaRegen: 22, staminaWait: 0.7,       // only dashes use it; it fills by this much a second, this long after the last one
+  // seconds before each can be used again, from the moment it goes off. A charged shot waits longer, and the purple one holds up both triggers
+  wait: { shot: 0.5, shotFull: 1.6, fused: 3.5, fire: 3.5, bolt: 4.5, both: 9, launch: 5, dive: 4 },
+  early: 0.25,                                                          // a tap this long before it is ready still counts; a button kept down always does
   burstTap: 0.22, burstCharge: 1.0,                                     // a bumper held past a tap charges for this long
   launchSafe: 0.6,                                                      // from letting go of B until this share of the launch, nothing can hit him
   chord: 0.16,                                                          // both bumpers within this window = the big blast
-  shotCooldown: 0.24, fuse: 0.85,                                       // both triggers charged past this share become one purple shot
+  fuse: 0.85,                                                           // both triggers charged past this share become one purple shot
   boltReach: 11, boltAhead: 4.6,                                        // called lightning lands on a target this near, else this far ahead
   health: 100, regen: 5, regenWait: 6,                                  // heals this much a second once left alone
   mercy: 0.7, knock: 7,                                                 // safe time after a hit; how hard it shoves
@@ -87,7 +91,7 @@ export class Hero {
     this.w = { move: 0, run: 0, air: 0, glide: 0, fold: 0, flap: 0, dash: 0 };
     this.ails = new Afflicted(); this.sting = 0; this.cleansed = null;
     this.hp = TUNE.health; this.hurtT = 9; this.struck = false; this.down = null; this.downW = 0; this.knock = new THREE.Vector3();
-    this.dash = null; this.burst = null; this.launch = null; this.launched = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, cool: 0, draw: 0, idle: 9 } }; this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.base = 0; this.baseT = 0; this.camYaw = null; this.focusYaw = null; this.lastTap = -9; this.beat = 0; this.pitch = 0;
+    this.dash = null; this.burst = null; this.launch = null; this.launched = null; this.swoop = null; this.smashed = false; this.aim = { L: { t: 9, w: 0, draw: 0, idle: 9 }, R: { t: 9, w: 0, draw: 0, idle: 9 } }; this._fresh(); this.gliding = false; this.flying = false; this.backing = false; this.backT = 0; this.backOff = 0; this.base = 0; this.baseT = 0; this.camYaw = null; this.focusYaw = null; this.lastTap = -9; this.beat = 0; this.pitch = 0;
     this.lights = [['cast_socket_L', 0xff8a3a, 0.55], ['cast_socket_R', 0x5a7dff, 0.55], ['gem_socket', 0xff4a4a, 0.35]].map(([b, c, i]) => {
       const l = new THREE.PointLight(c, i, 3, 1.7); l.userData = { bone: this.bones[b], i }; return l;
     });
@@ -119,9 +123,31 @@ export class Hero {
     const d = this.ails.update(dt); if (d) { this.hp = Math.max(0, this.hp - d); this.sting = 0.35; if (this.hp <= 0) { this.launch = null; this._collapse(); } }
   }
 
+  /** Everything ready, full stamina. */
+  _fresh() {
+    this.wait = { L: 0, R: 0, fire: 0, bolt: 0, both: 0, launch: 0, dive: 0 }; this.waitOf = { ...this.wait };      // seconds left, and out of how many
+    this.early = {}; this.pressed = {}; this.denied = null; this.stamina = TUNE.stamina; this.rested = 9;
+  }
+
+  _spend(k, secs) { this.wait[k] = this.waitOf[k] = secs; }
+
+  /** Whether this one is ready. If not, the press is remembered for a moment, or for as long as the button is down. */
+  _ready(k) { if (this.wait[k] <= 0) return true; this.denied = k; if (k !== 'launch' && k !== 'dive') this.early[k] = this.t; return false; }
+
+  /** Counts the waits down, and starts what was pressed too early. */
+  _recover(dt, ctl) {
+    for (const k in this.wait) this.wait[k] = Math.max(0, this.wait[k] - dt);
+    this.rested += dt; if (this.rested > TUNE.staminaWait) this.stamina = Math.min(TUNE.stamina, this.stamina + TUNE.staminaRegen * dt);
+    for (const k in this.early) {
+      const shot = k === 'L' || k === 'R';
+      if (!(shot ? ctl.shotHeld : ctl.burstHeld)[k] && this.t - this.early[k] > TUNE.early) delete this.early[k];
+      else if (this.wait[k] <= 0 && (shot ? this.shoot(k) : this.startBurst(k))) delete this.early[k];
+    }
+  }
+
   /** Stands up, healed, at [x, z]. */
   revive([x, z]) {
-    this.position.set(x, 0, z); this.down = null; this.ails.clear(); this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
+    this.position.set(x, 0, z); this._fresh(); this.down = null; this.ails.clear(); this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
   }
 
   // ---------------------------------------------------------------- commands
@@ -136,6 +162,7 @@ export class Hero {
   /** Crouch for the ground launch, which goes off when the button is let go. */
   startLaunch() {
     if (!this.grounded || this.swoop || this.launch || this.dash || this.down || (this.burst && !this.burst.fired && !this.burst.held)) return false;
+    if (!this._ready('launch')) return false; this.early = {};
     if (!this.burst?.fired) this.burst = null;      // a charging bumper gives way to the escape
     this.launch = { t: 0, real: 0, hold: 0, power: 0, let: false, fired: false }; for (const a of Object.values(this.aim)) a.held = a.pending = false; return true;
   }
@@ -148,7 +175,9 @@ export class Hero {
 
   /** dir: world-space stick vector; with the stick at rest he dashes the way he faces. Eight directions, measured from the way he faced before the stick moved. */
   startDash(dir) {
-    if (this.dashCool > 0 || this.swoop) return false; this.launch = null;
+    if (this.dashCool > 0 || this.swoop) return false;
+    if (this.stamina < TUNE.dashCost) { this.denied = 'dash'; return false; }
+    this.stamina -= TUNE.dashCost; this.rested = 0; this.launch = null;
     const from = this.gliding ? this.heading : this.focusYaw ?? this.base, ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, n = dir.length() > 0.1 ? Math.round(wrap(ang - from) / (Math.PI / 4)) : 0, face = wrap(ang - n * Math.PI / 4);
     this.dash = { clip: DASH[(n + 8) % 8], face, t: 0, x: Math.sin(ang), z: Math.cos(ang) }; this.dashCool = TUNE.dashTime + TUNE.dashCooldown; this.backT = this.baseT = 0; this.base = face;
     if (!this.flying && !this.gliding) this.vy = this.grounded ? TUNE.dashHop : Math.max(this.vy, 1.2);
@@ -157,22 +186,31 @@ export class Hero {
 
   /** Dive from the air into a ground smash. */
   startSwoop() {
-    if (this.grounded || this.swoop) return false;
+    if (this.grounded || this.swoop || !this._ready('dive')) return false;
+    this._spend('dive', TUNE.wait.dive); this.early = {};
     this.swoop = { t: 0, hit: false, from: this.position.y }; this.flying = this.gliding = false; this.dash = null; this.burst = null; this.launch = null; this.noFly = true; this.vy = Math.max(this.vy, 1.5); return true;
   }
 
   /** Winds up a bumper attack. It goes off at once after a tap; held, it waits and charges. A second bumper turns a charging one into the big blast. */
   startBurst(kind) {
     if (this.swoop || (this.launch && !this.launch.fired)) return false;
-    const b = this.burst;
-    if (b && !b.fired && b.kind !== 'both' && b.kind !== kind && (b.held || b.real < TUNE.chord)) { this.burst = { kind: 'both', t: 0.04, real: b.real, power: b.power, held: true }; return true; }
+    const b = this.burst, join = b && !b.fired && b.kind !== 'both' && b.kind !== kind && (b.held || b.real < TUNE.chord);
+    if (this.down || !this._ready(join ? 'both' : kind)) return false;
+    if (join) { this.burst = { kind: 'both', t: 0.04, real: b.real, power: b.power, held: true }; return true; }
     if (b && b.t < 0.72) return false;
     this.burst = { kind, t: 0, real: 0, power: 0, held: true }; return true;
   }
 
+  /** One bumper pressed. With the other one down it means both; if that is still to come, a bumper pressed well after the other goes off by itself. */
+  bumper(kind, other) {
+    const late = this.t - (this.pressed[kind === 'fire' ? 'bolt' : 'fire'] ?? -9) > TUNE.early; this.pressed[kind] = this.t;
+    if (!other || (late && this.wait.both > 0 && !(this.burst && !this.burst.fired))) return this.startBurst(kind);
+    delete this.early.fire; delete this.early.bolt; return this.startBurst('both');
+  }
+
   shoot(side) {
     if (this.swoop || (this.launch && !this.launch.fired)) return false;
-    const a = this.aim[side]; if (a.cool > 0 || a.held || a.pending) return false;
+    const a = this.aim[side]; if (a.held || a.pending || !this._ready(side)) return false;
     a.t = a.w > 0.7 ? 0.24 : 0.08; a.held = true; a.hold = 0; a.pending = false; a.idle = 0; return true;
   }
 
@@ -188,14 +226,14 @@ export class Hero {
         if (!ctl.launchHeld && la.t >= LAUNCH[0]) la.let = true;
       } else {
         la.t += dt / this.dur.Launch;
-        if (!la.fired && la.t >= LAUNCH[1]) { la.fired = true; this.launched = la.power === 1 ? 'both' : 'small'; this.vy = la.power === 1 ? TUNE.launchHigh : TUNE.launchUp; this.grounded = false; this.airTime = 0; this.jumpHeld = 0; this.noFly = false; }
+        if (!la.fired && la.t >= LAUNCH[1]) { la.fired = true; this._spend('launch', TUNE.wait.launch); this.launched = la.power === 1 ? 'both' : 'small'; this.vy = la.power === 1 ? TUNE.launchHigh : TUNE.launchUp; this.grounded = false; this.airTime = 0; this.jumpHeld = 0; this.noFly = false; }
         if (la.t >= 1) this.launch = null;
       }
     }
     const mag = this.swoop || (la && !la.fired) ? 0 : Math.min(1, dir.length()), p = this.position, w = this.w;
     this.hurtT += dt; if (!ctl.paused) this._suffer(dt); if (this.down) this.down.t += dt; else if (this.hurtT > TUNE.regenWait && !this.ails.any) this.hp = Math.min(TUNE.health, this.hp + TUNE.regen * dt);
     p.x += this.knock.x * dt; p.z += this.knock.z * dt; this.knock.multiplyScalar(Math.exp(-6 * dt));
-    this.t += dt; this.dashCool -= dt; this.landT += dt; this.flapT += dt;
+    this.t += dt; this._recover(dt, ctl); this.dashCool -= dt; this.landT += dt; this.flapT += dt;
     // steering
     const charging = this.burst && !this.burst.fired, aiming = (charging && this.burst.power > 0) || (this.aim.L.w > 0.1 && this.aim.L.idle < 0.5) || (this.aim.R.w > 0.1 && this.aim.R.idle < 0.5);
     // stick behind him: he backs up first and only turns if it stays there (while aiming he never turns away)
@@ -272,7 +310,7 @@ export class Hero {
       const b = this.burst, [clip, rate, rel, wait] = BURST[b.kind], was = b.power; b.t += dt * rate / D[clip]; b.real += dt; b.held &&= !b.fired && ctl.burstHeld[b.kind];
       if (b.held) { b.t = Math.min(b.t, wait); b.power = clamp((b.real - TUNE.burstTap) / TUNE.burstCharge, 0, 1); }
       b.primed = b.power === 1 && was < 1; bn = clip; bt = (b.t + (b.held && b.t === wait ? 0.006 * b.power * Math.sin(this.t * 60) : 0)) * D[clip];
-      if (!b.fired && b.t >= rel) { b.fired = true; this.burstFired = b.kind; }
+      if (!b.fired && b.t >= rel) { b.fired = true; this.burstFired = b.kind; this._spend(b.kind, TUNE.wait[b.kind]); }
       burstW = Math.max(0, Math.min(1, b.t / 0.09, (1 - b.t) / 0.16)); if (b.t >= 1) { this.burst = null; burstW = 0; }
     }
     // swoop: dive blends into the landing just before the fist arrives
@@ -316,13 +354,13 @@ export class Hero {
 
   /** Tap: the arm snaps straight and fires. Hold: it draws back and charges, then shoots forward on release. */
   _aim(side, dt, ctl) {
-    const a = this.aim[side]; a.cool -= dt; a.fire = false;
+    const a = this.aim[side]; a.fire = false;
     if (a.held) {
       a.idle = 0; a.hold += dt; a.t = Math.min(a.t + dt * 1.9, 0.28); a.draw = clamp((a.hold - TUNE.tapTime) / TUNE.chargeTime, 0, 1);
       if (!ctl.shotHeld[side]) { a.held = false; a.pending = true; a.power = a.draw; }
     } else if (a.pending) {
       a.idle = 0; a.draw = Math.max(0, a.draw - dt * 10); a.t = Math.min(a.t + dt * 1.9, 0.30);
-      if (a.draw === 0 && a.t > 0.21) { a.pending = false; a.fire = true; a.t = 0.34; a.cool = TUNE.shotCooldown; }
+      if (a.draw === 0 && a.t > 0.21) { a.pending = false; a.fire = true; a.t = 0.34; this._spend(side, this.fused ? TUNE.wait.fused : lerp(TUNE.wait.shot, TUNE.wait.shotFull, a.power)); }
     } else { a.t += dt * 1.6; a.idle += dt; a.draw = 0; }
     a.w = damp(a.w, a.idle < 0.5 ? 1 : 0, a.idle < 0.5 ? 26 : 7, dt); if (a.w < 0.004) a.w = 0;
     return a;

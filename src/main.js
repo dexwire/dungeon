@@ -7,6 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Input } from './input.js';
 import { World } from './world.js';
 import { Hero, TUNE } from './hero.js';
+import { Deck } from './deck.js';
 import { Lightning } from './lightning.js';
 import { Effects } from './effects.js';
 import { Gargoyle, FOE } from './gargoyle.js';
@@ -76,12 +77,14 @@ const HINTS = {
   nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep, hold to charge'], ['R', 'Call lightning, hold to charge'], ['L + R', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['ZL + ZR', 'Charge both: purple shot'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
   keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep, hold to charge'], ['2', 'Call lightning, hold to charge'], ['3', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
 };
-const hints = $('#hints');
+const hints = $('#hints'), deck = new Deck($('#deck'));
 function showHints(device, name = '') {
   const set = device !== 'gamepad' ? 'keyboard' : /054c|dualshock|dualsense|playstation|wireless controller/i.test(name) && !/xbox/i.test(name) ? 'ps' : /057e|nintendo|joy-con|pro controller/i.test(name) ? 'nintendo' : 'xbox';
   hints.replaceChildren(...HINTS[set].map(([k, t]) => { const s = document.createElement('span'), b = document.createElement('kbd'); b.textContent = k; s.append(b, t); return s; }));
   $('#film kbd').textContent = HINTS[set].find(([, t]) => t.startsWith('Jump'))[0]; $('#film kbd').hidden = device === 'touch';
   $('#ails em').textContent = `${device === 'touch' ? 'Purple blast' : HINTS[set].find(([, t]) => t.startsWith('Purple blast'))[0]} to cleanse`;
+  const key = (t) => HINTS[set].find(([, h]) => h.includes(t))[0];
+  deck.label({ L: key('Homing fire'), R: key('Homing lightning'), fire: key('Fire sweep'), bolt: key('Call lightning'), both: key('Purple blast').replaceAll(' ', ''), swoop: key('blast off') }, device === 'touch');
   hints.className = device === 'gamepad' ? 'pad' : '';
   hints.hidden = device === 'touch'; $('#touch').hidden = device !== 'touch';
 }
@@ -190,9 +193,9 @@ const HALF = {                                                          // his n
 let hung = [];                                                          // the chandeliers, there before the rest of the enemies have loaded
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
-const hud = { hp: $('#hp'), foe: $('#foe'), left: $('#left'), ails: $('#ails'), hurt: $('#hurt'), fade: $('#fade') };
+const hud = { foe: $('#foe'), left: $('#left'), ails: $('#ails'), hurt: $('#hurt'), fade: $('#fade') };
 function updateHud(hero) {
-  hud.hp.hidden = !foe; hud.hp.querySelector('b').style.transform = `scaleX(${hero.hp / TUNE.health})`; hud.hp.classList.toggle('low', hero.hp < 30);
+  deck.update(hero); deck.el.hidden = false;
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6, hero.sting);
   hud.ails.hidden = !hero.ails.any; for (const s of hud.ails.querySelectorAll('span')) { const a = hero.ails.on[s.dataset.ail]; s.hidden = !a; if (a) { const stays = a.left === Infinity; s.classList.toggle('stays', stays); s.style.setProperty('--left', stays ? 1 : a.left / AILS[s.dataset.ail].time); } } hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : scenes.veil;
   const half = halves[world.level], H = HALF[world.level], duel = !!half && (half.target.awake || (half.state === 'dead' && half.st < 2.4)) && !half.entering, big = duel ? half.target : foe?.target, name = duel ? H.name : 'Gargoyle';
@@ -227,7 +230,8 @@ function step(hero, dt) {
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
   const f1 = input.pressed('fireBurst'), f2 = input.pressed('boltBurst');
-  if (input.pressed('bothBurst') || (f1 && f2)) hero.startBurst('both'); else if (f1) hero.startBurst('fire'); else if (f2) hero.startBurst('bolt');
+  hero.denied = null;
+  if (input.pressed('bothBurst') || (f1 && f2)) hero.startBurst('both'); else if (f1) hero.bumper('fire', input.held('boltBurst')); else if (f2) hero.bumper('bolt', input.held('fireBurst'));
   if (input.pressed('fireShot')) hero.shoot('L');
   if (input.pressed('boltShot')) hero.shoot('R');
   if (input.pressed('glide')) hero.toggleGlide();
@@ -255,7 +259,7 @@ function step(hero, dt) {
   const half = halves[world.level]; half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
-  updateHud(hero);
+  updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
   audio.follow(hero, boss, fx, world, camera, guards?.list, half);
   if (hero.smashed) input.rumble(1, 1, 450);

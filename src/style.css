@@ -10,24 +10,51 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.06); } }
 .bar { width: 200px; height: 3px; background: #26303a; border-radius: 2px; overflow: hidden; }
 .bar b { display: block; height: 100%; width: 0; background: #ffb02e; transition: width .2s; }
-#hints { position: fixed; left: max(18px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); display: flex; flex-wrap: wrap; gap: 8px 18px; max-width: calc(100% - 36px); text-shadow: 0 1px 4px #000; transition: opacity .5s; pointer-events: none; }
+#hints { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 5px; max-width: min(300px, calc(50vw - 250px)); font-size: 13px; line-height: 1.25; text-shadow: 0 1px 4px #000, 0 0 2px #000; transition: opacity .5s; pointer-events: none; }
 #hints.faded { opacity: 0; }
 #hints[hidden], #touch[hidden] { display: none; }
 #hints span { display: inline-flex; align-items: center; gap: 7px; }
-#hints kbd { font: 700 12px/1 inherit; font-family: inherit; min-width: 24px; padding: 6px 7px; text-align: center; border-radius: 6px; background: #0c1218cc; border: 1px solid #ffffff3a; color: #ffd27a; }
+#hints kbd { font: 700 12px/1 inherit; font-family: inherit; flex: none; min-width: 24px; padding: 4px 6px; text-align: center; border-radius: 6px; background: #0c1218cc; border: 1px solid #ffffff3a; color: #ffd27a; }
 #hints.pad kbd { border-radius: 14px; }
 .life i { display: block; height: 10px; border-radius: 5px; background: #0c1218cc; border: 1px solid #ffffff3a; overflow: hidden; }
 .life b { display: block; height: 100%; transform-origin: left; transition: transform .25s; }
-#hp { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); width: min(260px, 40vw); }
-#hp b { background: linear-gradient(#ffd27a, #f0862a); }
-#hp.low b { background: linear-gradient(#ff8a6a, #d5301e); }
-#hp[hidden], #ails[hidden], #ails [hidden] { display: none; }
-#ails { position: fixed; left: max(18px, env(safe-area-inset-left)); top: calc(max(18px, env(safe-area-inset-top)) + 18px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: min(320px, 46vw); font-size: 13px; text-shadow: 0 1px 4px #000; pointer-events: none; }
+/* the ability arch with the two bars under it; on touch the bars go top left and the buttons show the waits */
+#deck { --w: min(420px, 88vw, 66vh); position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); width: var(--w); translate: -50%; display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
+#deck[hidden], #ails[hidden], #ails [hidden], #deck.touch svg { display: none; }
+#deck svg { display: block; width: 100%; overflow: visible; }
+#deck .life { width: 92%; }
+#deck .life i { position: relative; height: 13px; border: 0; border-radius: 0; background: #05080dd9; clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 7px 100%, 0 50%); padding: 2px; }
+#deck .life b { position: relative; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%); }
+#hp b { background: linear-gradient(#ffe08a, #ff8a2b 45%, #c8430f); }
+#hp.low b { background: linear-gradient(#ff9a7a, #e5321e 50%, #8c1408); }
+#deck #stamina { width: 78%; }
+#deck #stamina i { height: 9px; }
+#stamina b { background: linear-gradient(90deg, #b469ff, #58b4ff 60%, #a8e4ff); transition: transform .12s; }
+#stamina i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--dash) - 2px), #05080d calc(var(--dash) - 2px) var(--dash)); }
+#stamina.low b { background: #5b6f8c; }
+#deck.touch { --w: min(260px, 40vw); left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); bottom: auto; translate: none; align-items: flex-start; }
+#deck.touch .life { width: 100%; } #deck.touch #stamina { width: 86%; } #deck.touch #ails { order: 1; justify-content: flex-start; width: min(320px, 46vw); }
+#deck text { font: 700 11px "Avenir Next", "Segoe UI", system-ui, sans-serif; fill: #f4ecdd; text-anchor: middle; }
+#deck .secs { font-size: 21px; paint-order: stroke; stroke: #05080d; stroke-width: 4px; }
+#deck .fire { --c: #ff9a3d; --i: #ffc46b; } #deck .bolt { --c: #58b4ff; --i: #a8e0ff; } #deck .both { --c: #b469ff; --i: #dfc2ff; } #deck .twin { --c: url(#twin); --i: #f0dcff; }
+#deck .fire .base { fill: url(#base-fire); } #deck .bolt .base { fill: url(#base-bolt); } #deck .both .base { fill: url(#base-both); } #deck .twin .base { fill: url(#base-twin); }
+#deck .fire .glow { fill: url(#glow-fire); } #deck .bolt .glow { fill: url(#glow-bolt); } #deck .both .glow, #deck .fused .glow { fill: url(#glow-both); } #deck .twin .glow { fill: url(#glow-twin); }
+#deck .glow { opacity: .4; transition: opacity .2s; } #deck .base { fill-opacity: .92; }
+#deck .icon { fill: var(--i); transition: opacity .15s; } #deck .line { fill: none; stroke: var(--i); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#deck .ring { fill: none; stroke: var(--c); stroke-width: 2.4; } #deck .wait { fill: none; stroke: #05080d; stroke-opacity: .72; stroke-dasharray: 0 100; }
+#deck .fill { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 0 200; opacity: 0; } #deck .live .fill { opacity: 1; stroke: var(--i); }
+#deck .key rect { fill: #0c1218; stroke: #ffffff4d; }
+#deck .cooling .icon { opacity: .42; } #deck .cooling .ring { stroke-opacity: .45; } #deck .cooling .glow { opacity: 0; }
+#deck .live .glow { opacity: 1; } #deck .full .fill, #deck .fused .fill { stroke: #fff; } #deck .fused { --c: #b469ff; --i: #dfc2ff; }
+#deck .off { opacity: .5; } #deck .off .glow { opacity: 0; } #deck .body { transform-box: view-box; }
+#deck .join path { fill: none; stroke: url(#mix); stroke-width: 2.8; stroke-linejoin: round; stroke-linecap: round; opacity: .95; } #deck .join .halo { stroke-width: 9; opacity: .16; transition: opacity .15s; }
+#deck .join.live path { stroke-width: 3; opacity: 1; } #deck .join.live .halo { stroke-width: 11; opacity: .5; } #deck .join.full path:not(.halo) { stroke: #ead6ff; }
+#ails { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; font-size: 13px; text-shadow: 0 1px 4px #000; }
 #ails span { --c: #ff9a4a; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--c); color: var(--c); font-weight: 650; background: linear-gradient(90deg, color-mix(in srgb, var(--c) 38%, #0c1218) calc(var(--left) * 100%), #0c1218cc 0); }
 #ails [data-ail=poison] { --c: #7dffb6; }
 #ails [data-ail=bleed] { --c: #ff7d86; }
 #ails .stays { box-shadow: 0 0 0 1px var(--c), 0 0 10px color-mix(in srgb, var(--c) 60%, transparent); }
-#ails em { font-style: normal; color: #dccbff; }
+#ails em { font-style: normal; color: #ead6ff; padding: 2px 8px; border-radius: 6px; background: #0c1218cc; border: 1px solid #b469ff80; }
 #foe { position: fixed; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 34px)); width: min(440px, 70vw); transform: translateX(-50%); text-align: center; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
 #foe.on { opacity: 1; }
 #foe span { display: block; margin-bottom: 5px; color: #b9f5d6; font-weight: 650; }
@@ -42,6 +69,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #touch { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(18px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 #touch button { font: inherit; font-weight: 650; color: #ffe4b0; background: #0c1218b0; border: 1px solid #ffffff38; border-radius: 14px; width: 70px; height: 52px; padding: 4px; font-size: 12px; line-height: 1.15; touch-action: manipulation; }
 #touch .wide { grid-column: 1 / -1; width: auto; height: 38px; }
+#touch button { --c: #6c7480; border-color: var(--c); background: linear-gradient(0deg, #05080de6 var(--wait, 0%), color-mix(in srgb, var(--c) 30%, #0c1218cc) 0); }
+#touch [data-act^=fire] { --c: #ff9a3d; } #touch [data-act^=bolt] { --c: #58b4ff; color: #dcf1ff; } #touch :is([data-act=bothBurst], [data-act=swoop]) { --c: #b469ff; color: #f0e2ff; }
 #touch button:active { background: #ffb02e; color: #0c1218; }
 @media (prefers-reduced-motion: reduce) { .eyes i { animation: none; } }
 #sound { position: fixed; right: max(18px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 14px; background: #0c1218b0; border: 1px solid #ffffff38; color: #ffe4b0; cursor: pointer; touch-action: manipulation; }
@@ -70,5 +99,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #film button:focus-visible { outline: 2px solid #ffb02e; outline-offset: -2px; }
 #film kbd { font: 700 12px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; padding: 6px 8px; border-radius: 6px; border: 1px solid #ffffff3a; color: #ffd27a; }
 #film kbd[hidden] { display: none; }
-.film :is(#hp, #ails, #foe, #left, #hints, #touch) { visibility: hidden; }
+.film :is(#deck, #foe, #left, #hints, #touch) { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { #film::before, #film::after, #film p { transition: none; } }
+@media (max-height: 640px) { #hints { font-size: 11px; line-height: 1.15; gap: 2px; max-width: calc(50vw - 40vh); } #hints kbd { font-size: 10px; min-width: 20px; padding: 3px 5px; } }
