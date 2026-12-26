@@ -112,6 +112,9 @@ export class Scenes {
   _next() { do this.shot = this.queue.shift(); while (this.shot && !(this.shot[2]?.(this.g) ?? true)); this.st = 0; }
   _stop() { this.ended = this.now; if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; if (this.now?.star) for (const e of this.cast) { e.staged = false; if (e.state === 'wake' && !e.fallen) e.wait = Math.min(e.wait, e.st + 0.3); } this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
 
+  /** Ends a scene that is playing, for a new start. A half-boss ends his own. */
+  cut() { if (this.now && !this.now.half) this._stop(); }
+
   /** Puts the camera back where the game left it. Call before the game moves it. */
   release(camera) { if (this.moved) { camera.position.copy(this.from); this.moved = false; } }
 
