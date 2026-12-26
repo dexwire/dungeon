@@ -105,8 +105,8 @@ export class Gargoyle {
 
   hurt(d, kind) {
     if (!d || this.target.dead > 0) return;
-    this.u.flash.value = 1; if (this.state === 'statue') { this._go('wake', 'Wake', 0.1); this.target.hp -= d * 0.5; return; }
-    if (this.state === 'wake') d *= 0.5;
+    this.u.flash.value = 1; if (this.state === 'statue') this._go('wake', 'Wake', 0.1);
+    if (this.state === 'wake' && this.c.boss) d *= 0.5;
     this.target.hp -= d; this.hurtSum += d;
     if (this.target.hp <= 0) { this.target.hp = 0; this.target.dead = 1e9; this._go('dead', 'Death', 0.12); this.cracked = false; return; }
     if (this.hurtSum >= this.c.poise && !['wake', 'hit', 'fall'].includes(this.state)) { this.hurtSum = 0; if (this.position.y > 0.3) { this._go('fall', 'Hit', 0.08); this.vel.y = 1; } else this._go('hit', 'Hit', 0.06); }
@@ -134,7 +134,7 @@ export class Gargoyle {
       if (this.st > D.Wake) this._launch();
     } else if (s === 'stalk') {
       turn = c.turn; this.think -= dt; this.aloft = h.y > 2.2 ? this.aloft + dt : 0;
-      const near = flat < c.near; want = near ? 0 : c.walk * clamp(1.2 - Math.abs(off), 0.25, 1); if (this.w.Walk < 0.01 || near !== this.near) { this.near = near; this.clip = near ? 'Idle' : 'Walk'; this.fade = 0.25; }
+      const near = flat < (may() ? c.near : c.near * 2); want = near ? 0 : c.walk * clamp(1.2 - Math.abs(off), 0.25, 1); if (this.w.Walk < 0.01 || near !== this.near) { this.near = near; this.clip = near ? 'Idle' : 'Walk'; this.fade = 0.25; }
       if (!alive) { want = 0; this.clip = 'Idle'; }
       else if (this.aloft > 0.9 || (flat > 9 && this.think < 0) || this.st > (c.boss ? 14 : 7)) this._launch();
       else if (this.think < 0 && Math.abs(off) < 0.6 && may()) {

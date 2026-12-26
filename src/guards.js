@@ -7,14 +7,14 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** A small gargoyle: the boss's body at about half the size, quick and fragile. It swipes on the ground and dives from the air. */
 const IMP = {
-  ...FOE, boss: false, hp: 6, scale: 0.60, ledge: 0.75, plinth: 1.15, wakeRange: 9, size: 0.5, tint: [0.66, 0.68, 0.74],
+  ...FOE, boss: false, hp: 5, scale: 0.60, ledge: 0.75, plinth: 1.15, wakeRange: 9, size: 0.5, tint: [0.66, 0.68, 0.74], dead: '1.10, 1.12, 1.20',
   walk: 2.5, turn: 5, fly: 6, near: 1.35, body: 0.6, tall: 1.2, hover: 4.6, height: [1.7, 0.5],
   swipe: { damage: 7, reach: 1.75, arc: 1.1, from: 1.8, combo: 0.35 }, slam: null, spit: null, dive: { damage: 9, reach: 1.15, speed: 12 },
   poise: 2, rubble: 34, dust: 0.45,
 };
 /** A guardian lion in jade-grey stone. It stays on the ground: gallops in, circles, bites, and pounces from a few metres off. */
 const LION = {
-  ...IMP, hp: 8, scale: 1.0, ledge: 0.5, plinth: 1.35, size: 0.55, tint: [0.74, 0.74, 0.74], dead: '1.24, 1.40, 1.31', plain: 0.5, heat: [3.0, 1.7, 0.4], fx: 'fire',
+  ...IMP, hp: 6, scale: 1.0, ledge: 0.5, plinth: 1.35, size: 0.55, tint: [0.74, 0.74, 0.74], dead: '0.98, 1.10, 1.03', plain: 0.5, heat: [3.0, 1.7, 0.4], fx: 'fire',
   walk: 1.5, run: 4.8, turn: 5, near: 1.5, body: 0.75, tall: 1.2, gait: { Walk: 0.95, Run: 3.6 },
   swipe: { damage: 8, reach: 2.0, arc: 0.9, from: 2.1 }, pounce: { damage: 11, reach: 1.15, from: [2.6, 6.8], air: 0.55 }, dive: null, color: 0x35463d,
 };
