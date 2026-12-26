@@ -15,19 +15,19 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Blast off, on the ground: fire and lightning straight down, and up he goes. Hold for purple and more height. The ground he leaves burns whatever stands on it for a few seconds, wider and stronger the longer the charge | B | E |
 | Glide on or off, in the air (on the ground it holds the run) | L3 | T |
 | Dash, eight directions with the stick | X | Q |
-| Swoop into a purple ground smash (in the air) | B | E |
+| Swoop smash, in the air: fire and lightning where the fist lands. Hold to hover and charge; at full charge it is purple. A dash or a jump calls it off | B | E |
 | Fire sweep: a quarter ring rolls out at the target, without turning. Hold to charge | LB | 1 |
 | Call lightning down on a target near by, or in front; works in the air. Hold to charge | RB | 2 |
 | Purple blast (large area). Hold to charge | LB + RB | 3 |
 | Purple homing shot | Charge LT and RT together, then let go | Hold F and G |
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |
-| Portrait camera | View | C |
+| Portrait camera | | C |
 | Camera on the target, or back to normal. It turns to the nearest enemy, awake ones first, unless you pick another | Y | V |
 | Pick another target, with the camera on one | Flick the right stick | Tab, or swipe |
 | Camera behind, or onto the gargoyle in a fight | R3 | R |
 | Zoom | D-pad up / down | Wheel |
-| Show or hide help | Menu | H |
+| Show or hide the list of controls | View | H |
 | Volume | D-pad left / right | - and =, M to mute |
 
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
@@ -53,9 +53,9 @@ The display at the bottom of the screen shows all of this, with lines between th
 
 | From the owl | Does |
 |---|---|
-| Fire (LT, LB, the fire side of a quick launch) | Sets enemies burning: 0.3 damage a second for each stack, up to 5 stacks, until 4 seconds after the last hit. Charged fire leaves 2 stacks |
-| Lightning (RT, RB, the lightning side of a quick launch) | Leaps on to as many as 3 more awake enemies within 5.5 m of each other, with 60% of the damage each time |
-| Purple (charged LT + RT, charged launch, swoop smash, LB + RB) | Stuns for about 2 seconds, and brings fliers down. Bosses and half-bosses are only stunned by LB + RB, for 1 second and at most once in 6 |
+| Fire (LT, LB, the fire side of a quick launch or swoop) | Sets enemies burning: 0.3 damage a second for each stack, up to 5 stacks, until 4 seconds after the last hit. Charged fire leaves 2 stacks |
+| Lightning (RT, RB, the lightning side of a quick launch or swoop) | Leaps on to as many as 3 more awake enemies within 5.5 m of each other, with 60% of the damage each time |
+| Purple (charged LT + RT, charged launch, charged swoop smash, LB + RB) | Stuns for about 2 seconds, and brings fliers down. Bosses and half-bosses are only stunned by LB + RB, for 1 second and at most once in 6 |
 
 | From enemies | Leaves on the owl |
 |---|---|

@@ -72,10 +72,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep, hold to charge'], ['RB', 'Call lightning, hold to charge'], ['LB + RB', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['LT + RT', 'Charge both: purple shot'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep, hold to charge'], ['R1', 'Call lightning, hold to charge'], ['L1 + R1', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['L2 + R2', 'Charge both: purple shot'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep, hold to charge'], ['R', 'Call lightning, hold to charge'], ['L + R', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['ZL + ZR', 'Charge both: purple shot'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep, hold to charge'], ['2', 'Call lightning, hold to charge'], ['3', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Blast off, or swoop smash in the air. Hold for purple'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep, hold to charge'], ['RB', 'Call lightning, hold to charge'], ['LB + RB', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['LT + RT', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['View', 'Show or hide controls']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Blast off, or swoop smash in the air. Hold for purple'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep, hold to charge'], ['R1', 'Call lightning, hold to charge'], ['L1 + R1', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['L2 + R2', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['Create', 'Show or hide controls']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Blast off, or swoop smash in the air. Hold for purple'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep, hold to charge'], ['R', 'Call lightning, hold to charge'], ['L + R', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['ZL + ZR', 'Charge both: purple shot'], ['D-pad ◀ ▶', 'Volume'], ['−', 'Show or hide controls']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Blast off, or swoop smash in the air. Hold for purple'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep, hold to charge'], ['2', 'Call lightning, hold to charge'], ['3', 'Purple blast, hold to charge. Clears burning, poison and bleeding'], ['F + G', 'Charge both: purple shot'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Show or hide controls']],
 };
 const hints = $('#hints'), deck = new Deck($('#deck'));
 function showHints(device, name = '') {
@@ -84,8 +84,8 @@ function showHints(device, name = '') {
   $('#film kbd').textContent = HINTS[set].find(([, t]) => t.startsWith('Jump'))[0]; $('#film kbd').hidden = device === 'touch';
   $('#ails em').textContent = `${device === 'touch' ? 'Purple blast' : HINTS[set].find(([, t]) => t.startsWith('Purple blast'))[0]} to cleanse`;
   const key = (t) => HINTS[set].find(([, h]) => h.includes(t))[0];
-  deck.label({ L: key('Homing fire'), R: key('Homing lightning'), fire: key('Fire sweep'), bolt: key('Call lightning'), both: key('Purple blast').replaceAll(' ', ''), swoop: key('blast off') }, device === 'touch');
-  hints.className = device === 'gamepad' ? 'pad' : '';
+  deck.label({ L: key('Homing fire'), R: key('Homing lightning'), fire: key('Fire sweep'), bolt: key('Call lightning'), both: key('Purple blast').replaceAll(' ', ''), swoop: key('swoop smash') }, device === 'touch');
+  hints.classList.toggle('pad', device === 'gamepad');
   hints.hidden = device === 'touch'; $('#touch').hidden = device !== 'touch';
 }
 input.onDevice = showHints;
@@ -262,13 +262,13 @@ function step(hero, dt) {
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);
   audio.follow(hero, boss, fx, world, camera, guards?.list, half);
-  if (hero.smashed) input.rumble(1, 1, 450);
+  if (hero.smashed) input.rumble(1, 1, hero.smashed === 'both' ? 520 : 340); else if (hero.swoop?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
   if (hero.burstFired) input.rumble(1, 0.8, hero.burstFired === 'both' ? 520 : 300);
   else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * hero.burst.power, 0.15 + 0.5 * hero.burst.t + 0.2 * hero.burst.power, 130); } }
   if (hero.primed || hero.burst?.primed) input.rumble(0.3, 0.9, 140);
-  const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw, hero.launch && !hero.launch.fired ? hero.launch.power : 0);
+  const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw, hero.launch && !hero.launch.fired ? hero.launch.power : 0, hero.swoop && !hero.swoop.let ? hero.swoop.power : 0);
   if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
   bolts.end();
