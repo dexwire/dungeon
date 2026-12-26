@@ -4,7 +4,7 @@
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_ACTIONS = {
   jump: [PAD.A], fireShot: [PAD.LT], boltShot: [PAD.RT], fireBurst: [PAD.LB], boltBurst: [PAD.RB], dash: [PAD.X], swoop: [PAD.B],
-  glide: [PAD.L3], focus: [PAD.Y], portrait: [PAD.BACK], recenter: [PAD.R3], help: [PAD.START], quieter: [PAD.LEFT], louder: [PAD.RIGHT],
+  glide: [PAD.L3], focus: [PAD.Y], recenter: [PAD.R3], help: [PAD.BACK], quieter: [PAD.LEFT], louder: [PAD.RIGHT],
 };
 const KEY_ACTIONS = {
   jump: ['Space'], fireShot: ['KeyJ', 'KeyF'], boltShot: ['KeyK', 'KeyG'], fireBurst: ['Digit1', 'KeyU'], boltBurst: ['Digit2', 'KeyI'], bothBurst: ['Digit3', 'KeyO'], dash: ['KeyQ'], swoop: ['KeyE'],

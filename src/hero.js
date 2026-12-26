@@ -11,7 +11,7 @@ export const TUNE = {
   flyHold: 0.2, climb: 4.2, flySpeed: 6.5, doubleTap: 0.3,             // hold jump this long to take off; double-tap drops
   hoverBeat: 1.45, climbBeat: 0.95,                                     // seconds per wing-beat
   glideSink: -1.15, glideSpeed: 9.5, glideMin: 5,
-  swoopFall: 30, swoopForward: 9,
+  swoopFall: 30, swoopForward: 9, swoopTap: 0.22, swoopCharge: 0.75, swoopDrift: 0.35,      // B in the air: held past a tap he hovers and charges, to purple; share of his flying speed meanwhile
   tapTime: 0.22, chargeTime: 1.3,                                       // shorter is a tap; full charge takes this long after it
   backTime: 0.9, backSpeed: 1.5, backFly: 4,                            // stick pulled back: retreat this long, still facing forward, then turn round
   dashMemory: 0.9,                                                      // a dash this soon after changing direction is still a sidestep or backstep
@@ -104,15 +104,18 @@ export class Hero {
 
   /** Takes a hit unless he is dashing, smashing, launching or was just hit. Returns whether it landed. */
   hurt(damage, from) {
-    if (this.down || this.dash || this.swoop || this.hurtT < TUNE.mercy || (this.launch?.let && this.launch.t < TUNE.launchSafe)) return false;
+    if (this.down || this.dash || this.swoop?.let || this.hurtT < TUNE.mercy || (this.launch?.let && this.launch.t < TUNE.launchSafe)) return false;
     const p = this.position, d = this.knock.set(p.x - from.x, 0, p.z - from.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     d.normalize().multiplyScalar(TUNE.knock * Math.min(1.3, damage / 15)); this.hp = Math.max(0, this.hp - damage); this.hurtT = 0; this.struck = true;
-    if (this.burst && !this.burst.fired) this.burst = null; if (!this.launch?.fired) this.launch = null;
+    if (this.burst && !this.burst.fired) this.burst = null; if (!this.launch?.fired) this.launch = null; this._unswoop();
     if (this.hp <= 0) this._collapse();
     return true;
   }
 
-  _collapse() { this.down = { t: 0 }; this.ails.clear(); this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
+  /** Calls off a swoop that is still charging, and hovers on. */
+  _unswoop() { if (this.swoop && !this.swoop.let) { this.swoop = null; return true; } return false; }
+
+  _collapse() { this.down = { t: 0 }; this.ails.clear(); this._unswoop(); this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
 
   /** Burning, poison or bleeding from an enemy. A boss's stays until both bumpers clear it. */
   afflict(kind, stays) { if (!this.down) this.ails.add(kind, stays); }
@@ -152,7 +155,7 @@ export class Hero {
 
   // ---------------------------------------------------------------- commands
   jump() {
-    if (this.swoop || (this.launch?.let && !this.launch.fired)) return 'jump'; if (!this.launch?.fired) this.launch = null;
+    if (this._unswoop()) return 'fly'; if (this.swoop || (this.launch?.let && !this.launch.fired)) return 'jump'; if (!this.launch?.fired) this.launch = null;
     const dbl = this.t - this.lastTap < TUNE.doubleTap; this.lastTap = this.t; this.jumpHeld = 0; this.noFly = false;
     if (this.grounded) { this.vy = TUNE.jump; this.grounded = false; this.airTime = 0; this.flapT = 0.12; return 'jump'; }
     if (dbl && (this.flying || this.gliding)) { this.flying = this.gliding = false; this.noFly = true; this.vy = Math.min(this.vy, -2.5); return 'drop'; }
@@ -175,20 +178,20 @@ export class Hero {
 
   /** dir: world-space stick vector; with the stick at rest he dashes the way he faces. Eight directions, measured from the way he faced before the stick moved. */
   startDash(dir) {
-    if (this.dashCool > 0 || this.swoop) return false;
+    if (this.dashCool > 0 || this.swoop?.let) return false;
     if (this.stamina < TUNE.dashCost) { this.denied = 'dash'; return false; }
-    this.stamina -= TUNE.dashCost; this.rested = 0; this.launch = null;
+    this._unswoop();     this.stamina -= TUNE.dashCost; this.rested = 0; this.launch = null;
     const from = this.gliding ? this.heading : this.focusYaw ?? this.base, ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, n = dir.length() > 0.1 ? Math.round(wrap(ang - from) / (Math.PI / 4)) : 0, face = wrap(ang - n * Math.PI / 4);
     this.dash = { clip: DASH[(n + 8) % 8], face, t: 0, x: Math.sin(ang), z: Math.cos(ang) }; this.dashCool = TUNE.dashTime + TUNE.dashCooldown; this.backT = this.baseT = 0; this.base = face;
     if (!this.flying && !this.gliding) this.vy = this.grounded ? TUNE.dashHop : Math.max(this.vy, 1.2);
     this.grounded = false; return true;
   }
 
-  /** Dive from the air into a ground smash. */
+  /** Dive from the air into a ground smash. A tap goes at once; held, he hovers and charges until the button is let go. */
   startSwoop() {
     if (this.grounded || this.swoop || !this._ready('dive')) return false;
-    this._spend('dive', TUNE.wait.dive); this.early = {};
-    this.swoop = { t: 0, hit: false, from: this.position.y }; this.flying = this.gliding = false; this.dash = null; this.burst = null; this.launch = null; this.noFly = true; this.vy = Math.max(this.vy, 1.5); return true;
+    this.early = {}; this.swoop = { t: 0, real: 0, power: 0, let: false, hit: false }; for (const a of Object.values(this.aim)) a.held = a.pending = false;
+    this.flying = true; this.gliding = false; this.dash = null; this.burst = null; this.launch = null; this.vy = Math.max(this.vy, 1.5); return true;
   }
 
   /** Winds up a bumper attack. It goes off at once after a tap; held, it waits and charges. A second bumper turns a charging one into the big blast. */
@@ -217,7 +220,11 @@ export class Hero {
   // ---------------------------------------------------------------- simulation
   /** dir: world-space stick vector 0..1. ctl: { jumpHeld, target, camYaw } */
   update(dt, dir, solids, ctl) {
-    const sw = this.swoop; this.smashed = false; if (sw) { sw.t += dt; if (sw.hit && sw.t > this.dur.Smash) this.swoop = null; }
+    const sw = this.swoop; this.smashed = false;
+    if (sw && !sw.let) {
+      const was = sw.power; sw.real += dt; sw.power = clamp((sw.real - TUNE.swoopTap) / TUNE.swoopCharge, 0, 1); sw.primed = sw.power === 1 && was < 1;
+      if (!ctl.launchHeld) { sw.let = true; sw.primed = false; sw.t = Math.min(sw.real, 0.16); this.flying = false; this.noFly = true; this._spend('dive', TUNE.wait.dive); }
+    } else if (sw) { sw.t += dt; if (sw.hit && sw.t > this.dur.Smash) this.swoop = null; }
     const la = this.launch; this.launched = null;
     if (la) {
       la.real += dt;
@@ -230,7 +237,7 @@ export class Hero {
         if (la.t >= 1) this.launch = null;
       }
     }
-    const mag = this.swoop || (la && !la.fired) ? 0 : Math.min(1, dir.length()), p = this.position, w = this.w;
+    const mag = sw?.let || (la && !la.fired) ? 0 : Math.min(1, dir.length()), p = this.position, w = this.w;
     this.hurtT += dt; if (!ctl.paused) this._suffer(dt); if (this.down) this.down.t += dt; else if (this.hurtT > TUNE.regenWait && !this.ails.any) this.hp = Math.min(TUNE.health, this.hp + TUNE.regen * dt);
     p.x += this.knock.x * dt; p.z += this.knock.z * dt; this.knock.multiplyScalar(Math.exp(-6 * dt));
     this.t += dt; this._recover(dt, ctl); this.dashCool -= dt; this.landT += dt; this.flapT += dt;
@@ -251,7 +258,7 @@ export class Hero {
     }
     this.focusYaw = ctl.focus ? Math.atan2(ctl.focus.x - p.x, ctl.focus.z - p.z) : null;      // with the camera on a target he squares up to it at rest, and dashes around it
     let face = null, rate = this.gliding ? 3.2 : 10;
-    if (this.dash) { face = this.dash.face; rate = 16; } else if (mag > 0.03) face = this.backing ? this.heading : ang; else if (charging) face = ctl.camYaw; else if (this.focusYaw !== null && !this.gliding && !this.swoop && !this.down) face = this.focusYaw;
+    if (this.dash) { face = this.dash.face; rate = 16; } else if (mag > 0.03) face = this.backing ? this.heading : ang; else if (charging) face = ctl.camYaw; else if (this.focusYaw !== null && !this.gliding && !sw?.let && !this.down) face = this.focusYaw;
     if (charging && this.burst.kind !== 'both' && ctl.target && !this.dash) { face = Math.atan2(ctl.target.x - p.x, ctl.target.z - p.z); rate = 14; }      // squares up to what he is about to hit
     if (aiming && !this.dash) { const q = ctl.target ? Math.atan2(ctl.target.x - p.x, ctl.target.z - p.z) : ctl.camYaw; if (face === null || Math.abs(wrap(q - face)) > 0.9) { face = q; rate = 12; } }
     const err = face === null ? 0 : wrap(face - this.heading);
@@ -263,21 +270,22 @@ export class Hero {
     const climbing = this.flying && this.jumpHeld > 0.06;
     if (!this.grounded) {
       this.airTime += dt;
-      if (this.swoop) this.vy = damp(this.vy, sw.t < 0.16 ? 1.2 : -TUNE.swoopFall, sw.t < 0.16 ? 6 : 7, dt);
+      if (sw && !sw.let) this.vy = damp(this.vy, p.y < 1.6 ? 2.5 : 0, 5, dt);
+      else if (this.swoop) this.vy = damp(this.vy, sw.t < 0.16 ? 1.2 : -TUNE.swoopFall, sw.t < 0.16 ? 6 : 7, dt);
       else if (this.gliding) this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt);
       else if (this.flying && this.vy > TUNE.climb + 0.5) this.vy -= TUNE.gravity * dt;                          // still riding the launch
       else if (this.flying) this.vy = damp(this.vy, climbing ? TUNE.climb : 0, climbing ? 3.5 : 5, dt);
       else this.vy -= TUNE.gravity * (this.dash ? 0.35 : charging ? 0.45 : this.vy < 0 ? 0.92 : 1) * dt;
       if (p.y > TUNE.ceiling) this.vy = Math.min(this.vy, 0);
       this.vy = Math.max(this.vy, this.swoop ? -TUNE.swoopFall : -13); p.y += this.vy * dt;
-      if (p.y <= 0) { p.y = 0; if (this.swoop) { this.swoop.hit = this.smashed = true; this.swoop.t = 0; this.speed = 0; } else if (this.vy < -3) { this.landT = 0; this.landed = Math.min(1, -this.vy / 9); } this.vy = 0; this.grounded = true; this.gliding = this.flying = false; }
+      if (p.y <= 0) { p.y = 0; if (this.swoop) { this.swoop.hit = true; this.smashed = sw.power === 1 ? 'both' : 'small'; this.swoop.t = 0; this.speed = 0; } else if (this.vy < -3) { this.landT = 0; this.landed = Math.min(1, -this.vy / 9); } this.vy = 0; this.grounded = true; this.gliding = this.flying = false; }
     }
     // half stick walks, the rest of the travel opens up into a run
     const z = TUNE.walkZone; let want = mag < z ? (mag / z) * WALK : WALK + (mag - z) / (1 - z) * (RUN - WALK);
     if (charging) want *= 0.35; if (!this.grounded) want = mag * (this.flying ? TUNE.flySpeed : TUNE.airSpeed);
     if (this.gliding) want = Math.max(TUNE.glideMin, mag * TUNE.glideSpeed);
     if (this.backing) want = -mag * (this.grounded ? TUNE.backSpeed * (charging ? 0.5 : 1) : TUNE.backFly);
-    if (this.swoop) want = this.swoop.hit ? 0 : TUNE.swoopForward;
+    if (sw && !sw.let) want *= TUNE.swoopDrift; else if (this.swoop) want = this.swoop.hit ? 0 : TUNE.swoopForward;
     this.speed = damp(this.speed, want, this.grounded ? (want > this.speed ? 7 : 10) : 2.6, dt); if (Math.abs(this.speed) < 0.02) this.speed = 0;
     const go = aiming && mag > 0.03 && !this.gliding && !this.backing ? ang : this.heading + this.backOff;
     if (this.dash) { p.x += this.dash.x * Math.abs(this.speed) * dt; p.z += this.dash.z * Math.abs(this.speed) * dt; }      // running speed carries into the dash, not across it
@@ -314,8 +322,9 @@ export class Hero {
       burstW = Math.max(0, Math.min(1, b.t / 0.09, (1 - b.t) / 0.16)); if (b.t >= 1) { this.burst = null; burstW = 0; }
     }
     // swoop: dive blends into the landing just before the fist arrives
-    const sw = this.swoop, near = sw && !sw.hit ? clamp(1 - (this.position.y - 0.25) / 1.3, 0, 1) : 0;
-    w.dive = sw && !sw.hit ? damp(w.dive ?? 0, 1, 14, dt) : 0; const smashW = sw?.hit ? Math.min(1, (D.Smash - sw.t) / 0.15) : near, smashT = sw?.hit ? sw.t : 0;
+    const sw = this.swoop, near = sw?.let && !sw.hit ? clamp(1 - (this.position.y - 0.25) / 1.3, 0, 1) : 0;
+    w.dive = sw?.let && !sw.hit ? damp(w.dive ?? 0, 1, 14, dt) : 0; const smashW = sw?.hit ? Math.min(1, (D.Smash - sw.t) / 0.15) : near, smashT = sw?.hit ? sw.t : 0;
+    w.raise = damp(w.raise ?? 0, sw && !sw.let ? 1 : 0, 12, dt);      // charging a swoop: the fist goes up
     const airT = (this.flying ? 0.55 + 0.18 * Math.sin(this.beat * 6.283 + 0.6) : clamp(0.5 - this.vy / 9, 0, 1)) * D.Air;
     this._fuse();
     // hits rock him back; at zero health he drops to one knee
@@ -326,7 +335,7 @@ export class Hero {
       const layer = (n, k, time) => { k = clamp(k, 0, 1); put(`${n}:${g}`, rem * k, time); rem *= 1 - k; };
       if (arm) { const a = this._aim(arm, dt, ctl), n = a.draw > 0 ? `Draw${arm}` : `Aim${arm}`; put(n, a.w, (a.draw > 0 ? a.draw : Math.min(a.t, 1)) * D[n]); rem -= a.w; }
       // legs keep running or hanging while the upper body lets fly
-      layer(bn, g === 'legs' ? burstW * (1 - w.move) * (1 - w.air) : burstW, bt); layer('Launch', launchW, launchT);
+      layer(bn, g === 'legs' ? burstW * (1 - w.move) * (1 - w.air) : burstW, bt); layer('Launch', launchW, launchT); if (w.raise > 0.01 && !burstW) layer('Smite', g === 'legs' ? 0 : w.raise, (BURST.bolt[3] + 0.006 * (sw?.power ?? 0) * Math.sin(this.t * 60)) * D.Smite);
       layer('Smash', Math.max(smashW, this.downW), smashW > 0 ? smashT : D.Smash * 0.38); layer('Dive', w.dive, loop('Dive')); if (hurtW > 0) layer('DashBack', g === 'legs' ? hurtW * 0.3 : hurtW, 0.2); else layer(dn, dashW, dt2); layer('Glide', w.glide, loop('Glide')); layer('Air', w.air, airT); layer('Land', landW, Math.min(this.landT, D.Land));
       const run = arm ? smoothstep(this.speed, RUN * 0.6, RUN * 0.95) : w.run;      // arms stay hanging until he is really running
       layer('Run', w.move * run, this.phase * D.Run); layer('Walk', w.move * (run < 1 ? 1 : 0), this.phase * D.Walk); layer('Idle', 1, loop('Idle'));
@@ -381,7 +390,7 @@ export class Hero {
     const an = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)); turnBone(this.bones.head, id.clone().slerp(q, k * 0.8 * Math.min(1, 0.9 / Math.max(an, 0.01))));
   }
 
-  launchKind(side) { return this.launch?.power === 1 ? 'both' : side === 'L' ? 'fire' : 'bolt'; }
+  launchKind(side) { return (this.launch ?? this.swoop)?.power === 1 ? 'both' : side === 'L' ? 'fire' : 'bolt'; }
 
   // ---------------------------------------------------------------- energy
   /** Ambient arcs, wind-up glow, and the launch of anything released this frame. */
@@ -416,9 +425,13 @@ export class Hero {
     }
     const fwd = v[4].set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
     if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17 + 0.15 * power); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
-    if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.smite(p.clone(), 'both', 6.5); }
-    if (sw && !sw.hit) { const f = this.at('hand_R', v[0]).clone(); fx.charge('both', f, Math.min(1, sw.t * 2.5), 0.15); for (const n of ['p1_L', 'p1_R', 's3_L', 's3_R']) bolts.bolt(this.at(n, v[1]), f, { color: PURPLE, width: 0.006, jag: 0.2, depth: 5, seed: tick + n.charCodeAt(1) + (n[3] === 'L' ? 9 : 0), power: 0.9, forks: 1 }); }
-    if (sw?.hit && sw.t < 0.8) for (let i = 0; i < 4; i++) { const a = tick * 1.9 + i * 1.571, f = this.at('middle1_R', v[0]); f.y = 0.05; bolts.bolt(f, v[1].set(f.x + Math.cos(a) * 1.6, 0.03, f.z + Math.sin(a) * 1.6), { color: PURPLE, width: 0.008, jag: 0.2, depth: 5, seed: tick + i * 9, power: 1 - sw.t, forks: 2 }); }
+    if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.quake(p.clone(), v[1].set(-Math.cos(this.heading), 0, Math.sin(this.heading)), sw.power); }
+    if (sw && !sw.hit) {
+      const f = this.at('hand_R', v[0]).clone(), k = sw.let ? Math.min(1, 0.4 + sw.t * 2.5) : 0.35 + 0.65 * sw.power, size = 0.10 + 0.07 * sw.power, full = sw.power === 1;
+      fx.charge(this.launchKind('R'), f, k, size); if (!full) fx.charge('fire', this.at('hand_L', v[1]), k, size);
+      for (const n of ['p1_L', 'p1_R', 's3_L', 's3_R']) bolts.bolt(this.at(n, v[1]), n.endsWith('L') && !full ? this.at('hand_L', v[2]) : f, { color: full ? PURPLE : n.endsWith('L') ? FIRE : BLUE, width: 0.006, jag: 0.2, depth: 5, seed: tick + n.charCodeAt(1) + (n[3] === 'L' ? 9 : 0), power: 0.9 * k, forks: 1 });
+    }
+    if (sw?.hit && sw.t < 0.8) for (let i = 0; i < 4; i++) { const a = tick * 1.9 + i * 1.571, f = this.at('middle1_R', v[0]); f.y = 0.05; bolts.bolt(f, v[1].set(f.x + Math.cos(a) * 1.6, 0.03, f.z + Math.sin(a) * 1.6), { color: sw.power === 1 ? PURPLE : i % 2 ? FIRE : BLUE, width: 0.008, jag: 0.2, depth: 5, seed: tick + i * 9, power: 1 - sw.t, forks: 2 }); }
     const front = v[5].copy(this.position).addScaledVector(fwd, TUNE.boltAhead).setY(0).clone(), T = ctl.target;
     if (T && Math.hypot(T.x - this.position.x, T.z - this.position.z) < TUNE.boltReach) front.set(T.x, 0, T.z);
     if (charge && b.kind === 'bolt') fx.omen(this.at('cast_socket_R', v[0]), front, charge, power);

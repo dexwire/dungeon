@@ -14,7 +14,7 @@ const DISCS = {
   bolt: { x: 358, y: 112, r: 29, hue: 'bolt', act: 'boltBurst', icon: `<path transform="translate(0 -3) scale(.8)" d="${BOLT}"/><path class="line" d="M-4.6 7.2C-9 7.8-11 9-11 10C-11 12-6 13 0 13S11 12 11 10C11 9 9 7.8 4.6 7.2"/>` },
   R: { x: 448, y: 142, r: 27, hue: 'bolt', act: 'boltShot', icon: `<path d="${BOLT}"/>` },
   launch: { x: 193, y: 32, r: 24, hue: 'twin', act: 'swoop', icon: `<path d="M0-12L5.4-5.4H2V5H-2V-5.4H-5.4Z${WINGS}M-3.4 8.4H-1L-2.2 13ZM1 8.4H3.4L2.2 13Z"/>` },
-  dive: { x: 307, y: 32, r: 24, hue: 'both', act: 'swoop', icon: `<path d="M0 9L5.4 2.4H2V-9H-2V2.4H-5.4Z"/><path d="${WINGS}" transform="translate(0 -4)"/><path class="line" d="M-11 12L-6 10L-3 12.6L0 11L3 12.6L6 10L11 12"/>` },
+  dive: { x: 307, y: 32, r: 24, hue: 'twin', act: 'swoop', icon: `<path d="M0 9L5.4 2.4H2V-9H-2V2.4H-5.4Z"/><path d="${WINGS}" transform="translate(0 -4)"/><path class="line" d="M-11 12L-6 10L-3 12.6L0 11L3 12.6L6 10L11 12"/>` },
 };
 // flame on the left half of each join, lightning on the right, purple where they meet
 const JOINS = {
@@ -52,7 +52,7 @@ export class Deck {
 
   update(hero) {
     const { aim, burst: b, launch: la } = hero, live = b && !b.fired ? b : null, wind = la && !la.fired;
-    const use = { L: aim.L.held ? aim.L.draw : -1, R: aim.R.held ? aim.R.draw : -1, fire: -1, bolt: -1, both: -1, launch: wind ? la.power : -1, dive: hero.swoop && !hero.swoop.hit ? 1 : -1 };
+    const use = { L: aim.L.held ? aim.L.draw : -1, R: aim.R.held ? aim.R.draw : -1, fire: -1, bolt: -1, both: -1, launch: wind ? la.power : -1, dive: hero.swoop && !hero.swoop.hit ? hero.swoop.power : -1 };
     if (live) use[live.kind] = live.power;
     for (const [k, d] of Object.entries(this.discs)) {
       const left = hero.wait[k], cooling = left > 0, off = (k === 'launch' && !hero.grounded) || (k === 'dive' && hero.grounded);

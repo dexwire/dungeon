@@ -118,12 +118,26 @@ export class Effects {
   /** The ground launch: fire and lightning side by side under the hands, or one purple blast at full power. Either leaves the ground burning. */
   geyser(l, r, power) {
     this._zone(l, r, power);
-    const ring = (b) => { b.ring ??= this.rings.find((q) => !q.visible && !this.blasts.some((o) => o !== b && o.ring === q)) ?? null; };
     if (power === 1) { this.explode('both', l.clone().add(r).multiplyScalar(0.5), 4.6, true, 1, true); return; }
-    for (const [kind, p] of [['fire', l], ['bolt', r]]) { this.explode(kind, p, 2.4 + power, false, 1 + Math.round(power)); ring(this.blasts.at(-1)); }
-    // a skirt of flame rolls out on the fire side to match the lightning
+    for (const [kind, p] of [['fire', l], ['bolt', r]]) { this.explode(kind, p, 2.4 + power, false, 1 + Math.round(power)); this._ring(this.blasts.at(-1)); }
+    this._skirt(l); this.kick = Math.max(this.kick, 0.8);
+  }
+
+  /** The swoop smash: fire to his left and lightning to his right, or all purple at full power. */
+  quake(at, right, power) {
+    if (power === 1) return this.smite(at, 'both', 7, 1);
+    const l = at.clone().addScaledVector(right, -0.9), r = at.clone().addScaledVector(right, 0.9), radius = 4.6 + 1.4 * power;
+    this.explode('fire', l, radius, true, 2); this._skirt(l); this.smite(r, 'bolt', radius);
+    // a pillar of flame stands beside the bolt
+    for (let i = 0; i < 160; i++) { const h = Math.random(); this.sparks.add(l.x + rand(0.5), 0.1 + h * 3, l.z + rand(0.5), rand(1.2), 3 + 9 * Math.random(), rand(1.2), 0.35 + 0.5 * Math.random(), 0.42 - 0.2 * h, KINDS.fire.hot, KINDS.fire.cool, { drag: 2, rise: 3, grow: 0.8 }); }
+  }
+
+  /** Gives a small blast the ring of a big one. */
+  _ring(b) { b.ring ??= this.rings.find((q) => !q.visible && !this.blasts.some((o) => o !== b && o.ring === q)) ?? null; }
+
+  /** A skirt of flame rolls out along the ground, to match the lightning beside it. */
+  _skirt(l) {
     for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, v = 2.5 + Math.random() * 6; this.sparks.add(l.x + rand(0.25), 0.12 + Math.random() * 0.25, l.z + rand(0.25), Math.cos(a) * v, 0.4 + Math.random() * 2.2, Math.sin(a) * v, 0.35 + Math.random() * 0.5, 0.26, KINDS.fire.hot, KINDS.fire.cool, { drag: 3, rise: 3, grow: 1.4 }); }
-    this.kick = Math.max(this.kick, 0.8);
   }
 
   _makeZones() {
