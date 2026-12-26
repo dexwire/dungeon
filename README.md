@@ -78,7 +78,7 @@ Between attacks they circle, change direction, spring away from shots or after a
 
 ## The stone lion
 
-The half-boss of the level before the yard: a guardian lion in grey stone, over three metres tall on his feet, with jade fire inside. He sits on his plinth until that level's guardians are down, then breaks loose, roars and leaps to the floor. If the owl falls he goes back to his plinth, whole again, and wakes when the owl comes near. 30 health; below half he is quicker, stamps twice as many waves and charges twice.
+The half-boss of the level before the yard: a guardian lion in grey stone, over three metres tall on his feet, with jade fire inside. He sits on his plinth until that level's guardians are down, then breaks loose, roars and leaps to the floor. If the owl falls he goes back to his plinth, whole again, and wakes when the owl comes near. He never leaves his den, but spits fire at an owl who does. 30 health; below half he is quicker, stamps twice as many waves and charges twice.
 
 | His move | Answer |
 |---|---|
