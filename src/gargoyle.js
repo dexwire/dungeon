@@ -66,7 +66,7 @@ export class Gargoyle {
     for (const k of gltf.animations) { const a = this.mixer.clipAction(k); a.play(); a.paused = true; a.setEffectiveWeight(0); this.act[k.name] = a; this.dur[k.name] = k.duration; this.w[k.name] = 0; this.clock[k.name] = 0; }
     // what the owl's attacks aim at and hit
     this.sealed = false; this.shaken = false;
-    this.target = { foe: true, boss: !!c.boss, pos: new THREE.Vector3(), size: c.size ?? 0.85, hp: c.hp, dead: 0, awake: false, onHurt: (d, kind) => this.hurt(d, kind) };
+    this.target = { foe: true, boss: !!c.boss, pos: new THREE.Vector3(), size: c.size ?? 0.85, hp: c.hp, dead: 0, awake: false, onHurt: (d, kind) => this.hurt(d, kind), onStun: (s) => this.stun(s) };
     this._v = Array.from({ length: 5 }, () => new THREE.Vector3()); this._q = Array.from({ length: 3 }, () => new THREE.Quaternion());
     this._m = new THREE.Matrix4(); this.t = Math.random() * 20; this.tempo = 0.92 + Math.random() * 0.2; this.shots = []; this._plinth(stone); this._rubble(); this.reset();
   }
@@ -97,7 +97,7 @@ export class Gargoyle {
   /** Back on the plinth as a statue. */
   reset() {
     this.root.visible = true; this.rubble.visible = false; this.position.set(this.c.home[0], this.c.ledge, this.c.home[1]); this.heading = this.homeYaw; this.vel = new THREE.Vector3(); this.pitch = 0; this.speed = 0; this.sorties = 0; this.shots.length = 0;
-    this.u.stone.value = 1; this.target.hp = this.c.hp; this.target.dead = this.sealed ? 1e9 : 0; this.target.awake = false; this.hurtSum = 0; this.look = 0; this.think = 1; this.combo = 0; this.aloft = 0;
+    this.u.stone.value = 1; this.target.hp = this.c.hp; this.target.dead = this.sealed ? 1e9 : 0; this.target.awake = false; this.hurtSum = 0; this.look = this.stunned = 0; this.think = 1; this.combo = 0; this.aloft = 0;
     this.slide = this.way = this.wayT = this.roll = this.rattle = this.lag = this.lagV = this.nod = this.nodV = this.tilt = this.tiltV = 0; this.stir = 1; this.wary = 1; this.bored = 3 + Math.random() * 4; this.lastYaw = this.heading; this.lastSpeed = 0;
     this.target.pos.copy(this.position).y += 1.6 * this.c.scale; for (const n in this.w) this.w[n] = 0; this.w.Perch = 1; this.clip = 'Perch'; this.fade = 0; this._go('statue', 'Perch', 0);
   }
@@ -109,17 +109,34 @@ export class Gargoyle {
 
   hurt(d, kind) {
     if (!d || this.target.dead > 0) return;
+    if (kind === 'burn') { this.u.flash.value = Math.max(this.u.flash.value, 0.25); this.target.hp -= d * (this.state === 'wake' && this.c.boss ? 0.5 : 1); if (this.target.hp <= 0) this._fall(); return; }      // smouldering never makes him flinch
     this.u.flash.value = 1; if (this.state === 'statue') this._go('wake', 'Wake', 0.1);
     if (this.state === 'wake' && this.c.boss) d *= 0.5;
     this.target.hp -= d; this.hurtSum += d; const jolt = Math.min(1.6, 0.5 + 0.35 * d) * (this.c.boss ? 0.6 : 1); this.nodV -= 5 * jolt; this.tiltV += rand(7) * jolt; this.lagV += rand(8) * jolt;      // every blow rocks him, even when he does not flinch
-    if (this.target.hp <= 0) { this.target.hp = 0; this.target.dead = 1e9; this._go('dead', 'Death', 0.12); this.cracked = false; return; }
+    if (this.target.hp <= 0) { this._fall(); return; }
     if (this.hurtSum >= this.c.poise && !['wake', 'hit', 'fall'].includes(this.state)) { this.hurtSum = 0; if (this.position.y > 0.3) { this._go('fall', 'Hit', 0.08); this.vel.y = 1; } else { this._go('hit', 'Hit', 0.06); this.speed = this.c.boss ? -1.5 : -3; } }
+  }
+
+  _fall() { this.target.hp = 0; this.target.dead = 1e9; this._go('dead', 'Death', 0.12); this.cracked = false; }
+
+  /** Whatever he was doing ends, he drops if he was in the air, and he stands reeling for that long. Returns whether it took. */
+  stun(seconds) {
+    if (!this.awake || this.entering || this.staged || this.state === 'wake' || this.target.dead > 0) return false;
+    this.stunned = seconds; this.hurtSum = this.charge = 0; this.rattle = 1;
+    if (this.position.y > 0.3) { if (this.state !== 'fall') { this._go('fall', 'Hit', 0.08); this.vel.set(this.vel.x * 0.3, 1, this.vel.z * 0.3); } } else { this.vel.set(0, 0, 0); this.speed = 0; this._go('hit', 'Hit', 0.06); }
+    return true;
+  }
+
+  /** While stunned the blow never quite ends: its clip stops halfway and trembles. */
+  _reel(dt) {
+    if (!(this.stunned > 0)) return; this.stunned -= dt; this.rattle = Math.max(this.rattle, 0.6);
+    const n = { hit: 'Hit', land: 'Land' }[this.state]; if (n) { const most = 0.45 * this.dur[n]; this.st = Math.min(this.st, most); if (this.clock[n] > most) this.clock[n] = most; }
   }
 
   // ---------------------------------------------------------------- behaviour
   /** Call between fx.begin() and fx.update(). */
   update(dt, hero, fx, solids, camera) {
-    this.t += dt; this.st += dt; this.hurtSum = Math.max(0, this.hurtSum - dt * 1.5); this.u.flash.value = Math.max(0, this.u.flash.value - dt * 6);
+    this.t += dt; this.st += dt; this._reel(dt); this.hurtSum = Math.max(0, this.hurtSum - dt * 1.5); this.u.flash.value = Math.max(0, this.u.flash.value - dt * 6);
     const p = this.position, h = hero.position, dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, dz) - this.heading), alive = !hero.down;
     this.target.awake = this.awake; const [turn, want, aim, slide = 0] = this._act(dt, { hero, fx, h, p, dx, dz, flat, off, alive, camera });
     this._move(dt, { turn, want, slide, off: aim ?? off, h, alive, solids });
@@ -186,7 +203,7 @@ export class Gargoyle {
       const k = this.st / D.Slam; turn = k < 0.42 ? 3.5 : 0;
       if (swing(0.55 * D.Slam)) {
         const at = this._v[0].set(p.x + Math.sin(this.heading) * 1.3, 0.2, p.z + Math.cos(this.heading) * 1.3).clone(); fx.explode('bile', at, c.slam.radius * 0.8, true); this._dust(fx, 40, at);
-        this._strike(hero, fx, c.slam.damage, () => Math.hypot(h.x - at.x, h.z - at.z) < c.slam.radius && h.y < 0.9, at);      // jump or fly over it
+        this._strike(hero, fx, c.slam.damage, () => Math.hypot(h.x - at.x, h.z - at.z) < c.slam.radius && h.y < 0.9, at, 'poison');      // jump or fly over it
       }
       if (k >= 1) this._stalk(0.9 + Math.random());
     } else if (s === 'spit') {
@@ -278,8 +295,9 @@ export class Gargoyle {
   _stalk(wait) { this.think = wait; this.near = null; this._go('stalk', 'Idle', 0.22); }
   _launch() { this.side = Math.random() < 0.5 ? -1 : 1; this.think = 1.4; this.charge = 0; this.vel.set(0, 5, 0); this._go('fly', 'Fly', 0.22); }
 
-  _strike(hero, fx, damage, test, from = this.position) {
-    if (hero.down || !test() || !hero.hurt(damage, from)) return;
+  /** ail: what the blow leaves on the owl, as in ailments.js. */
+  _strike(hero, fx, damage, test, from = this.position, ail = null) {
+    if (hero.down || !test() || !hero.hurt(damage, from)) return; if (ail) hero.afflict(ail, this.target.boss);
     const p = this.at.call(hero, 'chest', this._v[3]); for (let i = 0; i < 26; i++) fx.sparks.add(p.x + rand(0.2), p.y + rand(0.3), p.z + rand(0.2), rand(4), rand(3) + 1, rand(4), 0.4 + Math.random() * 0.4, 0.05, this.K.hot, this.K.cool, { rise: -5 });
     fx.kick = Math.max(fx.kick, this.c.boss ? 0.9 : 0.5);
   }
@@ -297,7 +315,7 @@ export class Gargoyle {
       s.p.addScaledVector(s.v, dt); fx.frameBalls.push([kind, s.p.clone(), 0.24, 1]);
       for (let i = 0; i < 3; i++) fx.sparks.add(s.p.x + rand(0.08), s.p.y + rand(0.08), s.p.z + rand(0.08), rand(0.8), rand(0.8), rand(0.8), 0.3 + Math.random() * 0.4, 0.17, K.hot, K.cool, { rise: 1.2, grow: 0.5 });
       if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || solids.hits(s.p)) {
-        s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode(kind, s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p);
+        s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode(kind, s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p, kind === 'fire' ? 'burn' : 'poison');
       }
     }
     this.shots = this.shots.filter((s) => !s.dead);

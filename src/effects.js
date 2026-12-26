@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Ailments } from './ailments.js';
 
 export const FIRE = [1.6, 0.50, 0.16], BLUE = [0.22, 0.62, 1.6], PURPLE = [0.62, 0.16, 1.5];
 export const KINDS = {
@@ -70,7 +71,7 @@ export class Effects {
       m.position.y = 0.03; m.visible = false; scene.add(m); return m;
     });
     this.waves = []; this.strikes = []; this.zones = []; this._makeWaves(); this._makeZones(); this.t = 0; this._a = new THREE.Vector3(); this._b = new THREE.Vector3();
-    this._makeTargets();
+    this.ails = new Ailments(this); this._makeTargets();
   }
 
   _makeWaves() {
@@ -108,10 +109,10 @@ export class Effects {
   }
 
   smite(spot, kind = 'bolt', radius = 4.2, power = 0) {
-    const damage = KINDS[kind].damage + Math.round(4 * power);
-    this.strikes.push({ kind, power, p: spot.clone(), t: 0, life: 0.62 + 0.3 * power, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, damage, kind === 'both');
+    const damage = KINDS[kind].damage + Math.round(4 * power), seen = new Set();
+    this.strikes.push({ kind, power, p: spot.clone(), t: 0, life: 0.62 + 0.3 * power, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, damage, kind === 'both', { seen });
     // the bolt passes through anything in the air above the spot on its way down
-    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + t.size) { this.explode(kind, t.pos, 1.3, false, 0); this._hurt(t, damage, kind); }
+    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + t.size) { this.explode(kind, t.pos, 1.3, false, 0); const met = seen.has(t); seen.add(t); if (!met) { this._hurt(t, damage, kind, { stun: true }); if (kind === 'bolt') this.ails.chain([t], damage, seen); } }
   }
 
   /** The ground launch: fire and lightning side by side under the hands, or one purple blast at full power. Either leaves the ground burning. */
@@ -174,7 +175,7 @@ export class Effects {
     this.zones = this.zones.filter((z) => !z.done);
   }
 
-  /** Everything the owl can aim at. Enemies add themselves: { pos, size, dead, awake, boss, onHurt(damage, kind) }, alive while dead <= 0. */
+  /** Everything the owl can aim at. Enemies add themselves: { pos, size, dead, awake, boss, onHurt(damage, kind), onStun(seconds) }, alive while dead <= 0. */
   _makeTargets() {
     this.targets = [];
     const g = new THREE.RingGeometry(0.66, 0.69, 48, 1, 0, Math.PI * 1.7);
@@ -239,7 +240,8 @@ export class Effects {
     if (kind !== 'fire') for (let i = 0; i < 4; i++) { const a = tick * 0.9 + i * 1.571, b = a + 1; this.bolts.bolt(new THREE.Vector3(at.x + Math.cos(a) * r, at.y + 0.05, at.z + Math.sin(a) * r), new THREE.Vector3(at.x + Math.cos(b) * r, at.y + 0.05 + 0.5 * k * (i % 2), at.z + Math.sin(b) * r), { color: K.color, width: 0.005 + 0.008 * k, jag: 0.2, depth: 4, seed: tick + i * 29, power: 0.4 + k, forks: 1 }); }
   }
 
-  explode(kind, at, radius, big, damage = 1, pure = false) {
+  /** stacks: how much burning a fire leaves. grand: both bumpers, which stun even a boss. seen: enemies this attack has already touched, whom its lightning will not leap to. */
+  explode(kind, at, radius, big, damage = 1, pure = false, { stacks = 1, grand = false, seen = new Set() } = {}) {
     const K = KINDS[kind]; this.blasts.push({ kind, pure, p: at.clone(), r: radius, t: 0, life: big ? 0.85 : 0.5, big, ball: this._ball(), core: this._ball(), ring: big ? this.rings.find((r) => !r.visible) : null });
     const n = big ? (kind === 'both' ? 380 : 240) : 60;
     for (let i = 0; i < n; i++) {
@@ -247,10 +249,16 @@ export class Effects {
       this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + Math.min(radius, 7) * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
-    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + t.size) this._hurt(t, big ? Math.max(K.damage, damage) : damage, kind);
+    const dmg = big && K.damage ? Math.max(K.damage, damage) : K.damage ? damage : 0; if (!dmg) return;
+    const hits = this.targets.filter((t) => t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + t.size); for (const t of hits) { seen.add(t); this._hurt(t, dmg, kind, { stacks, grand, stun: true }); }
+    if (kind === 'bolt') this.ails.chain(hits, dmg, seen);
   }
 
-  _hurt(t, dmg, kind) { if (dmg) t.onHurt(dmg, kind); }
+  /** The owl's fire sets things burning, and his purple attacks stun. */
+  _hurt(t, dmg, kind, { stacks = 1, grand = false, stun = false } = {}) {
+    if (!dmg) return; t.onHurt(dmg, kind); if (t.dead > 0) return;
+    if (kind === 'fire') this.ails.burn(t, stacks); else if (kind === 'both' && stun) this.ails.stun(t, grand);
+  }
 
   begin() { this.frameBalls = []; this.kick = 0; }
 
@@ -271,7 +279,7 @@ export class Effects {
         this.bolts.bolt(s.p, this._a.copy(s.v).multiplyScalar(-0.075).add(s.p), { color: K.color, width: 0.010, jag: 0.22, depth: 4, seed: tick, power: 1.2, forks: 2 });
       }
       const near = s.target && s.p.distanceTo(s.target.pos) < s.target.size + sp * dt * 0.5, wall = solids.hits(s.p);
-      if (near || wall || s.p.y < 0.05 || s.age > 2.6) { s.done = true; s.p.y = Math.max(0.1, s.p.y); if (s.ball) s.ball.visible = false; if (s.kind === 'both') this.explode('both', s.p, 4.6, true, 7); else this.explode(s.kind, s.p, 1.1 + 2.1 * s.power, false, 1 + Math.round(2 * s.power)); this.kick = Math.max(this.kick, 0.3 + 0.7 * s.power); }
+      if (near || wall || s.p.y < 0.05 || s.age > 2.6) { s.done = true; s.p.y = Math.max(0.1, s.p.y); if (s.ball) s.ball.visible = false; if (s.kind === 'both') this.explode('both', s.p, 4.6, true, 7); else this.explode(s.kind, s.p, 1.1 + 2.1 * s.power, false, 1 + Math.round(2 * s.power), false, { stacks: 1 + Math.round(s.power) }); this.kick = Math.max(this.kick, 0.3 + 0.7 * s.power); }
     }
     this.shots = this.shots.filter((s) => !s.done);
     for (const b of this.blasts) {
@@ -294,12 +302,12 @@ export class Effects {
       for (let i = 0; i < 9; i++) { const a = w.heading + rand(0.76), q = r - Math.random() * 0.8; this.sparks.add(w.p.x + Math.sin(a) * q, w.p.y + (Math.random() - 0.9) * w.tall, w.p.z + Math.cos(a) * q, Math.sin(a) * 4, 0.6 + Math.random() * 1.8, Math.cos(a) * 4, 0.3 + Math.random() * 0.5, i % 3 ? 0.20 : 0.05, KINDS.fire.hot, KINDS.fire.cool, { rise: 2.5, drag: 2.5, grow: i % 3 ? 0.9 : 0 }); }
       for (const t of this.targets) {
         if (t.dead > 0 || w.hit.has(t)) continue; const dx = t.pos.x - w.p.x, dz = t.pos.z - w.p.z, d = Math.hypot(dx, dz), off = Math.atan2(Math.sin(Math.atan2(dx, dz) - w.heading), Math.cos(Math.atan2(dx, dz) - w.heading));
-        if (d < r + 0.4 && Math.abs(off) < 0.85 && Math.abs(t.pos.y - w.p.y) < 2.6 * w.tall) { w.hit.add(t); this._hurt(t, w.damage, 'fire'); }
+        if (d < r + 0.4 && Math.abs(off) < 0.85 && Math.abs(t.pos.y - w.p.y) < 2.6 * w.tall) { w.hit.add(t); this._hurt(t, w.damage, 'fire', { stacks: 1 + Math.round(w.power) }); }
       }
       if (k >= 1) { w.done = true; w.mesh.visible = false; }
     }
     this.waves = this.waves.filter((w) => !w.done);
-    this._burnZones(dt, tick);
+    this._burnZones(dt, tick); this.ails.update(dt);
     for (const s of this.strikes) {
       s.t += dt; const k = s.t / s.life, f = Math.pow(1 - Math.min(1, k), 1.3), re = Math.floor(s.t * 14);
       for (let i = 0; i < 5; i++) this.bolts.bolt(new THREE.Vector3(s.p.x + Math.sin(i * 2.1 + s.seed) * 3, 30, s.p.z + Math.cos(i * 1.7 + s.seed) * 3), new THREE.Vector3(s.p.x + (i ? rand(0.7) : 0), 0.03, s.p.z + (i ? rand(0.7) : 0)), { color: KINDS[s.kind].color, width: (i ? 0.030 : 0.085) * (1 + 0.8 * s.power), jag: i ? 0.05 : 0.025, depth: 6, seed: s.seed + i * 37 + re, power: 1.8 * f, forks: i ? 2 : 5, taper: 0.9 });

@@ -105,6 +105,7 @@ export class Audio {
     if (h.grounded && w.grounded === false && !h.swoop) { if (h.landT === 0) this.play('land', p, { gain: 0.5 + 0.8 * h.landed, rate: 1.12 - 0.2 * h.landed }); else this.play('step', p, { gain: 1.2 }); }
     if (fresh('dash')) this.play('dash', p);
     if (fresh('swoop')) this.play('swoop', p);
+    if (h.cleansed) this.play('primed', p, { rate: 1.35, gain: 2, wet: 0.6, delay: 0.15, gap: 0 });
     if (h.smashed) this.play('smash', p, { wet: 0.5 });
     if (h.launched) this.play(h.launched === 'both' ? 'launchBig' : 'launch', p, { wet: 0.5 });
     if (h.launch?.primed || h.burst?.primed) this.play('primed', p); if (h.primed) this.play('primed', p, { rate: 0.7, gain: 1.6, gap: 0 });
@@ -139,7 +140,7 @@ export class Audio {
       if (s === 'stalk' && Math.max(f.speed, Math.abs(f.slide ?? 0)) > 0.4 && passed(w.walk, walk, FOE_STEP)) say('stomp', { gap: 0.2 });
       if (['fly', 'aim'].includes(s) && passed(w.fly, fly, DOWNBEAT, 1)) say('wing');
     }
-    if (hp < w.hp) say('chip', { gap: 0.08 });
+    if (hp < w.hp && hp !== f.target.singed) say('chip', { gap: 0.08 });
     for (const shot of f.shots ?? []) if (this._new(shot)) this.play(as.spit ?? 'spit', shot.p);
     Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, hp });
   }
@@ -156,7 +157,7 @@ export class Audio {
     }
     if (s === 'slash' && g.done && !w.done) say('swipe', p, { gain: 1.5, rate: 0.75, wet: 0.45 });
     if (s === 'dead' && g.done && !w.done) say('glassBreak', p, { wet: 0.8 });
-    if (g.target.hp < (w.hp ?? 0) && s !== 'dead') say('glassHit', p, { gap: 0.08 });
+    if (g.target.hp < (w.hp ?? 0) && g.target.hp !== g.target.singed && s !== 'dead') say('glassHit', p, { gap: 0.08 });
     for (const d of g.shots) if (d.free && this._new(d)) say('swipe', d.p, { gain: 0.6, rate: 1.5 });
     for (const b of g.blooms) if (b.fell && this._new(b)) say('smash', b.p, { gain: 0.45, rate: 1.25, wet: 0.7 });
     Object.assign(w, { state: s, st: g.st, done: g.done, hp: g.target.hp });
@@ -176,6 +177,8 @@ export class Audio {
     for (const s of fx.shots) if (this._new(s)) this.play({ fire: 'fireShot', both: 'purpleShot' }[s.kind] ?? 'boltShot', s.p, { gain: 0.8 + 0.7 * s.power, rate: 1.1 - 0.35 * s.power });
     for (const v of fx.waves) if (this._new(v)) this.play('sweep', v.p, { gain: 1 + 0.5 * v.power, rate: 1 - 0.2 * v.power });
     for (const s of fx.strikes) if (this._new(s) && s.kind === 'bolt') this.play('smite', s.p, { wet: 0.6, gain: 1 + 0.4 * s.power, rate: 1 - 0.2 * s.power });
+    for (const c of fx.ails.arcs) if (this._new(c)) this.play('boltHit', c.b, { gain: 0.7, rate: 1.35, wet: 0.5 });
+    for (const [t, a] of fx.ails.on) if (a.fresh) { a.fresh = false; this.play('primed', t.pos, { rate: 0.55, gain: 1.4, wet: 0.5 }); }
     for (const b of fx.blasts) {
       if (!this._new(b)) continue;
       if (!b.big) this.play(HIT[b.kind], b.p, { gain: 0.7 + 0.25 * b.r, rate: 1.2 - 0.12 * b.r });
