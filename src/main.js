@@ -230,7 +230,7 @@ function updateCamera(dt, hero, t) {
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
   world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
   const look = scenes.on ? scenes.frame(camera, cam.look) : kills.frame(camera, cam.look, world.solids), star = scenes.now?.half ?? scenes.now?.star ?? foe;
-  if (scenes.fixed && star) { cam.portrait = cam.blend = 0; cam.yaw = Math.atan2(star.position.x - p.x, star.position.z - p.z); cam.pitch = 0.1; }      // by the time the game has the camera back it faces the boss
+  if (scenes.on && scenes.fixed && star) { cam.portrait = cam.blend = 0; cam.yaw = Math.atan2(star.position.x - p.x, star.position.z - p.z); cam.pitch = 0.1; }      // by the time the game has the camera back it faces the boss
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
   camera.lookAt(look); glance(scenes.on || cam.portrait ? null : aimed, p, dt);
