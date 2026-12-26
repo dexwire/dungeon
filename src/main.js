@@ -10,6 +10,7 @@ import { Hero, TUNE } from './hero.js';
 import { Lightning } from './lightning.js';
 import { Effects } from './effects.js';
 import { Gargoyle, FOE } from './gargoyle.js';
+import { Guards } from './guards.js';
 import { Audio } from './audio.js';
 
 const q = new URLSearchParams(location.search);
@@ -171,20 +172,21 @@ function updateCamera(dt, hero, t) {
 let time = 0, last = 0, slowFrames = 0;
 const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst', 'glide'];
 const aimPoint = new THREE.Vector3();
-let foe = null;
-// health bars: the owl's, and the gargoyle's while he is awake
-const hud = { hp: $('#hp'), foe: $('#foe'), hurt: $('#hurt'), fade: $('#fade') };
+let foe = null, guards = null;
+// health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
+const hud = { hp: $('#hp'), foe: $('#foe'), left: $('#left'), hurt: $('#hurt'), fade: $('#fade') };
 function updateHud(hero) {
   hud.hp.hidden = !foe; hud.hp.querySelector('b').style.transform = `scaleX(${hero.hp / TUNE.health})`; hud.hp.classList.toggle('low', hero.hp < 30);
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6); hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : 0;
   hud.foe.classList.toggle('on', !!foe && (foe.awake || foe.state === 'dead')); if (foe) hud.foe.querySelector('b').style.transform = `scaleX(${foe.target.hp / FOE.hp})`;
+  const n = guards?.left ?? 0, shown = guards && guards.quiet < 3; if (shown) hud.left.textContent = n ? `${n} stone guardian${n > 1 ? 's' : ''} left` : 'The gargoyle stirs'; hud.left.classList.toggle('on', !!shown && !foe?.awake);
 }
 function step(hero, dt) {
   time += dt;
   input.airborne = !hero.grounded; input.update(dt);
   if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
   $('#wake').hidden = !audio.padWake(input.padDown, dt);
-  if (hero.down) { if (hero.down.t > 3) { hero.revive(); foe?.reset(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
+  if (hero.down) { if (hero.down.t > 3) { hero.revive(); foe?.reset(); guards?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
@@ -211,11 +213,12 @@ function step(hero, dt) {
   world.update(time, dt, hero.position, bolts, camera);
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
+  guards?.update(dt, hero, fx, world.solids, camera, foe);
   if (foe) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
   updateHud(hero);
   fx.update(dt, camera, world.solids);
-  audio.follow(hero, foe, fx, world, camera);
+  audio.follow(hero, foe, fx, world, camera, guards?.list);
   if (hero.smashed) input.rumble(1, 1, 450);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -235,11 +238,12 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   step(hero, 1 / 60);
   await renderer.compileAsync(scene, camera);
   const debug = q.has('debug');
-  // the enemy arrives after the hero, so the first screen is not held up
-  const ready = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone).then(async (g) => {
-    await renderer.compileAsync(g.group, camera, scene); scene.add(g.group); fx.targets.push(g.target); world.solids.push(g.solid); foe = g;
-  }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, audio, get foe() { return foe; }, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  // the enemies arrive after the hero, so the first screen is not held up
+  const enter = async (e) => { await renderer.compileAsync(e.group, camera, scene); scene.add(e.group); fx.targets.push(e.target); world.solids.push(e.solid); };
+  const boss = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone, world);
+  const small = Guards.load(world).then(async (g) => { for (const e of g.list) await enter(e); guards = g; }).catch((e) => console.error('The small enemies did not load.', e));
+  const ready = small.then(() => boss).then(async (g) => { g.seal(!!guards); await enter(g); foe = g; }).catch((e) => console.error('The gargoyle did not load.', e));
+  if (debug) window.game = { ready, audio, get foe() { return foe; }, get guards() { return guards; }, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));
