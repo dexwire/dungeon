@@ -68,7 +68,7 @@ export class Effects {
         fragmentShader: `varying vec2 u; uniform float k; uniform vec3 c; ${NOISE} void main(){ float r=length(u); float a=n(vec3(u*9.,k*3.)); float e=smoothstep(.55,.93,r)*smoothstep(1.,.95,r)+.35*smoothstep(1.,.0,r)*smoothstep(.35,.8,a); gl_FragColor=vec4(c*e*(1.-k)*(1.-k)*(.6+a)*1.6,1.); }` }));
       m.position.y = 0.03; m.visible = false; scene.add(m); return m;
     });
-    this.waves = []; this.strikes = []; this._makeWaves(); this.t = 0; this._a = new THREE.Vector3(); this._b = new THREE.Vector3();
+    this.waves = []; this.strikes = []; this.zones = []; this._makeWaves(); this._makeZones(); this.t = 0; this._a = new THREE.Vector3(); this._b = new THREE.Vector3();
     this._makeTargets();
   }
 
@@ -91,36 +91,86 @@ export class Effects {
     });
   }
 
-  /** Quarter ring of fire rolling out from the hero. */
-  /** Rolls out along the heading it is given and never turns; aimed at a target, it climbs or falls toward its height and carries as far as it needs to. */
-  wave(from, heading, floor, target = null) {
+  /** Rolls out along the heading it is given and never turns; aimed at a target, it climbs or falls toward its height and carries as far as it needs to. power 0..1 makes it taller, longer and stronger. */
+  wave(from, heading, floor, target = null, power = 0) {
     const mesh = this.waveMeshes.find((m) => !m.visible); if (!mesh) return;
-    mesh.visible = true; mesh.position.set(from.x, floor + 1.15, from.z); mesh.rotation.y = heading;
-    const y = floor + 1.15, d = target ? Math.max(1, Math.hypot(target.x - from.x, target.z - from.z)) : 0, reach = Math.min(16, Math.max(10, d + 1.5));
-    this.waves.push({ mesh, heading, y, slope: target ? Math.max(-1.5, Math.min(1.5, (target.y - y) / d)) : 0, reach, t: 0, life: 0.95 * Math.sqrt(reach / 10), hit: new Set(), p: mesh.position }); this.kick = Math.max(this.kick, 0.7);
+    const tall = 1 + 0.7 * power, y = floor + 1.15 * tall; mesh.visible = true; mesh.position.set(from.x, y, from.z); mesh.rotation.y = heading; mesh.scale.y = tall;
+    const d = target ? Math.max(1, Math.hypot(target.x - from.x, target.z - from.z)) : 0, reach = Math.min(16, Math.max(10, d + 1.5)) + 5 * power;
+    this.waves.push({ mesh, heading, y, slope: target ? Math.max(-1.5, Math.min(1.5, (target.y - y) / d)) : 0, reach, t: 0, life: 0.95 * Math.sqrt(reach / 10), hit: new Set(), p: mesh.position, tall, power, damage: KINDS.fire.damage + Math.round(3 * power) }); this.kick = Math.max(this.kick, 0.7 + 0.5 * power);
   }
 
   /** Sky answering the raised hand, and the mark where it will land. */
-  omen(hand, spot, k) {
+  omen(hand, spot, k, power = 0) {
     const tick = Math.floor(this.t * 20), sky = this._a.set(hand.x + rand(0.2), hand.y + 16, hand.z);
-    this.bolts.bolt(sky, hand, { color: BLUE, width: 0.008 + 0.012 * k, jag: 0.06, depth: 6, seed: tick, power: 0.4 + k, forks: 3, taper: 0.8 });
-    for (let i = 0; i < 5; i++) { const a = i * 1.257 + tick * 0.7, b = a + 0.9, r = 2.2 - 1.2 * k; this.bolts.bolt(new THREE.Vector3(spot.x + Math.cos(a) * r, 0.05, spot.z + Math.sin(a) * r), new THREE.Vector3(spot.x + Math.cos(b) * r, 0.05, spot.z + Math.sin(b) * r), { color: BLUE, width: 0.007, jag: 0.12, depth: 4, seed: tick + i, power: k, forks: 0, taper: 1 }); }
+    this.bolts.bolt(sky, hand, { color: BLUE, width: 0.008 + 0.012 * k + 0.02 * power, jag: 0.06, depth: 6, seed: tick, power: 0.4 + k, forks: 3, taper: 0.8 });
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + tick * 0.7, b = a + 0.9, r = 2.2 - 1.2 * k + 1.6 * power; this.bolts.bolt(new THREE.Vector3(spot.x + Math.cos(a) * r, 0.05, spot.z + Math.sin(a) * r), new THREE.Vector3(spot.x + Math.cos(b) * r, 0.05, spot.z + Math.sin(b) * r), { color: BLUE, width: 0.007 + 0.008 * power, jag: 0.12, depth: 4, seed: tick + i, power: k, forks: 0, taper: 1 }); }
   }
 
-  smite(spot, kind = 'bolt', radius = 4.2) {
-    this.strikes.push({ kind, p: spot.clone(), t: 0, life: 0.62, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, 1, kind === 'both');
+  smite(spot, kind = 'bolt', radius = 4.2, power = 0) {
+    const damage = KINDS[kind].damage + Math.round(4 * power);
+    this.strikes.push({ kind, power, p: spot.clone(), t: 0, life: 0.62 + 0.3 * power, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, damage, kind === 'both');
     // the bolt passes through anything in the air above the spot on its way down
-    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + t.size) { this.explode(kind, t.pos, 1.3, false, 0); this._hurt(t, KINDS[kind].damage, kind); }
+    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + t.size) { this.explode(kind, t.pos, 1.3, false, 0); this._hurt(t, damage, kind); }
   }
 
-  /** The ground launch: fire and lightning side by side under the hands, or one purple blast once charged. */
-  geyser(l, r, charged) {
+  /** The ground launch: fire and lightning side by side under the hands, or one purple blast at full power. Either leaves the ground burning. */
+  geyser(l, r, power) {
+    this._zone(l, r, power);
     const ring = (b) => { b.ring ??= this.rings.find((q) => !q.visible && !this.blasts.some((o) => o !== b && o.ring === q)) ?? null; };
-    if (charged) { this.explode('both', l.clone().add(r).multiplyScalar(0.5), 4.6, true, 1, true); return; }
-    for (const [kind, p] of [['fire', l], ['bolt', r]]) { this.explode(kind, p, 2.4, false, 1); ring(this.blasts.at(-1)); }
+    if (power === 1) { this.explode('both', l.clone().add(r).multiplyScalar(0.5), 4.6, true, 1, true); return; }
+    for (const [kind, p] of [['fire', l], ['bolt', r]]) { this.explode(kind, p, 2.4 + power, false, 1 + Math.round(power)); ring(this.blasts.at(-1)); }
     // a skirt of flame rolls out on the fire side to match the lightning
     for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, v = 2.5 + Math.random() * 6; this.sparks.add(l.x + rand(0.25), 0.12 + Math.random() * 0.25, l.z + rand(0.25), Math.cos(a) * v, 0.4 + Math.random() * 2.2, Math.sin(a) * v, 0.35 + Math.random() * 0.5, 0.26, KINDS.fire.hot, KINDS.fire.cool, { drag: 3, rise: 3, grow: 1.4 }); }
     this.kick = Math.max(this.kick, 0.8);
+  }
+
+  _makeZones() {
+    // burning, crackling ground: fire on one side, lightning on the other, or purple all over
+    this.zoneMeshes = [0, 1].map(() => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0 }, r: { value: 1 }, a: { value: new THREE.Vector3() }, b: { value: new THREE.Vector3() } },
+        vertexShader: 'varying vec2 u; void main(){ u=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+        fragmentShader: `varying vec2 u; uniform float t,k,r; uniform vec3 a,b; ${NOISE} void main(){ float l=length(u); if(l>1.) discard; vec2 p=u*r; float f=fbm(vec3(p*1.5,t*1.3)); float vein=pow(1.-abs(2.*n(vec3(p*2.1+f*2.,t*.9))-1.),7.); float rim=smoothstep(.84,.95,l)*smoothstep(1.,.96,l)*(.5+n(vec3(p*3.,t*4.)));
+          float e=(smoothstep(.38,.72,f)*.55+vein*.9)*smoothstep(1.,.72,l)+rim; gl_FragColor=vec4(mix(b,a,smoothstep(-.3,.3,u.x+(f-.5)*.8))*e*k*.8,1.); }` }));
+      // rings of flame standing on it, tallest at the edge
+      for (const [q, h] of [[0.94, 1.15], [0.62, 0.8], [0.3, 0.6]]) {
+        const f = new THREE.Mesh(new THREE.CylinderGeometry(q * 0.97, q, h, 48, 1, true).translate(0, h / 2, 0), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: m.material.uniforms,
+          vertexShader: 'varying vec3 p; varying float up; void main(){ p=position; up=uv.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+          fragmentShader: `varying vec3 p; varying float up; uniform float t,k,r; uniform vec3 a,b; ${NOISE} void main(){ float f=fbm(vec3(p.x*r*1.7,p.y*1.6-t*2.6,p.z*r*1.7)); float e=smoothstep(up*.55+.22,up*.55+.58,f+.12)*(1.-up)*.7; gl_FragColor=vec4(mix(b,a,smoothstep(-.3,.3,p.x+(f-.5)*.8))*e*k,1.); }` }));
+        f.renderOrder = 4; m.add(f);
+      }
+      m.visible = false; m.position.y = 0.045; m.renderOrder = 3; this.scene.add(m); return m;
+    });
+  }
+
+  /** The patch of ground a launch leaves behind. It hurts whatever stands in it twice a second; more power makes it wider, longer and stronger. */
+  _zone(l, r, power) {
+    const mesh = this.zoneMeshes.find((m) => !m.visible) ?? this.zones.shift().mesh, pure = power === 1, u = mesh.material.uniforms;      // a third launch takes over the oldest patch
+    mesh.visible = true; mesh.position.x = (l.x + r.x) / 2; mesh.position.z = (l.z + r.z) / 2; mesh.rotation.y = Math.atan2(r.z - l.z, l.x - r.x);
+    u.a.value.fromArray(pure ? KINDS.both.hot : FIRE); u.b.value.fromArray(pure ? PURPLE : BLUE);
+    this.zones.push({ mesh, pure, power, p: mesh.position, r: 2.6 + 2 * power, t: 0, life: 1.6 + 1.5 * power, damage: 1 + power, next: 0.5 });
+  }
+
+  _burnZones(dt, tick) {
+    for (const z of this.zones) {
+      z.t += dt; const u = z.mesh.material.uniforms, k = Math.min(1, z.t / 0.15, (z.life - z.t) / 0.4), R = z.r * Math.min(1, 0.4 + z.t * 4); z.k = Math.max(0, k);
+      z.mesh.scale.set(R, 1, R); u.t.value = this.t; u.r.value = R; u.k.value = z.k * (0.8 + 0.3 * z.power);
+      const cos = Math.cos(z.mesh.rotation.y), sin = Math.sin(z.mesh.rotation.y), spot = (x, y, w, out) => out.set(z.p.x + x * cos + w * sin, y, z.p.z - x * sin + w * cos);      // x runs from the lightning side to the fire side
+      this._fuel = Math.min(12, (this._fuel ?? 0) + dt * 85 * z.r * z.k);
+      while (this._fuel > 1) {
+        this._fuel--; const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * R * 0.95, ember = Math.random() < 0.3, x = Math.cos(a) * q, p = spot(x, 0.08, Math.sin(a) * q, this._a), K = KINDS[z.pure ? 'both' : x > 0 ? 'fire' : 'bolt'], flame = z.pure || x > 0;
+        this.sparks.add(p.x, p.y, p.z, rand(0.4), 0.8 + Math.random() * 1.6, rand(0.4), (ember ? 0.6 : 0.3) + Math.random() * 0.45, ember || !flame ? 0.06 : 0.42, K.hot, K.cool, { rise: flame ? 3 : 1.5, drag: 1.6, grow: flame && !ember ? 0.7 : 0 });
+      }
+      for (let i = 0; i < 4; i++) {
+        const a = z.pure ? tick * 2.4 + i * 1.571 : 1.8 + ((tick * 0.77 + i * 0.7) % 2.7), q = R * (0.35 + 0.55 * ((tick * 0.37 + i * 0.29) % 1));
+        this.bolts.bolt(spot(Math.cos(a) * q, 0.05, Math.sin(a) * q, new THREE.Vector3()), spot(Math.cos(a + 0.6) * R * 0.9, 0.05 + (i % 2) * 0.5, Math.sin(a + 0.6) * R * 0.9, new THREE.Vector3()), { color: z.pure ? PURPLE : BLUE, width: 0.009, jag: 0.22, depth: 4, seed: tick + i * 23, power: z.k * 1.3, forks: 1 });
+      }
+      if (z.t >= z.next && z.t < z.life) {
+        z.next += 0.5;
+        for (const t of this.targets) if (t.dead <= 0 && t.pos.y < 2.6 && Math.hypot(t.pos.x - z.p.x, t.pos.z - z.p.z) < z.r + t.size * 0.5) this._hurt(t, z.damage, z.pure ? 'both' : 'fire');
+      }
+      if (z.t >= z.life) { z.done = true; z.mesh.visible = false; }
+    }
+    this.zones = this.zones.filter((z) => !z.done);
   }
 
   /** Everything the owl can aim at. Enemies add themselves: { pos, size, dead, awake, boss, onHurt(damage, kind) }, alive while dead <= 0. */
@@ -181,12 +231,19 @@ export class Effects {
     if (kind !== 'fire') for (let i = 0; i < 4; i++) { const d = this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(size * (1.3 + k * 2)).add(at); this.bolts.bolt(at, d, { color: K.color, width: 0.004, jag: 0.3, depth: 4, seed: tick + i * 13, power: 0.6 + k, forks: 1 }); }
   }
 
+  /** Power gathering round his feet while a bumper is held, so the charge shows from behind him too. */
+  gather(kind, at, k) {
+    const K = KINDS[kind], tick = Math.floor(this.t * 20), r = 1.5 - 0.5 * k;
+    for (let i = 0; i < 2 + 4 * k; i++) { const a = Math.random() * 6.283, c = Math.cos(a), s = Math.sin(a), flame = kind !== 'bolt' && i % 2; this.sparks.add(at.x + c * r, at.y + 0.05, at.z + s * r, -s * 2.2 - c, 1.2 + 2.4 * k * Math.random(), c * 2.2 - s, 0.35 + 0.4 * k, flame ? 0.26 : 0.055, K.hot, K.cool, { rise: 2, drag: 1, grow: flame ? 0.4 : 0 }); }
+    if (kind !== 'fire') for (let i = 0; i < 4; i++) { const a = tick * 0.9 + i * 1.571, b = a + 1; this.bolts.bolt(new THREE.Vector3(at.x + Math.cos(a) * r, at.y + 0.05, at.z + Math.sin(a) * r), new THREE.Vector3(at.x + Math.cos(b) * r, at.y + 0.05 + 0.5 * k * (i % 2), at.z + Math.sin(b) * r), { color: K.color, width: 0.005 + 0.008 * k, jag: 0.2, depth: 4, seed: tick + i * 29, power: 0.4 + k, forks: 1 }); }
+  }
+
   explode(kind, at, radius, big, damage = 1, pure = false) {
     const K = KINDS[kind]; this.blasts.push({ kind, pure, p: at.clone(), r: radius, t: 0, life: big ? 0.85 : 0.5, big, ball: this._ball(), core: this._ball(), ring: big ? this.rings.find((r) => !r.visible) : null });
     const n = big ? (kind === 'both' ? 380 : 240) : 60;
     for (let i = 0; i < n; i++) {
       const d = this._a.set(rand(), rand() * 0.8 + 0.25, rand()).normalize(), s = radius * (0.7 + Math.random() * 2.4), flame = kind !== 'bolt' && i % 2;
-      this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + radius * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
+      this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + Math.min(radius, 7) * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
     for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + t.size) this._hurt(t, big ? Math.max(K.damage, damage) : damage, kind);
@@ -217,10 +274,10 @@ export class Effects {
     }
     this.shots = this.shots.filter((s) => !s.done);
     for (const b of this.blasts) {
-      b.t += dt; const k = Math.min(1, b.t / b.life), out = 1 - Math.pow(1 - k, 3), K = KINDS[b.kind];
-      if (b.ball) { this._dress(b.ball, b.kind, Math.max(0.05, b.r * out), Math.pow(1 - k, 1.2) * (b.big ? 1.0 : 0.9), 1); b.ball.position.copy(b.p); }
-      if (b.core) { this._dress(b.core, b.kind, Math.max(0.02, b.r * 0.34 * Math.sin(Math.min(1, k * 1.6) * Math.PI)), Math.max(0, 1 - k * 1.6) * 0.75, 0); b.core.position.copy(b.p); }
-      if (b.ring) { b.ring.visible = true; b.ring.position.set(b.p.x, 0.03, b.p.z); b.ring.scale.setScalar(Math.max(0.1, b.r * 1.15 * out)); b.ring.material.uniforms.k.value = k; b.ring.material.uniforms.c.value.fromArray(K.color); }
+      b.t += dt; const k = Math.min(1, b.t / b.life), out = 1 - Math.pow(1 - k, 3), K = KINDS[b.kind], thin = Math.min(1, 7 / b.r) ** 1.6;      // the view is often inside the widest ones, so they are fainter
+      if (b.ball) { this._dress(b.ball, b.kind, Math.max(0.05, b.r * out), Math.pow(1 - k, 1.2) * (b.big ? thin : 0.9), 1); b.ball.position.copy(b.p); }
+      if (b.core) { this._dress(b.core, b.kind, Math.max(0.02, b.r * 0.34 * Math.sin(Math.min(1, k * 1.6) * Math.PI)), Math.max(0, 1 - k * 1.6) * 0.75 * thin, 0); b.core.position.copy(b.p); }
+      if (b.ring) { b.ring.visible = true; b.ring.position.set(b.p.x, 0.03, b.p.z); b.ring.scale.setScalar(Math.max(0.1, b.r * 1.15 * out)); b.ring.material.uniforms.k.value = k; b.ring.material.uniforms.c.value.fromArray(K.color).multiplyScalar(thin); }
       if (b.kind !== 'fire' && k < 0.75) {
         const m = b.big ? (b.pure ? 9 : b.kind === 'both' ? 16 : 13) : 6;
         for (let i = 0; i < m; i++) {
@@ -232,18 +289,19 @@ export class Effects {
     }
     this.blasts = this.blasts.filter((b) => !b.done);
     for (const w of this.waves) {
-      w.t += dt; const k = Math.min(1, w.t / w.life), r = 0.8 + (w.reach - 0.8) * (1 - Math.pow(1 - k, 1.7)), u = w.mesh.material.uniforms; w.p.y = Math.max(1.15, w.y + w.slope * r); u.r.value = r; u.k.value = k; u.t.value = this.t; w.r = r;
-      for (let i = 0; i < 9; i++) { const a = w.heading + rand(0.76), q = r - Math.random() * 0.8; this.sparks.add(w.p.x + Math.sin(a) * q, w.p.y - 0.9 + Math.random(), w.p.z + Math.cos(a) * q, Math.sin(a) * 4, 0.6 + Math.random() * 1.8, Math.cos(a) * 4, 0.3 + Math.random() * 0.5, i % 3 ? 0.20 : 0.05, KINDS.fire.hot, KINDS.fire.cool, { rise: 2.5, drag: 2.5, grow: i % 3 ? 0.9 : 0 }); }
+      w.t += dt; const k = Math.min(1, w.t / w.life), r = 0.8 + (w.reach - 0.8) * (1 - Math.pow(1 - k, 1.7)), u = w.mesh.material.uniforms; w.p.y = Math.max(1.15 * w.tall, w.y + w.slope * r); u.r.value = r; u.k.value = k; u.t.value = this.t; w.r = r;
+      for (let i = 0; i < 9; i++) { const a = w.heading + rand(0.76), q = r - Math.random() * 0.8; this.sparks.add(w.p.x + Math.sin(a) * q, w.p.y + (Math.random() - 0.9) * w.tall, w.p.z + Math.cos(a) * q, Math.sin(a) * 4, 0.6 + Math.random() * 1.8, Math.cos(a) * 4, 0.3 + Math.random() * 0.5, i % 3 ? 0.20 : 0.05, KINDS.fire.hot, KINDS.fire.cool, { rise: 2.5, drag: 2.5, grow: i % 3 ? 0.9 : 0 }); }
       for (const t of this.targets) {
         if (t.dead > 0 || w.hit.has(t)) continue; const dx = t.pos.x - w.p.x, dz = t.pos.z - w.p.z, d = Math.hypot(dx, dz), off = Math.atan2(Math.sin(Math.atan2(dx, dz) - w.heading), Math.cos(Math.atan2(dx, dz) - w.heading));
-        if (d < r + 0.4 && Math.abs(off) < 0.85 && Math.abs(t.pos.y - w.p.y) < 2.6) { w.hit.add(t); this._hurt(t, KINDS.fire.damage, 'fire'); }
+        if (d < r + 0.4 && Math.abs(off) < 0.85 && Math.abs(t.pos.y - w.p.y) < 2.6 * w.tall) { w.hit.add(t); this._hurt(t, w.damage, 'fire'); }
       }
       if (k >= 1) { w.done = true; w.mesh.visible = false; }
     }
     this.waves = this.waves.filter((w) => !w.done);
+    this._burnZones(dt, tick);
     for (const s of this.strikes) {
       s.t += dt; const k = s.t / s.life, f = Math.pow(1 - Math.min(1, k), 1.3), re = Math.floor(s.t * 14);
-      for (let i = 0; i < 5; i++) this.bolts.bolt(new THREE.Vector3(s.p.x + Math.sin(i * 2.1 + s.seed) * 3, 30, s.p.z + Math.cos(i * 1.7 + s.seed) * 3), new THREE.Vector3(s.p.x + (i ? rand(0.7) : 0), 0.03, s.p.z + (i ? rand(0.7) : 0)), { color: KINDS[s.kind].color, width: i ? 0.030 : 0.085, jag: i ? 0.05 : 0.025, depth: 6, seed: s.seed + i * 37 + re, power: 1.8 * f, forks: i ? 2 : 5, taper: 0.9 });
+      for (let i = 0; i < 5; i++) this.bolts.bolt(new THREE.Vector3(s.p.x + Math.sin(i * 2.1 + s.seed) * 3, 30, s.p.z + Math.cos(i * 1.7 + s.seed) * 3), new THREE.Vector3(s.p.x + (i ? rand(0.7) : 0), 0.03, s.p.z + (i ? rand(0.7) : 0)), { color: KINDS[s.kind].color, width: (i ? 0.030 : 0.085) * (1 + 0.8 * s.power), jag: i ? 0.05 : 0.025, depth: 6, seed: s.seed + i * 37 + re, power: 1.8 * f, forks: i ? 2 : 5, taper: 0.9 });
       if (k >= 1) s.done = true;
     }
     this.strikes = this.strikes.filter((s) => !s.done);
@@ -251,7 +309,7 @@ export class Effects {
     this._held?.forEach((b) => { b.visible = false; });
     this._held = this.frameBalls.map(([kind, p, r, k]) => { const b = this._ball(); if (b) { this._dress(b, kind, r, k, 0); b.position.copy(p); } return b; }).filter(Boolean);
     // three real lights go to whatever is brightest
-    const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.blasts.map((b) => [b.p, K2(b.kind), (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2)]), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power])].sort((a, b) => b[2] - a[2]);
+    const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.zones.map((z) => [new THREE.Vector3(z.p.x, 0.8, z.p.z), K2(z.pure ? 'both' : 'fire'), 12 * z.k]), ...this.blasts.map((b) => [b.p, K2(b.kind), (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2)]), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power])].sort((a, b) => b[2] - a[2]);
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
     const r = this.reticle, t = this.locked; r.visible = !!t && t.dead <= 0 && !this.hideReticle;

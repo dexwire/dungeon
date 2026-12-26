@@ -12,13 +12,13 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Back up, then turn round if held | Left stick, away from where he faces | S |
 | Look | Right stick | Drag |
 | Jump. Hold to fly up, let go to hover, double-tap to drop | A | Space |
-| Blast off, on the ground: fire and lightning straight down, and up he goes. Hold for purple and more height | B | E |
+| Blast off, on the ground: fire and lightning straight down, and up he goes. Hold for purple and more height. The ground he leaves burns whatever stands on it for a few seconds, wider and stronger the longer the charge | B | E |
 | Glide on or off, in the air (on the ground it holds the run) | L3 | T |
 | Dash, eight directions with the stick | X | Q |
 | Swoop into a purple ground smash (in the air) | B | E |
-| Fire sweep: a quarter ring rolls out at the target, without turning | LB | 1 |
-| Call lightning down on a target near by, or in front; works in the air | RB | 2 |
-| Purple blast (large area) | LB + RB | 3 |
+| Fire sweep: a quarter ring rolls out at the target, without turning. Hold to charge | LB | 1 |
+| Call lightning down on a target near by, or in front; works in the air. Hold to charge | RB | 2 |
+| Purple blast (large area). Hold to charge | LB + RB | 3 |
 | Purple homing shot | Charge LT and RT together, then let go | Hold F and G |
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |

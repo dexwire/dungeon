@@ -91,7 +91,7 @@ export class Audio {
   follow(hero, foe, fx, world, camera, guards = []) {
     if (!this.ac) return;
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) this._enemy(g, KINDS[g.kind]); this._effects(fx); this._sky(world); this._beds(hero, foe); this._music(hero, foe, guards);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) this._enemy(g, KINDS[g.kind]); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe, guards);
   }
 
   _owl(h) {
@@ -105,7 +105,7 @@ export class Audio {
     if (fresh('swoop')) this.play('swoop', p);
     if (h.smashed) this.play('smash', p, { wet: 0.5 });
     if (h.launched) this.play(h.launched === 'both' ? 'launchBig' : 'launch', p, { wet: 0.5 });
-    if (h.launch?.primed) this.play('primed', p); if (h.primed) this.play('primed', p, { rate: 0.7, gain: 1.6, gap: 0 });
+    if (h.launch?.primed || h.burst?.primed) this.play('primed', p); if (h.primed) this.play('primed', p, { rate: 0.7, gain: 1.6, gap: 0 });
     for (const s of ['L', 'R']) { const a = h.aim[s]; if (a.held && a.draw === 1 && (w[s] ?? 0) < 1) this.play('primed', p, { rate: s === 'L' ? 0.84 : 1.12 }); w[s] = a.draw; }
     if (h.hurtT < (w.hurtT ?? 9) && !h.down) this.play('hurt', p); if (fresh('down')) this.play('down', p); if (w.down && !h.down) this.play('revive');
     if (!h.down && Math.random() < 0.3 * (h.t - (w.t ?? h.t))) this.play('zap', p, { gain: 0.5 + Math.random(), wet: 0.1 });      // the storm in his right hand never quite settles
@@ -148,8 +148,8 @@ export class Audio {
 
   _effects(fx) {
     for (const s of fx.shots) if (this._new(s)) this.play({ fire: 'fireShot', both: 'purpleShot' }[s.kind] ?? 'boltShot', s.p, { gain: 0.8 + 0.7 * s.power, rate: 1.1 - 0.35 * s.power });
-    for (const v of fx.waves) if (this._new(v)) this.play('sweep', v.p);
-    for (const s of fx.strikes) if (this._new(s) && s.kind === 'bolt') this.play('smite', s.p, { wet: 0.6 });
+    for (const v of fx.waves) if (this._new(v)) this.play('sweep', v.p, { gain: 1 + 0.5 * v.power, rate: 1 - 0.2 * v.power });
+    for (const s of fx.strikes) if (this._new(s) && s.kind === 'bolt') this.play('smite', s.p, { wet: 0.6, gain: 1 + 0.4 * s.power, rate: 1 - 0.2 * s.power });
     for (const b of fx.blasts) {
       if (!this._new(b)) continue;
       if (!b.big) this.play(HIT[b.kind], b.p, { gain: 0.7 + 0.25 * b.r, rate: 1.2 - 0.12 * b.r });
@@ -163,9 +163,9 @@ export class Audio {
     this.play('thunder', s.p, { gain: 2 + Math.random() * 1.5, delay: 0.5 + Math.random() * 1.3, wet: 0.5 });
   }
 
-  _beds(h, f) {
-    const b = h.burst && !h.burst.fired ? h.burst : null, wind = b ? 0.35 + 0.65 * Math.min(1, b.t / 0.5) : 0, la = h.launch && !h.launch.fired ? h.launch : null, L = h.aim.L, R = h.aim.R, lp = la ? la.power : 0;
-    const arm = (a) => (a.held || a.pending ? 0.25 + 0.75 * a.draw : 0), fire = Math.max(arm(L), b?.kind === 'fire' ? wind : 0, la ? 0.5 : 0), bolt = Math.max(arm(R), b?.kind === 'bolt' ? wind : 0, la ? 0.5 : 0), both = Math.max(b?.kind === 'both' ? wind : 0, lp, h.fused ? 1 : 0, h.swoop && !h.swoop.hit ? 0.8 : 0);
+  _beds(h, f, fx) {
+    const b = h.burst && !h.burst.fired ? h.burst : null, wind = b ? 0.35 + 0.65 * Math.min(1, b.t / 0.5) : 0, la = h.launch && !h.launch.fired ? h.launch : null, L = h.aim.L, R = h.aim.R, lp = la ? la.power : 0, ground = Math.max(0, ...fx.zones.map((z) => 0.8 * z.k * this._place(z.p)[0]));      // where he took off keeps burning
+    const arm = (a) => (a.held || a.pending ? 0.25 + 0.75 * a.draw : 0), fire = Math.max(arm(L), b?.kind === 'fire' ? wind : 0, la ? 0.5 : 0, ground), bolt = Math.max(arm(R), b?.kind === 'bolt' ? wind : 0, la ? 0.5 : 0, ground), both = Math.max(b?.kind === 'both' ? wind : 0, lp, h.fused ? 1 : 0, h.swoop && !h.swoop.hit ? 0.8 : 0);
     this._bed('fire', h.down ? 0 : 0.10 + 0.9 * fire, 1 + 0.35 * fire); this._bed('bolt', bolt, 0.85 + 0.5 * bolt); this._bed('hum', both, 0.8 + 0.7 * both);
     const air = h.grounded ? 0 : Math.hypot(h.speed, h.vy); this._bed('rush', h.swoop && !h.swoop.hit ? 1 : (h.gliding ? 0.75 : 0.45) * smoothstep(air, 2, 11), 0.8 + 0.5 * smoothstep(air, 3, 18), 0.15);
     let bile = 0; if (f?.awake) { const at = f.position, k = f.state === 'spit' && f.st < 0.55 * f.dur.Spit ? f.st / (0.55 * f.dur.Spit) : f.state === 'fly' ? f.charge : 0; bile = Math.max(k * this._place(at)[0], ...f.shots.map((s) => 0.7 * this._place(s.p)[0])); }
