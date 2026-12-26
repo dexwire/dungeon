@@ -1,4 +1,4 @@
-// Every sound in the game, written as a small recipe of oscillators, filtered noise and grains.
+// Every sound in the game except the music and the voices of the owl and the lions, written as a small recipe of oscillators, filtered noise and grains.
 // They are rendered once at start-up into audio buffers, so there is nothing to download.
 // Envelopes are lists of [seconds, value] points joined by exponential curves.
 
@@ -95,9 +95,6 @@ const ONCE = {
   swoop: [0.9, 0.45, (k) => { k.hiss('bandpass', [[0, 300], [0.25, 700], [0.85, 2600]], 1.6, [[0, 0.02], [0.3, 0.5], [0.75, 1], [0.89, 0.001]]); k.tone([[0, 520], [0.85, 1250]], [[0, 0.001], [0.5, 0.05], [0.88, 0.001]], { wob: [38, 60] }); }],
   smash: [2.8, 1.0, (k) => { k.boom(1.7, 2.2, 3600, 1.1); k.crack(0.9, 0.5); k.grains({ rate: (t) => 150 * Math.exp(-t * 2.2), f: [220, 1500], len: [0.006, 0.03], noise: 0.6, gain: 0.7, from: 0.04 }); k.tone([[0, 95], [2, 38]], [[0, 0.4], [2.4, 0.001]], { type: 'sawtooth', wob: [27, 20], to: k.filter('lowpass', 700) }); }],
   primed: [0.7, 0.30, (k) => { k.arc([[0, 0.05], [0.1, 1], [0.65, 0.001]], { f: 120 }); for (const f of [165, 247, 330]) k.tone([[0, f * 0.8], [0.09, f]], [[0, 0.001], [0.08, 0.35], [0.65, 0.001]], { type: 'triangle' }); }],
-  hurt: [0.6, 0.55, (k) => { const p = 1 + 0.15 * k.r(); k.tone([[0, 120], [0.14, 46]], [[0, 0.8], [0.2, 0.001]]); k.voice([[0, 250 * p], [0.07, 345 * p], [0.5, 170 * p]], [[0, 0.001], [0.04, 0.8], [0.2, 0.5], [0.55, 0.001]], { formants: [[560, 2, 1], [1150, 3, 0.5]], rough: 43, depth: 0.6, breath: 0.8 }); }, 3],
-  down: [2.4, 0.65, (k) => { k.voice([[0, 290], [0.12, 350], [0.8, 130]], [[0, 0.001], [0.04, 0.8], [0.9, 0.001]], { formants: [[540, 2, 1], [1100, 3, 0.5]], rough: 38, depth: 0.6, breath: 0.8 }); for (const [t, f] of [[1.0, 300], [1.6, 225]]) k.tone([[0, f], [t, f * 1.06], [t + 0.6, f * 0.8]], [[0, 0.001], [t, 0.001], [t + 0.08, 0.6], [t + 0.6, 0.001]]); }],
-  revive: [2.2, 0.42, (k) => { for (const [t, f, l] of [[0.05, 330, 0.3], [0.45, 330, 0.18], [0.7, 392, 0.9]]) { k.tone([[0, f * 0.92], [t, f * 0.92], [t + 0.08, f], [t + l, f * 0.93]], [[0, 0.001], [t, 0.001], [t + 0.06, 0.8], [t + l, 0.001]]); k.tone([[0, f * 2], [t + l, f * 1.9]], [[0, 0.001], [t, 0.001], [t + 0.06, 0.12], [t + l, 0.001]]); } }],
   // his fire, lightning and the purple mix of both
   fireShot: [0.7, 0.46, (k) => { k.tone([[0, 180], [0.22, 50]], [[0, 0.42], [0.34, 0.001]]); k.hiss('bandpass', [[0, 330], [0.07, 780], [0.65, 150]], 0.7, [[0, 0.05], [0.04, 1.2], [0.24, 0.4], [0.68, 0.001]]); k.crackle((t) => 160 * Math.exp(-t * 6), 0.35); }, 3],
   boltShot: [0.6, 0.42, (k) => { k.tone([[0, 1900], [0.06, 660], [0.36, 80]], [[0, 0.5], [0.12, 0.32], [0.42, 0.001]], { type: 'sawtooth', wob: [62, 200], to: k.filter('lowpass', 4200) }); k.crack(0.8, 0.22); k.tone([[0, 140], [0.16, 42]], [[0, 0.4], [0.22, 0.001]]); }, 3],
@@ -124,8 +121,6 @@ const ONCE = {
   groan: [2.6, 0.62, (k) => { k.voice([[0, 78], [0.2, 90], [2.3, 25]], [[0, 0.001], [0.09, 0.9], [1.1, 0.6], [2.5, 0.001]], { formants: [[260, 1.8, 1], [590, 2.6, 0.7]], rough: 15, depth: 0.8, breath: 0.7, push: 5, gravel: 1 }); k.grains({ rate: (t) => 20 + 110 * Math.max(0, t - 0.6), f: [180, 1200], len: [0.005, 0.026], gain: 0.5, from: 0.6, till: 2.2 }); }],
   collapse: [2.8, 0.95, (k) => { k.boom(1.3, 1.1, 1700); k.grains({ rate: (t) => 230 * Math.exp(-t * 1.9), f: [150, 1900], len: [0.007, 0.045], noise: 0.5, gain: 1 }); k.hiss('lowpass', [[0, 700], [2.5, 140]], 0.6, [[0, 0.6], [0.6, 0.6], [2.7, 0.001]], { brown: true }); }],
   // the jade lions
-  lionGrowl: [1.1, 0.50, (k) => { const p = 1 + 0.2 * k.r(); k.voice([[0, 62 * p], [0.3, 84 * p], [1.05, 48 * p]], [[0, 0.001], [0.12, 0.8], [1.05, 0.001]], { formants: [[420, 1.8, 1], [880, 2.6, 0.8]], rough: 33, depth: 0.95, breath: 1, push: 5, gravel: 0.5 }); }, 3],
-  lionRoar: [1.2, 0.62, (k) => { const p = 1 + 0.15 * k.r(); k.voice([[0, 95 * p], [0.18, 165 * p], [1.1, 72 * p]], [[0, 0.001], [0.07, 0.9], [0.5, 0.7], [1.15, 0.001]], { formants: [[560, 1.8, 1], [1150, 2.6, 0.7]], rough: 36, depth: 0.85, breath: 1.1, push: 5, gravel: 0.6 }); }, 2],
   bite: [0.4, 0.55, (k) => { k.hiss('bandpass', [[0, 300], [0.08, 1000], [0.12, 500]], 1, [[0, 0.05], [0.07, 0.6], [0.13, 0.001]]); k.tone([[0, 240], [0.09, 240], [0.16, 85]], [[0, 0.001], [0.088, 0.001], [0.094, 1], [0.2, 0.001]]); k.hiss('bandpass', 1250, 0.8, [[0, 0.001], [0.088, 0.001], [0.094, 1.4], [0.13, 0.2], [0.24, 0.001]]); }, 2],      // stone jaws shutting
   jade: [0.7, 0.42, (k) => { for (const [f, g] of [[430, 0.6], [1010, 0.35], [1730, 0.15]]) k.tone(f * (1 + 0.08 * k.r()), [[0, g], [0.08, g * 0.3], [0.5, 0.001]]); k.hiss('bandpass', 900, 0.7, [[0, 1.4], [0.05, 0.001]]); k.tone([[0, 190], [0.08, 80]], [[0, 0.8], [0.12, 0.001]]); }, 3],
   // the stained glass ghost: heavy leaded panes and a breath through them, nothing that chimes

@@ -3,12 +3,17 @@ import { renderAll, hall } from './sounds.js';
 
 // the score is three layers of one piece, always playing together: loudness of each
 const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25;
+// recordings of real animals, cut to length by tools/voices/build.py: loudness, then one file for each take
+const VOICES = {
+  lionRoar: [1, 'lion-roar-1', 'lion-roar-2'], lionSnap: [0.8, 'lion-snap-1', 'lion-snap-2'], lionGrowl: [0.5, 'lion-growl-1', 'lion-growl-2', 'lion-growl-3'], lionDying: [0.8, 'lion-dying'],
+  hurt: [0.6, 'owl-hurt-1', 'owl-hurt-2', 'owl-hurt-3'], down: [0.65, 'owl-down'], revive: [0.45, 'owl-revive'],
+};
 // how each small enemy sounds next to the big gargoyle: pitch, loudness and any sounds of its own
 const KINDS = {
   imp: { size: 0.6, rate: 1.45, gain: 0.5 },
-  lion: { size: 1, rate: 1.1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
+  lion: { size: 1, rate: 1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite', chip: 'jade' },
   spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', collapse: 'glassBreak', spit: 'fireShot' },
-  greatlion: { size: 2.6, rate: 0.62, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite' },
+  greatlion: { size: 2.6, rate: 0.78, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite' },
 };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -38,11 +43,18 @@ export class Audio {
     // browsers keep a page silent until the player clicks, taps or types
     const wake = () => this.wake(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend().catch(() => {}); else if (this.started) this.wake(); });
-    this.ready = renderAll(ac.sampleRate, (name, s) => { this.sounds[name] = s; if (s.loop) this._loop(name, s); }).then(() => this._score()).catch((e) => console.error('The sound did not load.', e));
+    this.ready = Promise.all([this._voices(), renderAll(ac.sampleRate, (name, s) => { this.sounds[name] = s; if (s.loop) this._loop(name, s); })]).then(() => this._score()).catch((e) => console.error('The sound did not load.', e));
+  }
+
+  async _load(path) { const r = await fetch(`assets/${path}.mp3`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${path}: ${r.status}`); return this.ac.decodeAudioData(await r.arrayBuffer()); }
+
+  /** A voice that fails to load stays silent; everything else still plays. */
+  async _voices() {
+    await Promise.all(Object.entries(VOICES).map(async ([name, [gain, ...files]]) => { this.sounds[name] = { gain, takes: await Promise.all(files.map((f) => this._load(`voices/${f}`))) }; })).catch((e) => console.error('The voices did not load.', e));
   }
 
   async _score() {
-    const ac = this.ac, tracks = await Promise.all(Object.keys(SCORE).map(async (n) => { const r = await fetch(`assets/music/${n}.mp3`, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${n}: ${r.status}`); return [n, await ac.decodeAudioData(await r.arrayBuffer())]; }));
+    const ac = this.ac, tracks = await Promise.all(Object.keys(SCORE).map(async (n) => [n, await this._load(`music/${n}`)]));
     const start = ac.currentTime + 0.1;      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
     for (const [n, buffer] of tracks) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + LOOP; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(start, PAD); this.loops[n] = { src, g, base: SCORE[n] }; }
     this.scored = true;
