@@ -33,6 +33,22 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
+## Cooldowns and stamina
+
+| | Ready again after |
+|---|---|
+| LT, RT | 0.5 seconds for a tap, up to 1.6 for a full charge |
+| LT + RT (purple shot) | 3.5 seconds, for both triggers |
+| LB | 3.5 seconds |
+| RB | 4.5 seconds |
+| LB + RB | 9 seconds, apart from LB and RB |
+| Blast off | 5 seconds |
+| Swoop | 4 seconds |
+
+The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
+
+The display at the bottom of the screen shows all of this, with lines between the buttons that combine. On touch the buttons themselves fill up. It is in `src/deck.js`.
+
 ## Stuns, burning and other lasting effects
 
 | From the owl | Does |
