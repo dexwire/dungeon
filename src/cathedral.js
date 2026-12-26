@@ -151,7 +151,6 @@ export class Cathedral {
       k.add(slab(-13, 13, 0, TOP + 0.2, [this.circle(ROSE.r), ...lights.map((u) => opening(u, w, 6))], 1.5), STONE, E); k.add(sweep(trim(this.circle(ROSE.r), 0), 0.34), PALE, E, { box: false }); k.add(new THREE.BoxGeometry(24, 0.35, 0.6).translate(0, 13, 0), PALE, E);
       lights.forEach((u, i) => this._window(k, E, u, w, 0.7, { region: GLASS.tall, r: 0.14, glaze: !broken || i === 0 || i === 3 }));
       if (!broken) this.panes.push({ geo: new THREE.PlaneGeometry(12.8, 12.8).translate(0, ROSE.y, 0), F: E, region: GLASS.rose, d: 0.8, glow: 1.1 });
-      else for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832 + 0.1, r = 1.0 + rnd(i, 4) ** 2 * 5; k.add(sweep([v3(Math.cos(a) * ROSE.r, ROSE.y + Math.sin(a) * ROSE.r, 0.7), v3(Math.cos(a + 0.05) * r, ROSE.y + Math.sin(a + 0.05) * r, 0.7)], 0.19), PALE, E, { box: false }); }   // what is left of the tracery
       // the side walls of the arm
       for (const [z, yaw, aisle] of [[P.cross0, Math.PI, true], [P.cross1, 0, false]]) {
         const G = frame(0, z, yaw), f = yaw ? -s : s, c = f * 29, tall = { ...WIN.tall, a: 2.4 }, lo = Math.min(f * 13, f * 38), hi = Math.max(f * 13, f * 38);
