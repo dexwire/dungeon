@@ -4,7 +4,7 @@ import { YARD } from './yard.js';
 
 /** The half-boss of the yard: a knight of stained glass who steps out of the rose window once the stone guardians are beaten. */
 export const GHOST = {
-  hp: 60, pace: 0.8, scale: 1.3, size: 1.1, body: 0.95, hover: 0.55, range: 6.2, tone: 0.55, arms: 1.45,              // the distance he likes to keep
+  hp: 60, pace: 0.8, end: 0.9, scale: 1.3, size: 1.1, body: 0.95, hover: 0.55, range: 6.2, tone: 0.55, arms: 1.45,              // the distance he likes to keep
   speed: 5.9, turn: 5.5, poise: 7,                                        // poise: damage in quick succession that staggers him
   slash: { damage: 14, reach: 4.7, from: 3.8, close: 2.8, arc: 1.35, wind: 0.68 },
   lance: { damage: 19, reach: 4.5, aim: 0.9, lock: 0.62, speed: 25, time: 0.5 },
@@ -22,17 +22,16 @@ const WINDOW = v3(0, 21, YARD.front - 0.3), PERCH = v3(0, 18.4, YARD.front - 5),
 const BOUNDS = [-25, 25, -80, YARD.front - 2.2];
 /** The glass knights of the cathedral: half his size, out of the aisle windows, without the halo and with fewer moves. */
 export const SQUIRE = {
-  ...GHOST, boss: false, hp: 13, scale: 0.78, size: 0.7, body: 0.6, hover: 0.45, range: 4.6, tone: 0.7, arms: 1.15, speed: 5, poise: 4,
+  ...GHOST, boss: false, hp: 13, end: 0.3, scale: 0.78, size: 0.7, body: 0.6, hover: 0.45, range: 4.6, tone: 0.7, arms: 1.15, speed: 5, poise: 4,
   slash: { damage: 9, reach: 2.7, from: 2.2, close: 1.6, arc: 1.25, wind: 0.6 }, lance: { damage: 12, reach: 2.4, aim: 0.95, lock: 0.65, speed: 19, time: 0.45 }, volley: { damage: 6, count: 3, wind: 0.7, gap: 0.2, speed: 12 }, rose: null,
 };
 // moments of his entrance, in seconds
 const CUE = { shine: 0.7, gather: 1.7, whole: 3.9, fall: 4.8, down: 6.3, end: 7.4 };
 
-const SMOKE = [[0.14, 0.24, 0.66], [0.36, 0.17, 0.66], [0.62, 0.13, 0.20], [0.66, 0.44, 0.16], [0.16, 0.48, 0.50]];      // the colours he goes up in
 const JEWEL = { blue: [[0.03, 0.12, 0.85], [0.05, 0.22, 1.0], [0.02, 0.07, 0.55], [0.08, 0.38, 0.95]], violet: [[0.28, 0.05, 0.85], [0.42, 0.10, 1.0], [0.16, 0.03, 0.55]], ruby: [[0.95, 0.03, 0.08], [0.70, 0.02, 0.10], [1.0, 0.12, 0.08]], amber: [[1.0, 0.50, 0.06], [1.0, 0.68, 0.18], [0.95, 0.34, 0.03]], teal: [[0.02, 0.60, 0.62], [0.04, 0.78, 0.62]], clear: [[0.80, 0.92, 1.0], [0.62, 0.80, 1.0]] };
 let coat = {};                                                          // which colour stands in for which, while a knight is being cut
 const jewel = (k) => { const a = JEWEL[coat[k] ?? k]; return a[Math.floor(seeded() * a.length)]; };
-const SPARK = [[[1.5, 0.20, 0.25], [0.4, 0.01, 0.06]], [[0.25, 0.60, 1.7], [0.02, 0.05, 0.5]], [[0.95, 0.32, 1.7], [0.2, 0.01, 0.5]], [[1.6, 0.85, 0.20], [0.5, 0.12, 0.01]]];
+const NONE = v3(0, 0, 0), SPARK = [[[1.5, 0.20, 0.25], [0.4, 0.01, 0.06]], [[0.25, 0.60, 1.7], [0.02, 0.05, 0.5]], [[0.95, 0.32, 1.7], [0.2, 0.01, 0.5]], [[1.6, 0.85, 0.20], [0.5, 0.12, 0.01]]];
 
 // ---------------------------------------------------------------- cutting the glass
 /** Puts panes of coloured glass together. Every pane is a flat polygon raised a little in the middle, like a cut stone, with lead round its edge. */
@@ -83,7 +82,7 @@ function roseSheet(g, r, z, { y = 0, inner = 0, petals = 12 } = {}) {
 
 const VERTEX = /* glsl */`
   attribute vec4 tint; attribute vec3 mid, seed; attribute vec2 sway; attribute float edge;
-  uniform float time, gather, broke, loose, scale; uniform vec3 source, heart, drift, along; uniform vec2 span;
+  uniform float time, gather, broke, loose, scale; uniform vec3 source, heart, drift, along, carry; uniform float stop; uniform vec2 span;
   varying vec4 c; varying vec3 n, w, s; varying float e;
   vec3 spin(vec3 p, vec3 k, float a){ return p*cos(a)+cross(k,p)*sin(a)+k*dot(k,p)*(1.-cos(a)); }
   vec3 hang(vec3 p, float q){ return p+vec3(sin(time*1.7+p.y*2.4+seed.x*.6),0.,cos(time*1.3+p.y*2.1))*q*.16; }
@@ -93,8 +92,8 @@ const VERTEX = /* glsl */`
     m+=normalize(m-heart+k*.2)*loose*(.05+.22*seed.x); float turn=loose*(seed.y-.5)*2.;
     // in the window: every pane has its place in the rose, and they leave one after another
     float g=smoothstep(seed.y*.5,seed.y*.5+.5,gather), th=seed.x*6.2832+(1.-g)*2.5; float q=sqrt(seed.z); vec3 home=source+along*sin(th)*span.x*q+vec3(0.,cos(th)*span.y*q,0.); m=mix(m,home,g)+(along*cos(th*2.)+vec3(0.,sin(th*3.),0.)+cross(vec3(0.,1.,0.),along)*2.2)*g*(1.-g)*min(2.2,span.x); turn+=g*(6.+9.*seed.z); o*=1.+g*1.3;
-    // broken: thrown out, and down onto the flagstones
-    if(broke>0.){ vec3 v=normalize(m-heart+k*.4)*(1.2+3.4*seed.x)+vec3(k.x*1.5,1.+3.*seed.y,k.z*1.5); float y0=m.y-.03, land=(v.y+sqrt(v.y*v.y+22.*max(0.,y0)))/11., t=min(broke,land); m+=v*t; m.y-=5.5*t*t; turn+=t*(5.+8.*seed.z); o*=1.-smoothstep(4.2+seed.x,5.4+seed.x,broke); }
+    // broken: thrown out, and down onto the flagstones, on the way he was going until they have slid to rest or met a wall
+    if(broke>0.){ vec3 v=normalize(m-heart+k*.4)*(1.2+3.4*seed.x)+vec3(k.x*1.5,1.+3.*seed.y+carry.y,k.z*1.5); float y0=m.y-.03, land=(v.y+sqrt(v.y*v.y+22.*max(0.,y0)))/11., t=min(broke,land); m+=v*t; m.y-=5.5*t*t; float go=(t+(1.-exp(-4.*(broke-t)))/4.)*(.75+.45*seed.z), far=length(carry.xz)*go; if(far>0.) m.xz+=carry.xz*go*min(1.,stop*(.7+.3*seed.x)/far); turn+=t*(5.+8.*seed.z); o*=1.-smoothstep(4.2+seed.x,5.4+seed.x,broke); }
     o=spin(o,k,turn); n=spin(n,k,turn); w=m+o; if(broke>0.) w.y=max(w.y,.03); gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
   }`;
 const FRAGMENT = /* glsl */`
@@ -131,7 +130,7 @@ const POSE = {
 export class Ghost {
   constructor(world, c = GHOST, o = {}) {
     this.c = c; this.world = world; this.rose = o.rose ?? world.rose; this.bounds = o.bounds ?? BOUNDS; this.fire = o.fire ?? null; this.group = new THREE.Group(); this.root = new THREE.Group(); this.root.scale.setScalar(this.c.scale); this.group.add(this.root); this.vel = v3(0, 0, 0); this.t = 0;
-    this.u = { time: { value: 0 }, flash: world.uniforms.flash, gather: { value: 1 }, broke: { value: 0 }, loose: { value: 0 }, hurt: { value: 0 }, shine: { value: 0 }, scale: { value: this.c.scale }, source: { value: o.window ?? WINDOW }, along: { value: o.along ?? v3(1, 0, 0) }, span: { value: o.span ?? new THREE.Vector2(6, 6) }, tone: { value: c.tone }, heart: { value: v3(0, 0, 0) }, drift: { value: v3(0, 0, 0) } };
+    this.u = { time: { value: 0 }, flash: world.uniforms.flash, gather: { value: 1 }, broke: { value: 0 }, loose: { value: 0 }, hurt: { value: 0 }, shine: { value: 0 }, scale: { value: this.c.scale }, source: { value: o.window ?? WINDOW }, along: { value: o.along ?? v3(1, 0, 0) }, span: { value: o.span ?? new THREE.Vector2(6, 6) }, tone: { value: c.tone }, heart: { value: v3(0, 0, 0) }, drift: { value: v3(0, 0, 0) }, carry: { value: v3(0, 0, 0) }, stop: { value: 0 } };
     this.target = { foe: true, boss: c.boss !== false, glass: true, pos: v3(0, 3, FLOOR.z), size: c.size, hp: this.c.hp, dead: 1e9, awake: false, onHurt: (d, kind) => this.hurt(d, kind), onStun: (s) => this.stun(s) };
     this._v = Array.from({ length: 5 }, () => v3(0, 0, 0)); this.shots = []; this.blooms = [];
     coat = o.coat ?? {}; this._body(); coat = {}; this._light(); this.reset();
@@ -246,7 +245,7 @@ export class Ghost {
   hurt(d, kind) {
     if (!d || this.target.dead > 0) return; const smoulder = kind === 'burn';      // which never staggers him
     this.u.hurt.value = Math.max(this.u.hurt.value, smoulder ? 0.3 : 1); if (this.state === 'wait') this._float(0.8); this.target.hp -= d; if (!smoulder) this.hurtSum += d;
-    if (this.target.hp <= 0) { this.target.hp = 0; this.target.dead = 1e9; this._go('dead'); for (const q of this.shots) { q.dead = true; q.m.visible = false; } for (const r of this.roses) if (!this.blooms.some((b) => b.r === r && b.t > this.c.rose.fuse)) r.busy = r.disc.visible = r.shaft.visible = false; this.blooms = this.blooms.filter((b) => b.t > this.c.rose.fuse); this.line.visible = this.sweep.visible = false; return; }
+    if (this.target.hp <= 0) { this.target.hp = 0; this.target.dead = 1e9; this._go('dead'); this.vel.clampLength(0, 14); for (const q of this.shots) { q.dead = true; q.m.visible = false; } for (const r of this.roses) if (!this.blooms.some((b) => b.r === r && b.t > this.c.rose.fuse)) r.busy = r.disc.visible = r.shaft.visible = false; this.blooms = this.blooms.filter((b) => b.t > this.c.rose.fuse); this.line.visible = this.sweep.visible = false; return; }
     if (!smoulder && this.hurtSum >= this.c.poise && this.guard <= 0 && this.state !== 'lance') this._stagger();
   }
 
@@ -273,14 +272,19 @@ export class Ghost {
   update(dt, hero, fx, solids) {
     this.t += dt; this.st += dt; if (this.stunned > 0) { this.stunned -= dt; if (this.state === 'hit') this.st = Math.min(this.st, 0.45); } this.u.time.value = this.t; if (this.state === 'glass' || this.state === 'gone') return;
     this.hurtSum = Math.max(0, this.hurtSum - dt * 1.2); this.guard -= dt; const p = this.position, h = hero.position, dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, dz) - this.heading);
-    this.target.awake = this.awake && !this.entering; this.goal = null; this.flare = 0;
+    this.target.awake = this.awake && !this.entering; this.goal = null; this.flare = 0; if (this.state === 'dead' && this.done) { this._act(dt, { hero, fx, h, p }); this._shots(dt, hero, fx, solids); this._bloom(dt, hero, fx); this.u.hurt.value = Math.max(0, this.u.hurt.value - dt * 5); this._under(); return; }      // in pieces, and those move by themselves
     const turn = this._act(dt, { hero, fx, h, p, dx, dz, flat, off, solids });
     if (turn) this.heading = wrap(this.heading + clamp(off, -1.2, 1.2) * (1 - Math.exp(-turn * dt)));
     this._move(dt, h, solids, hero); this._pose(dt); this._shots(dt, hero, fx, solids); this._bloom(dt, hero, fx);
     const u = this.u; u.hurt.value = Math.max(0, u.hurt.value - dt * 5); u.loose.value = damp(u.loose.value, this.state === 'hit' ? 0.9 * Math.max(0, 1 - this.st * 1.8) : u.hurt.value * 0.45, 18, dt); this.steel.uniforms.flare.value = damp(this.steel.uniforms.flare.value, this.flare, 10, dt);
     u.drift.value.lerp(this.vel, 1 - Math.exp(-4 * dt)); this.target.pos.set(p.x, p.y + 1.35 * this.c.scale, p.z); u.heart.value.set(p.x, p.y + 1.95 * this.c.scale, p.z);      // aimed at below the heart, so that fire on the ground reaches him
     if (this.awake && Math.random() < 0.5) this._spark(fx, 1, this._v[0].set(p.x + rand(0.6), p.y + Math.random() * 1.6, p.z + rand(0.6)), 0.5, 0.04, 0.8);
-    const show = this.state === 'dead' ? Math.max(0, 1 - this.st) : 1 - u.gather.value; this.pool.visible = show > 0.01 && p.y < 9; this.pool.position.set(p.x, 0.05, p.z); this.pool.scale.setScalar(2 * this.c.scale + 0.35 * p.y); this.pool.material.uniforms.k.value = show * 0.85 * (1 - p.y / 9) * (1 + this.flare * 0.5);
+    this._under();
+  }
+
+  /** The coloured light on the ground below him. */
+  _under() {
+    const p = this.position, u = this.u, show = this.state === 'dead' ? Math.max(0, 1 - this.st / (this.c.end + 0.1)) : 1 - u.gather.value; this.pool.visible = show > 0.01 && p.y < 9; this.pool.position.set(p.x, 0.05, p.z); this.pool.scale.setScalar(2 * this.c.scale + 0.35 * p.y); this.pool.material.uniforms.k.value = show * 0.85 * (1 - p.y / 9) * (1 + this.flare * 0.5);
   }
 
   _float(wait) {
@@ -334,13 +338,20 @@ export class Ghost {
     }
     if (s === 'hit') { this.pose = 'hit'; this.goal = this._v[0].set(-nx, 0, -nz).multiplyScalar(t < 0.2 ? 5 : 0); if (t > 0.85) this._float(0.5); return 1; }
     if (s === 'dead') {
-      this.goal = this._v[0].set(0, 0, 0); const u = this.u; this.pose = 'hit';
-      if (t < 0.9) { u.shine.value = t * t * 1.6; u.loose.value = Math.max(u.loose.value, 0.25 + 0.6 * t); if (Math.random() < 0.6) this._spark(fx, 4, this.target.pos, 3, 0.05); }
-      else { if (!this.done) { this.done = true; fx.explode('glass', u.heart.value, 2.45 * this.c.scale, this.target.boss, 0); this._spark(fx, this.target.boss ? 160 : 60, this.target.pos, 6, 0.07); fx.kick = Math.max(fx.kick, this.target.boss ? 1.1 : 0.4); u.loose.value = 0; fx.puffs.burst(Object.values(this.joint).map((j) => j.getWorldPosition(v3(0, 0, 0))), SMOKE, 1.25 * this.c.scale, fx.rich); this.root.visible = false; } }      // gone in a coloured cloud
+      const u = this.u, end = this.c.end; this.pose = 'hit';
+      if (t < end) { u.shine.value = 1.3 * (t / end) ** 2; u.loose.value = Math.max(u.loose.value, 0.25 + 0.55 * t / end); if (Math.random() < 0.6) this._spark(fx, 4, this.target.pos, 3, 0.05); }
+      else { if (!this.done) { this.done = true; this._break(fx, solids); } u.shine.value = damp(u.shine.value, 0.1, 2.5, dt); u.broke.value = t - end; }
       this.rose.value = lerp(0.07, 1, smoothstep(t, 1.0, 2.8)) + 1.6 * smoothstep(t, 1.0, 1.8) * (1 - smoothstep(t, 1.8, 3.6));      // his colours go home to the window
-      if (t > 4 && !this.shots.length && !this.blooms.length) { this._go('gone'); this.group.visible = false; this.rose.value = 1; }
+      if (u.broke.value > 6.5 && !this.shots.length && !this.blooms.length) { this._go('gone'); this.group.visible = false; this.rose.value = 1; }
     }
     return 0;
+  }
+
+  /** Bursts. The shards fly on the way he was going, as far as there is room. */
+  _break(fx, solids) {
+    const u = this.u, v = this.vel, at = u.heart.value, l = Math.hypot(v.x, v.z), far = l * 1.6 + 1, S = this.target.boss; u.loose.value = 0; u.carry.value.copy(v);
+    u.stop.value = l > 0.1 ? Math.max(0, far * solids.sight(at, this._v[1].set(at.x + v.x / l * far, at.y, at.z + v.z / l * far)) - 0.3) : 0;
+    fx.explode('glass', at, 2.45 * this.c.scale, S, 0); this._spark(fx, S ? 160 : 60, this.target.pos, 6, 0.07, -3, 0, v); fx.kick = Math.max(fx.kick, S ? 1.1 : 0.4);
   }
 
   _enter(dt, fx) {
@@ -355,14 +366,16 @@ export class Ghost {
   }
 
   _move(dt, h, solids, hero) {
-    const p = this.position, v = this.vel, s = this.state; if (s === 'rise') return;
+    const p = this.position, v = this.vel, s = this.state, x = p.x, z = p.z; if (s === 'rise') return;
     if (this.goal) { v.x = damp(v.x, this.goal.x, 5, dt); v.z = damp(v.z, this.goal.z, 5, dt); }
-    if (s !== 'lance' || this.goal) {                                   // rises to meet an owl in the air, and passes over the steps of the violet fire
-      const over = this.fire && Math.hypot(p.x - this.fire[0], p.z - this.fire[1]) < 5.4 ? 1 : 0, want = s === 'wait' ? this.c.hover + 1.7 : Math.max(this.c.hover + over, s === 'dead' || hero.down ? 0 : Math.min(17, h.y - 0.4)); v.y = damp(v.y, clamp((want + 0.12 * Math.sin(this.t * 1.7) - p.y) * 2, -5, 5), 4, dt);
+    if (s === 'dead') { v.multiplyScalar(Math.exp(-0.4 * dt)); v.y -= 4 * dt; }      // drifts on and sinks
+    else if (s !== 'lance' || this.goal) {                                   // rises to meet an owl in the air, and passes over the steps of the violet fire
+      const over = this.fire && Math.hypot(p.x - this.fire[0], p.z - this.fire[1]) < 5.4 ? 1 : 0, want = s === 'wait' ? this.c.hover + 1.7 : Math.max(this.c.hover + over, hero.down ? 0 : Math.min(17, h.y - 0.4)); v.y = damp(v.y, clamp((want + 0.12 * Math.sin(this.t * 1.7) - p.y) * 2, -5, 5), 4, dt);
     }
     p.addScaledVector(v, dt); p.y = Math.max(0.25, p.y);
     // graves and low walls do not stop a ghost; columns, trees and the cathedral do
     const feet = p.y; p.y = Math.max(p.y, 1.4); solids.resolve(p, { r: this.c.body * 0.85, h: 2 }); p.y = feet; const B = this.bounds; p.x = clamp(p.x, B[0], B[1]); p.z = clamp(p.z, B[2], B[3]);
+    if (s === 'dead' && dt > 1e-4) { const a = (p.x - x) / dt, b = (p.z - z) / dt; if (a * a + b * b < v.x * v.x + v.z * v.z) { v.x = a; v.z = b; } if (p.y <= 0.25) v.y = Math.max(0, v.y); }      // a wall or the ground takes its share
     if (this.awake && !hero.down && Math.abs(h.y - p.y) < 2.6) { const a = h.x - p.x, b = h.z - p.z, l = Math.hypot(a, b); if (l < this.c.body && l > 0 && s !== 'lance') { h.x = p.x + a / l * this.c.body; h.z = p.z + b / l * this.c.body; solids.resolve(h); } }
   }
 
@@ -370,8 +383,8 @@ export class Ghost {
     if (hero.down || !test() || !hero.hurt(damage, from)) return; if (ail) hero.afflict(ail, this.target.boss); this._spark(fx, 30, this._v[3].copy(hero.position).setY(hero.position.y + 1.1), 4, 0.05); fx.kick = Math.max(fx.kick, 0.7);
   }
 
-  _spark(fx, n, at, speed, size, rise = -3, spread = 0) {
-    for (let i = 0; i < n; i++) { const [hot, cool] = SPARK[Math.floor(Math.random() * SPARK.length)]; fx.sparks.add(at.x + rand(0.2 + spread), at.y + rand(0.2 + spread), at.z + rand(0.2), rand(speed), rand(speed) + speed * 0.25, rand(speed), 0.4 + Math.random() * 0.7, size, hot, cool, { drag: 1.6, rise }); }
+  _spark(fx, n, at, speed, size, rise = -3, spread = 0, v = NONE) {
+    for (let i = 0; i < n; i++) { const [hot, cool] = SPARK[Math.floor(Math.random() * SPARK.length)]; fx.sparks.add(at.x + rand(0.2 + spread), at.y + rand(0.2 + spread), at.z + rand(0.2), rand(speed) + v.x, rand(speed) + speed * 0.25 + v.y, rand(speed) + v.z, 0.4 + Math.random() * 0.7, size, hot, cool, { drag: 1.6, rise }); }
   }
 
   _shots(dt, hero, fx, solids) {

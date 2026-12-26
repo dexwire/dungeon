@@ -151,8 +151,8 @@ export class Spider extends Gargoyle {
     if (s === 'fall') { this.open = Math.min(1, this.open + 2 * dt); this.vel.y -= G * dt; if (p.y <= 0.02) { this._dust(fx, 20); this.vel.set(0, 0, 0); this._plant(); this._go('land', 'Land'); } return [0, 0]; }
     if (s === 'land') { this.open = Math.min(1, this.open + 3 * dt); if (this.st > D.Land && this.open === 1) this._stalk(0.8 + Math.random()); return [0, 0]; }
     if (s === 'dead') {
-      if (p.y > 0) { this.vel.x = this.vel.z = 0; this.vel.y -= G * dt; p.y = Math.max(0, p.y + this.vel.y * dt); } this.curl = smoothstep(this.st, 0, 0.32); this.lit = 1 - smoothstep(this.st, 0.05, 0.35);
-      if (this.st > c.end && p.y === 0) { this._poof(fx); this._go('gone', null); } return [0, 0];
+      this.curl = smoothstep(this.st, 0, 0.32); this.lit = 1 - smoothstep(this.st, 0.05, 0.35);
+      if (this.st > c.end) { this._poof(fx); this._go('gone', null); } return [0, 0];
     }
     return super._act(dt, o);                                             // hopping, showing off, being hurt and lying in pieces are the same as the others'
   }

@@ -68,7 +68,7 @@ export class Gargoyle {
     this.sealed = false; this.shaken = false;
     this.target = { foe: true, boss: !!c.boss, pos: new THREE.Vector3(), size: c.size ?? 0.85, hp: c.hp, dead: 0, awake: false, onHurt: (d, kind) => this.hurt(d, kind), onStun: (s) => this.stun(s) };
     this._v = Array.from({ length: 5 }, () => new THREE.Vector3()); this._q = Array.from({ length: 3 }, () => new THREE.Quaternion());
-    this._m = new THREE.Matrix4(); this.t = Math.random() * 20; this.tempo = 0.92 + Math.random() * 0.2; this.shots = []; this._plinth(stone); this.reset();
+    this.mo = new THREE.Vector3(); this.was = new THREE.Vector3(); this._m = new THREE.Matrix4(); this.t = Math.random() * 20; this.tempo = 0.92 + Math.random() * 0.2; this.shots = []; this._plinth(stone); this.reset();
   }
 
   get K() { return KINDS[this.c.fx ?? 'bile']; }
@@ -93,7 +93,7 @@ export class Gargoyle {
 
   /** Back on the plinth as a statue. */
   reset() {
-    this.root.visible = true; this.position.set(this.c.home[0], this.c.ledge, this.c.home[1]); this.heading = this.homeYaw; this.vel = new THREE.Vector3(); this.pitch = 0; this.speed = 0; this.sorties = 0; this.shots.length = 0;
+    this.root.visible = true; this.position.set(this.c.home[0], this.c.ledge, this.c.home[1]); this.heading = this.homeYaw; this.vel = new THREE.Vector3(); this.mo.set(0, 0, 0); this.pitch = 0; this.speed = 0; this.sorties = 0; this.shots.length = 0;
     this.u.stone.value = 1; this.target.hp = this.c.hp; this.target.dead = this.sealed ? 1e9 : 0; this.target.awake = false; this.hurtSum = 0; this.look = this.stunned = 0; this.think = 1; this.combo = 0; this.aloft = 0;
     this.slide = this.way = this.wayT = this.roll = this.rattle = this.lag = this.lagV = this.nod = this.nodV = this.tilt = this.tiltV = 0; this.stir = 1; this.wary = 1; this.bored = 3 + Math.random() * 4; this.lastYaw = this.heading; this.lastSpeed = 0;
     this.target.pos.copy(this.position).y += 1.6 * this.c.scale; for (const n in this.w) this.w[n] = 0; this.w.Perch = 1; this.clip = 'Perch'; this.fade = 0; this._go('statue', 'Perch', 0);
@@ -114,7 +114,8 @@ export class Gargoyle {
     if (this.hurtSum >= this.c.poise && !['wake', 'hit', 'fall'].includes(this.state)) { this.hurtSum = 0; if (this.position.y > 0.3) { this._go('fall', 'Hit', 0.08); this.vel.y = 1; } else { this._go('hit', 'Hit', 0.06); this.speed = this.c.boss ? -1.5 : -3; } }
   }
 
-  _fall() { this.target.hp = 0; this.target.dead = 1e9; this._go('dead', 'Death', 0.12); }
+  /** He keeps going the way he was moving, whatever he was doing: see _coast. */
+  _fall() { this.target.hp = 0; this.target.dead = 1e9; this.vel.copy(this.mo); this._go('dead', 'Death', 0.12); }
 
   /** Whatever he was doing ends, he drops if he was in the air, and he stands reeling for that long. Returns whether it took. */
   stun(seconds) {
@@ -134,9 +135,9 @@ export class Gargoyle {
   /** Call between fx.begin() and fx.update(). */
   update(dt, hero, fx, solids, camera) {
     this.t += dt; this.st += dt; this._reel(dt); this.hurtSum = Math.max(0, this.hurtSum - dt * 1.5); this.u.flash.value = Math.max(0, this.u.flash.value - dt * 6);
-    const p = this.position, h = hero.position, dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, dz) - this.heading), alive = !hero.down;
+    const p = this.position, h = hero.position, dx = h.x - p.x, dz = h.z - p.z, flat = Math.hypot(dx, dz), off = wrap(Math.atan2(dx, dz) - this.heading), alive = !hero.down; this.was.copy(p);
     this.target.awake = this.awake; const [turn, want, aim, slide = 0] = this._act(dt, { hero, fx, h, p, dx, dz, flat, off, alive, camera });
-    this._move(dt, { turn, want, slide, off: aim ?? off, h, alive, solids });
+    this._move(dt, { turn, want, slide, off: aim ?? off, h, alive, solids }); if (dt > 1e-4) this.mo.lerp(this.was.subVectors(p, this.was).divideScalar(dt), 0.6).clampLength(0, 20);
     this._pose(dt, hero); this._cull(camera, flat); this._shots(dt, hero, fx, solids);
   }
 
@@ -227,7 +228,7 @@ export class Gargoyle {
     else if (s === 'hit') { if (this.st > D.Hit) this._stalk(0.35); }
     else if (s === 'fall') { this.vel.x *= Math.exp(-2 * dt); this.vel.z *= Math.exp(-2 * dt); this.vel.y -= 14 * dt; if (p.y <= 0.02) { this._dust(fx, 24); this._go('land', 'Land', 0.12); } }
     else if (s === 'dead') {
-      if (p.y > 0) { this.vel.y -= 14 * dt; p.y = Math.max(0, p.y + this.vel.y * dt); } if (c.boss) { this.u.flash.value = Math.max(this.u.flash.value, 0.7 * smoothstep(this.st, c.end - 0.5, c.end)); this.rattle = Math.max(this.rattle, smoothstep(this.st, c.end - 0.9, c.end)); }
+      if (c.boss) { this.u.flash.value = Math.max(this.u.flash.value, 0.7 * smoothstep(this.st, c.end - 0.5, c.end)); this.rattle = Math.max(this.rattle, smoothstep(this.st, c.end - 0.9, c.end)); }
       if (this.st > c.end) { this._poof(fx); this._go('gone', null); }
     } else if (s === 'gone' && c.boss && this.st > c.gone) {      // the small ones stay down until he returns
       const v = this._v[0].set(c.home[0], 1.8, c.home[1]).project(camera), seen = v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2;
@@ -243,7 +244,7 @@ export class Gargoyle {
     if (turn) this.heading = wrap(this.heading + clamp(off, -1, 1) * (1 - Math.exp(-turn * dt)));
     this.speed = damp(this.speed, want, 8, dt); this.slide = damp(this.slide, slide, 7, dt); const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     if (air) p.addScaledVector(this.vel, dt); else if (this.awake) { p.x += (sin * this.speed + cos * this.slide) * dt; p.z += (cos * this.speed - sin * this.slide) * dt; }
-    if (air) p.y = Math.max(0, p.y);
+    if (air) p.y = Math.max(0, p.y); if (this.state === 'dead') this._coast(dt, solids);
     if (this.awake && this.state !== 'wake') {
       const own = p.y > this.c.ledge * 0.6 ? this.solid : null;             // he may stand on or hang over his own plinth
       solids.resolve(p, { r: B * 0.9, h: this.c.tall * 1.35, skip: own });
@@ -256,6 +257,13 @@ export class Gargoyle {
     const bank = this.state === 'fly' || this.state === 'aim' ? -0.085 * (v.x * cos - v.z * sin) : this.awake && !air ? -0.035 * spin * Math.min(3, Math.abs(this.speed)) : 0; this.roll = damp(this.roll, clamp(bank, -0.45, 0.45), 6, dt); this.rattle = Math.max(0, this.rattle - 2.2 * dt);
     this._springs(dt, spin, push);
     this.root.rotation.set(this.pitch, this.heading, this.roll + 0.014 * this.rattle * Math.sin(this.t * 75), 'YXZ');
+  }
+
+  /** Fallen, he flies on or slides until a wall or the ground stops him. */
+  _coast(dt, solids) {
+    const p = this.position, v = this.vel, x = p.x, z = p.z; if (dt < 1e-4) return; if (p.y > 0) v.y -= 14 * dt; else { const k = Math.exp(-2.2 * dt); v.x *= k; v.z *= k; }
+    p.addScaledVector(v, dt); if (p.y <= 0) { p.y = 0; v.y = 0; } solids.resolve(p, { r: this.c.body * 0.9, h: this.c.tall * 1.35, skip: this.solid });
+    const a = (p.x - x) / dt, b = (p.z - z) / dt; if (a * a + b * b < v.x * v.x + v.z * v.z) { v.x = a; v.z = b; }      // whatever a wall took away
   }
 
   /** Loose springs that the tail, back and head hang on: a turn drags the tail behind, a start or a blow rocks the body. */
@@ -323,11 +331,11 @@ export class Gargoyle {
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = (0.5 + Math.random() * 0.9) * w; fx.sparks.add(at.x + Math.cos(a) * r, at.y + Math.random() * (n < 5 ? 2.2 * w : 0.4), at.z + Math.sin(a) * r, Math.cos(a) * (n < 5 ? 0.4 : 3), Math.random() * 1.4, Math.sin(a) * (n < 5 ? 0.4 : 3), 0.6 + Math.random() * 0.8, 0.26 * Math.sqrt(w), DUST, DUST2, { drag: 2.5, grow: 1.4 }); }
   }
 
-  /** Gone in a puff of smoke, in the shape he had. */
+  /** Gone in a puff of smoke, in the shape he had, that drifts on the way he was going. */
   _poof(fx) {
     this.shape ??= Object.keys(this.bones).filter((n) => /spine|chest|hips|head|arm|thigh|shin|hand|tail|whum|wfore|wf\da|neck/.test(n)); const c = this.c, at = this.shape.map((n) => this.at(n, new THREE.Vector3())), m = this.at('chest', this._v[0]), big = c.dust; this.root.visible = false;
-    fx.puffs.burst(at, c.smoke, big * 1.25, fx.rich); fx.kick = Math.max(fx.kick, c.boss ? 1 : 0.3);
-    for (let i = 0; i < (c.boss ? 90 : 34) * fx.rich; i++) { const a = Math.random() * 6.283, v = (2 + Math.random() * 4) * (0.6 + 0.6 * big); fx.sparks.add(m.x + rand(0.3), m.y + rand(0.4), m.z + rand(0.3), Math.cos(a) * v, rand(3) + 1.5, Math.sin(a) * v, 0.4 + Math.random() * 0.6, 0.06, this.K.hot, this.K.cool, { drag: 2.4, rise: 0.6 }); }
+    fx.puffs.burst(at, c.smoke, big * 1.25, fx.rich, this.vel); fx.kick = Math.max(fx.kick, c.boss ? 1 : 0.3);
+    for (let i = 0; i < (c.boss ? 90 : 34) * fx.rich; i++) { const a = Math.random() * 6.283, v = (2 + Math.random() * 4) * (0.6 + 0.6 * big); fx.sparks.add(m.x + rand(0.3), m.y + rand(0.4), m.z + rand(0.3), Math.cos(a) * v + this.vel.x, rand(3) + 1.5 + this.vel.y * 0.5, Math.sin(a) * v + this.vel.z, 0.4 + Math.random() * 0.6, 0.06, this.K.hot, this.K.cool, { drag: 2.4, rise: 0.6 }); }
   }
 
   // ---------------------------------------------------------------- pose
