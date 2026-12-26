@@ -6,6 +6,9 @@ import { arc } from './glass.js';
 export const rnd = (i, k = 0) => { const s = Math.sin(i * 91.7 + k * 47.3 + 3.1) * 43758.5453; return s - Math.floor(s); };
 export const STONE = [0.50, 0.49, 0.55], PALE = [0.68, 0.65, 0.66], DARK = [0.20, 0.20, 0.25], GOLD = [0.95, 0.62, 0.22], IRON = [0.09, 0.09, 0.11], WOOD = [0.24, 0.13, 0.08], WAX = [1.1, 0.95, 0.70];
 
+/** The middle of one stone in the picture made by `ashlar`. */
+const FACE = [((0.5 - rnd(0, 5) * 4) / 4 + 2) % 1, 1 / 16];
+
 /** Gathers coloured pieces and merges them by zone, so whole parts of the building can be skipped when out of view. */
 export class Mason {
   constructor(zoneOf) { this.zoneOf = zoneOf; this.zones = new Map(); this.m = new THREE.Matrix4(); }
@@ -17,6 +20,8 @@ export class Mason {
     for (let i = 0; i < N; i++) {
       const x = p.getX(i), y = p.getY(i), w = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i)); z += w;
       if (box) { if (ay > ax && ay > az) uv.set([x * scale, w * scale], i * 2); else uv.set([(ax > az ? w : x) * scale, y * scale], i * 2); } else uv.set([g.attributes.uv.getX(i) * scale, g.attributes.uv.getY(i) * scale], i * 2);
+      if (scale <= 0.02) uv.set([FACE[0] + (uv[i * 2] - Math.round(uv[i * 2])) * 0.1, FACE[1] + (uv[i * 2 + 1] - Math.round(uv[i * 2 + 1])) * 0.05], i * 2);      // plain surfaces keep to the face of one stone, away from the dark joints
+      if (!(ax + ay + az > 0.1)) n.setXYZ(i, 0, 1, 0);                    // a point where the shape closes up has no direction of its own, and would draw black
       col.set(colour, i * 3);
     }
     z /= N; const zone = this.zoneOf(z), out = new THREE.BufferGeometry();
@@ -68,12 +73,25 @@ export function web(at, nu, nv, gone = null) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+/**
+ * Lays courses of stone along a curved surface: each triangle is mapped along the slope it lies on, so no stone, and no dark joint between stones, is drawn out into a long streak.
+ * For the vaults, whose slopes run along x or z.
+ */
+export function coursed(geo) {
+  const g = geo.toNonIndexed(), p = g.attributes.position, n = g.attributes.normal, w = g.attributes.uv;
+  for (let i = 0; i < p.count; i += 3) {
+    const nx = n.getX(i) + n.getX(i + 1) + n.getX(i + 2), nz = n.getZ(i) + n.getZ(i + 1) + n.getZ(i + 2), alongX = Math.abs(nx) > Math.abs(nz);
+    for (let j = i; j < i + 3; j++) { const x = p.getX(j), y = p.getY(j), z = p.getZ(j); if (alongX) w.setXY(j, z, y + (nx < 0 ? -x : x)); else w.setXY(j, x, y + (nz < 0 ? -z : z)); }
+  }
+  return g;
+}
+
 /** Height of a groin vault above its springing, u and v being the distances from its middle. */
 export const groin = (u, a, v, b, rise) => Math.max(arc(u, a, rise), arc(v, b, rise));
 
 /** Ribbed groin vault over a rectangle centred at (x, z). */
 export function vault(k, x, z, a, b, spring, rise, { gone = null, n = 14, rib = 0.24, ridge = true } = {}) {
-  k.add(web((u, v) => { const X = (u * 2 - 1) * a, Z = (v * 2 - 1) * b; return v3(x + X, spring + groin(X, a, Z, b, rise), z + Z); }, n, n, gone), PALE, undefined, { box: false });
+  k.add(coursed(web((u, v) => { const X = (u * 2 - 1) * a, Z = (v * 2 - 1) * b; return v3(x + X, spring + groin(X, a, Z, b, rise), z + Z); }, n, n, gone)), PALE, undefined, { box: false });
   const keep = (pts, side, r) => { let run = []; const flush = () => { if (run.length > 1) k.add(sweep(run, r, side), STONE, undefined, { box: false }); run = []; }; for (const p of pts) if (gone?.(p.x, p.z)) flush(); else run.push(p); flush(); };
   const at = (w, h) => { const c = (rise * rise - w * w) / (2 * w); return Math.sqrt(Math.max(0, (w + c) ** 2 - h * h)) - c; };
   for (const s of [-1, 1]) keep(Array.from({ length: 33 }, (_, i) => { const t = i / 16 - 1, h = rise * Math.sin((1 - Math.abs(t)) * Math.PI / 2), q = Math.sign(t); return v3(x + q * at(a, h), spring + h - 0.05, z + s * q * at(b, h)); }), v3(b, 0, -s * a).normalize(), rib);
