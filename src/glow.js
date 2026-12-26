@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { bannerTexture } from './glass.js';
 
-/** Where the moon stands. Both levels share it. */
+/** Where the moon stands. The cathedral's; the other levels have their own. */
 export const MOON = new THREE.Vector3(0.60, 0.80, -0.12).normalize();
 
 const COMMON = /* glsl */`
@@ -60,12 +60,12 @@ export function bannerMesh(spots, material) {
   return [new THREE.Mesh(g, m), new THREE.Mesh(rods, new THREE.MeshBasicMaterial({ color: 0x3a2a12 }))];
 }
 
-/** Every flame of a level in one draw. flames: [x, y, z, size, violet?]. px follows the screen height. */
+/** Every flame of a level in one draw. flames: [x, y, z, size, hue], hue being 0 for fire, 1 violet, 2 jade. px follows the screen height. */
 export function flameMesh(flames, shared, px) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(flames.flatMap(([x, y, z]) => [x, y, z]), 3)); g.setAttribute('size', new THREE.Float32BufferAttribute(flames.map((f) => f[3]), 1)); g.setAttribute('violet', new THREE.Float32BufferAttribute(flames.map((f) => f[4] ?? 0), 1));
   const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: shared.time, px },
     vertexShader: 'attribute float size, violet; uniform float time,px; varying float f, v; void main(){ v=violet; vec4 m=viewMatrix*vec4(position,1.); f=.8+.2*sin(time*11.+position.x*31.+position.z*17.)*sin(time*7.+position.y*23.); gl_Position=projectionMatrix*m; gl_PointSize=min(260.,px*58.*size/max(.3,-m.z)); }',
-    fragmentShader: 'varying float f, v; void main(){ vec2 p=(gl_PointCoord-.5)*2.; float y=-p.y; float halo=pow(max(0.,1.-length(p)),2.2)*.30; vec2 q=vec2(p.x*(5.2+3.*max(0.,y)*2.),(y-.05)*(y>0.05?2.7/f:4.6)); float core=smoothstep(1.,.25,length(q)); gl_FragColor=vec4((mix(vec3(1.6,.60,.16),vec3(.75,.28,1.7),v)*halo+mix(vec3(2.6,1.55,.55),vec3(1.5,.75,2.6),v)*core)*f,1.); }' }));
+    fragmentShader: 'varying float f, v; void main(){ vec2 p=(gl_PointCoord-.5)*2.; float y=-p.y; float halo=pow(max(0.,1.-length(p)),2.2)*.30; vec2 q=vec2(p.x*(5.2+3.*max(0.,y)*2.),(y-.05)*(y>0.05?2.7/f:4.6)); float core=smoothstep(1.,.25,length(q)); gl_FragColor=vec4(((v>1.5?vec3(.20,1.25,.62):mix(vec3(1.6,.60,.16),vec3(.75,.28,1.7),v))*halo+(v>1.5?vec3(.85,2.5,1.55):mix(vec3(2.6,1.55,.55),vec3(1.5,.75,2.6),v))*core)*f,1.); }' }));
   m.renderOrder = 3; m.frustumCulled = false; return m;
 }
 

@@ -33,23 +33,28 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
-## The two levels
+## The three levels
 
-Both are built by code when the game starts; there are no model files for them. The game begins in the yard: a walled lane from the castle gate, then a graveyard court about 60 m long, up to the front of the cathedral. Once the yard's twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors swing open, and they shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.
+All are built by code when the game starts; there are no model files for them. Each ends at a pair of doors that swing open when the level is won and shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.
 
-The cathedral is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits. Add `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
+1. The crypt, about 90 m long: three vaulted aisles lined with tombs, then a round domed den, lit in jade, where the stone lion sits. He wakes once the eight guardians are down; beat him and the doors open.
+2. The yard, about 95 m long and indoors: a vaulted lane, then a graveyard court under a great vault of stone and leaded glass, up to the front of the cathedral. Once its twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors open.
+3. The cathedral, about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
+
+Add `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
 
 | File | Does |
 |---|---|
-| `src/yard.js` | The first level: layout (`YARD`), graves, trees, the cathedral's front, its lighting and collision |
-| `src/cathedral.js` | The second level: layout (`PLAN`), lighting and collision |
-| `src/doors.js` | The doors between them |
-| `src/masonry.js` | Walls, arches, columns and vaults both are put together from |
+| `src/crypt.js` | The first level: layout (`CRYPT`), tombs, the den, its lighting and collision |
+| `src/yard.js` | The second level: layout (`YARD`), its roof, graves, trees, the cathedral's front, its lighting and collision |
+| `src/cathedral.js` | The third level: layout (`PLAN`), lighting and collision |
+| `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
+| `src/masonry.js` | Walls, arches, columns and vaults they are put together from |
 | `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
 | `src/solids.js` | What stops the owl, enemies, missiles and the camera |
 | `src/world.js` | Sky, storm, character lights, and the enemy starting spots in `spawns` |
 
-Neither level casts real shadows. The shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
+None of them casts real shadows. The shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
 
 ## Cutscenes
 
@@ -57,7 +62,7 @@ A short camera scene plays as each level begins and as each boss appears, once a
 
 ## The smaller enemies
 
-Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
+Eight small statues stand in the crypt in two groups. Twelve stand in the yard in three groups of four, some small and some middle-sized. Twelve more line the nave in two groups of six, eight small and four middle-sized, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
 
 | Enemy | Health | What it does |
 | --- | --- | --- |

@@ -6,7 +6,7 @@ import * as THREE from 'three';
  *
  * To add a level: put its key in ORDER and an entry in LEVELS. A half-boss that has `entering` and `shot()` brings its own camera, so it only needs a name in HALVES.
  */
-export const ORDER = ['yard', 'hall'];                                    // levels in the order they are played, by their key in world.js
+export const ORDER = ['crypt', 'yard', 'hall'];                           // levels in the order they are played, by their key in world.js
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const mix = (out, a, b, k) => out.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k));

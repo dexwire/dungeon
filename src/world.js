@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Cathedral } from './cathedral.js';
-import { Yard } from './yard.js';
+import { Crypt, CRYPT, cryptCeiling } from './crypt.js';
+import { Yard, YARD, yardCeiling } from './yard.js';
+import { Cathedral, PLAN, ceilingAt } from './cathedral.js';
 import { Doors } from './doors.js';
 import { Solids } from './solids.js';
 import { MOON } from './glow.js';
@@ -92,15 +93,22 @@ export class World {
     const shared = { time: this.uniforms.time, flash: this.uniforms.flash, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
     this.panes = shared.panes; this.rose = shared.rose;                  // rose: how brightly the yard's great window shines
     // where the fight takes place, for whoever puts the enemies in
-    this.ceiling = 22; this.starts = { yard: [0, -106], hall: [0, 0] };
+    this.ceiling = 22; this.starts = { crypt: [0, -203], yard: [0, -106], hall: [0, 0] };
     const pair = (kind, x, z, team, mid = false) => [-x, x].map((X) => ({ kind, mid, team, at: [X, z] }));
     this.spawns = {
-      boss: [0, 74],
+      boss: [0, 74], den: [CRYPT.den.x, CRYPT.den.z],                      // the gargoyle, and the stone lion
+      crypt: [...pair('imp', 3.2, -183, 0), ...pair('lion', 10, -179, 0), ...pair('lion', 3.4, -166, 1), ...pair('imp', 9.6, -161, 1)],
       yard: [...pair('lion', 4.4, -93, 0), ...pair('imp', 9, -89.5, 0), ...pair('lion', 9.5, -70, 1, true), ...pair('imp', 15.5, -64.5, 1), ...pair('imp', 10.5, -37, 2, true), ...pair('lion', 15.5, -31.5, 2)],
       hall: [...pair('lion', 5, 13.5, 0), ...pair('imp', 9, 17, 0, true), ...pair('imp', 6.5, 22, 0), ...pair('lion', 4.5, 28.5, 1), ...pair('lion', 9.5, 30, 1, true), ...pair('imp', 6.5, 35, 1), ...pair('glass', 20, 40.6, 9)],      // the glass pair come out of the aisle windows last
     };
-    this.solids = new Solids(); this.cathedral = new Cathedral(scene, shared, flags, cut, this.solids); this.yard = new Yard(scene, shared, flags, cut, this.solids, this.spawns.yard.map((s) => s.at)); this.doors = new Doors(scene, this.cathedral.wood, this.solids);
-    this.enter('yard');
+    this.solids = new Solids(); this.cathedral = new Cathedral(scene, shared, flags, cut, this.solids); this.yard = new Yard(scene, shared, flags, cut, this.solids, this.spawns.yard.map((s) => s.at)); this.crypt = new Crypt(scene, shared, flags, cut, this.solids, this.spawns.crypt.map((s) => s.at));
+    this.solids.ceiling = (x, z) => (z < YARD.gate - 1.6 ? cryptCeiling(x, z) : z < PLAN.west - 0.1 ? yardCeiling(x, z) : ceilingAt(x, z));
+    this.levels = { crypt: this.crypt, yard: this.yard, hall: this.cathedral };
+    this.exits = {                                                       // each level's way out
+      crypt: new Doors(scene, this.crypt.wood, this.solids, { hinge: YARD.gate - 0.7, ahead: [CRYPT.den.z + CRYPT.den.r, YARD.gate + 12], behind: [CRYPT.south - 4, YARD.gate] }),
+      yard: new Doors(scene, this.cathedral.wood, this.solids, { hinge: -16.7, ahead: [YARD.front, -5], behind: [YARD.gate - 1.6, -16] }),
+    };
+    this.enter('crypt');
     const rnd = (i, k) => { const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return s - Math.floor(s); };
 
     // embers and drifting motes
@@ -125,10 +133,16 @@ export class World {
     this.next = 2.5; this.strike = null;
   }
 
-  /** 'yard' is the way up to the cathedral, 'hall' the cathedral itself. */
-  enter(level) { this.level = level; this.start = this.starts[level]; if (level === 'hall') this.doors.shutBehind(); this._show(); }
-  /** Only what can be seen from here is drawn. While the doors stand open that is both levels. */
-  _show() { const both = this.doors.ajar || this.doors.want > 0; this.yard.group.visible = both || this.level === 'yard'; this.cathedral.group.visible = both || this.level === 'hall'; }
+  /** 'crypt', then 'yard', then 'hall', the cathedral. Every way out before this level is shut for good. */
+  enter(level) { this.level = level; this.start = this.starts[level]; const names = Object.keys(this.levels); for (const l of names.slice(0, names.indexOf(level))) this.exits[l].shutBehind(); this._show(); }
+  /** The way out of the level the owl is in; the cathedral has none. */
+  get doors() { return this.exits[this.level]; }
+  /** Only what can be seen from here is drawn: this level, and whatever lies beyond a pair of doors that is not fully shut. */
+  _show() {
+    const names = Object.keys(this.levels), ajar = (l) => !!this.exits[l] && (this.exits[l].ajar || this.exits[l].want > 0);
+    names.forEach((l, i) => { const at = names.indexOf(this.level); this.levels[l].group.visible = i === at || (i === at + 1 && ajar(this.level)) || (i === at - 1 && ajar(l)); });
+    for (const [l, d] of Object.entries(this.exits)) d.show(this.levels[l].group.visible || this.levels[names[names.indexOf(l) + 1]].group.visible);
+  }
 
   /** Moves a body's feet back inside the walkable space, out of walls and piers. */
   confine(p, r = 0.5, h = 1.9) { this.solids.resolve(p, { r, h }); return p; }
@@ -136,9 +150,9 @@ export class World {
   /** Lights and embers follow the hero; far sky strikes roll on their own clock. */
   update(t, dt, hero, bolts, camera) {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
-    this.sky.position.copy(camera.position); this.cathedral.px.value = this.yard.px.value = this.px.value; this.doors.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
+    this.sky.position.copy(camera.position); for (const l of Object.values(this.levels)) l.px.value = this.px.value; for (const d of Object.values(this.exits)) d.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
-    this.mid = this.level === 'hall' ? 50 : -50;
+    this.mid = { crypt: -150, yard: -50, hall: 50 }[this.level];
     if (t > this.next) {
       const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 70, 20, this.mid + Math.sin(a) * 70);        // outside the walls: seen through the broken roof and transept, and lighting the windows
       this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.set(Math.cos(a) * 52, 40, Math.sin(a) * 52).normalize(); this.next = t + 2 + Math.random() * 5;

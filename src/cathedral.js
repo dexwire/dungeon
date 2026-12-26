@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { arc, GLASS } from './glass.js';
-import { Mason, frame, archPoints, opening, slab, sweep, trim, v3, column, pierRings, web, rnd, STONE, PALE, DARK, GOLD, IRON, WAX } from './masonry.js';
+import { Mason, frame, archPoints, opening, slab, sweep, trim, v3, column, pierRings, web, vault, groin, rnd, STONE, PALE, DARK, GOLD, IRON, WAX } from './masonry.js';
 import { MOON, litStone, glassMesh, bannerMesh, flameMesh, beamMesh } from './glow.js';
 
 /**
@@ -17,27 +17,17 @@ const P = PLAN, TOP = P.spring + P.rise, NAVE = [0, 1, 2, 3, 4].map((i) => P.wes
 const WIN = { nave: { a: 3.4, y: 17.5, spring: 23, rise: 7 }, tall: { a: 2.6, y: 6, spring: 20.5, rise: 5.5 }, aisle: { a: 1.7, y: 3, spring: 6.6, rise: 3.2 } }, ROSE = { y: 21, r: 6.4 };
 
 // ---------------------------------------------------------------- pieces
-const groin = (u, a, v, b, rise) => Math.max(arc(u, a, rise), arc(v, b, rise));
 const inBreach = (x, z) => Math.hypot(x - P.breach[0], z - P.breach[1]) < P.breach[2] + 0.9 * Math.sin(Math.atan2(z - P.breach[1], x - P.breach[0]) * 5) + 0.5 * Math.sin(x * 3 + z * 2);
 const openCrossing = (x, z) => Math.hypot(x, z - 56) < 12.4 + 1.2 * Math.sin(Math.atan2(z - 56, x) * 7) + 0.6 * Math.sin(x * 2.3 + z * 1.7);
 const inArmGap = (x, z) => Math.hypot((x - 27) * 0.9, z - 58) < 6.6 + 1.0 * Math.sin(Math.atan2(z - 58, x - 27) * 6);
 
 /** Underside of the building above a point; the crossing is open to the sky. */
 export function ceilingAt(x, z) {
-  const X = Math.abs(x); if (z < P.west - 0.1) return 60;                      // out of doors
+  const X = Math.abs(x);
   if (z > P.cross0 && z < P.cross1) return X < P.half + P.wall ? 60 : P.spring + groin(X - 25.7, 11.3, z - 56, 12, P.rise);
   if (z >= P.apse) { const r = Math.hypot(x, z - P.apse); return P.spring + arc(Math.min(r, 13), 13, P.rise) + 1.5; }
   const v = ((z - P.west) % P.bay + P.bay) % P.bay - P.bay / 2;
   return X > P.half + P.wall ? P.low.spring + groin(X - 18, 3.5, v, 6, P.low.rise) : P.spring + groin(Math.min(X, 13), 13, v, 6, P.rise);
-}
-
-/** Ribbed groin vault over a rectangle centred at (x, z). */
-function vault(k, x, z, a, b, spring, rise, { gone = null, n = 14, rib = 0.24, ridge = true } = {}) {
-  k.add(web((u, v) => { const X = (u * 2 - 1) * a, Z = (v * 2 - 1) * b; return v3(x + X, spring + groin(X, a, Z, b, rise), z + Z); }, n, n, gone), PALE, undefined, { box: false });
-  const keep = (pts, side, r) => { let run = []; const flush = () => { if (run.length > 1) k.add(sweep(run, r, side), STONE, undefined, { box: false }); run = []; }; for (const p of pts) if (gone?.(p.x, p.z)) flush(); else run.push(p); flush(); };
-  const at = (w, h) => { const c = (rise * rise - w * w) / (2 * w); return Math.sqrt(Math.max(0, (w + c) ** 2 - h * h)) - c; };
-  for (const s of [-1, 1]) keep(Array.from({ length: 33 }, (_, i) => { const t = i / 16 - 1, h = rise * Math.sin((1 - Math.abs(t)) * Math.PI / 2), q = Math.sign(t); return v3(x + q * at(a, h), spring + h - 0.05, z + s * q * at(b, h)); }), v3(b, 0, -s * a).normalize(), rib);
-  if (ridge) { const line = (p, q) => Array.from({ length: 17 }, (_, i) => p.clone().lerp(q, i / 16)), y = spring + rise - 0.04; keep(line(v3(x - a, y, z), v3(x + a, y, z)), v3(0, 0, 1), rib * 0.7); keep(line(v3(x, y, z - b), v3(x, y, z + b)), v3(1, 0, 0), rib * 0.7); if (!gone?.(x, z)) k.add(new THREE.CylinderGeometry(rib * 3, rib * 2.2, 0.5, 12).translate(x, y - 0.1, z), GOLD); }
 }
 
 // ---------------------------------------------------------------- the shader every stone shares
@@ -250,7 +240,6 @@ export class Cathedral {
       for (const q of [-1, 1]) for (let i = 0; i < steps; i++) { const u0 = 10.3 * i / steps, u1 = 10.3 * (i + 1) / steps, z0 = 56 + q * u0, z1 = 56 + q * (i === steps - 1 ? 12 : u1); add(P.half, P.half + P.wall, P.spring + arc(u1, 10.3, 14.6), far, Math.min(z0, z1), Math.max(z0, z1)); }
     }
     for (const s of [-1, 1]) B.push(s > 0 ? [3.2, far, 0, far, -18.6, P.west] : [-far, -3.2, 0, far, -18.6, P.west]); B.push([-3.2, 3.2, 8.6, far, -18.6, P.west], [-3.7, 3.7, 0, 1.9, 86.2, 89.8]); for (const [x, z, r] of this.heaps) solids.push([x, z, r + 0.4, 1.3]);
-    solids.facetZ = P.apse; solids.facetC = P.apse; for (let i = 0; i < 5; i++) { const th = (i - 2) * Math.PI / 5; solids.facets.push([Math.sin(th), Math.cos(th), P.inradius]); }
-    solids.ceiling = ceilingAt;
+    solids.rooms.push({ z0: P.apse, z1: Infinity, x: 0, z: P.apse, planes: Array.from({ length: 5 }, (_, i) => { const th = (i - 2) * Math.PI / 5; return [Math.sin(th), Math.cos(th), P.inradius]; }) });
   }
 }
