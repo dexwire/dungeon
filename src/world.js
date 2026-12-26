@@ -97,7 +97,7 @@ export class World {
     this.spawns = {
       boss: [0, 74],
       yard: [...pair('lion', 4.4, -93, 0), ...pair('imp', 9, -89.5, 0), ...pair('lion', 9.5, -70, 1, true), ...pair('imp', 15.5, -64.5, 1), ...pair('imp', 10.5, -37, 2, true), ...pair('lion', 15.5, -31.5, 2)],
-      hall: [...pair('lion', 6, 16, 0), ...pair('imp', 8.5, 22, 0), ...pair('lion', 5, 31, 1), ...pair('imp', 8.5, 37, 1)],
+      hall: [...pair('lion', 6, 16, 0), ...pair('imp', 8.5, 22, 0), ...pair('lion', 5, 31, 1), ...pair('imp', 8.5, 37, 1), ...pair('glass', 20, 40.6, 9)],      // the glass pair come out of the aisle windows last
     };
     this.solids = new Solids(); this.cathedral = new Cathedral(scene, shared, flags, cut, this.solids); this.yard = new Yard(scene, shared, flags, cut, this.solids, this.spawns.yard.map((s) => s.at)); this.doors = new Doors(scene, this.cathedral.wood, this.solids);
     this.enter('yard');

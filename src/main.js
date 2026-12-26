@@ -12,6 +12,7 @@ import { Effects } from './effects.js';
 import { Gargoyle, FOE } from './gargoyle.js';
 import { Guards } from './guards.js';
 import { Ghost, GHOST } from './ghost.js';
+import { YARD } from './yard.js';
 import { Audio } from './audio.js';
 
 const q = new URLSearchParams(location.search);
@@ -175,7 +176,7 @@ let time = 0, last = 0, slowFrames = 0;
 const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst', 'glide'];
 const aimPoint = new THREE.Vector3();
 let foe = null, guards = null;                                            // the boss, and the enemies of the level the owl is in
-const ghost = new Ghost(world), film = { on: false, w: 0, eye: new THREE.Vector3(), look: new THREE.Vector3(), from: new THREE.Vector3() };      // the half-boss of the yard, and the camera's part in his entrance
+const ghost = new Ghost(world, GHOST, { fire: YARD.flame }), film = { on: false, w: 0, eye: new THREE.Vector3(), look: new THREE.Vector3(), from: new THREE.Vector3() };      // the half-boss of the yard, and the camera's part in his entrance
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
 const hud = { hp: $('#hp'), foe: $('#foe'), left: $('#left'), hurt: $('#hurt'), fade: $('#fade') };
@@ -184,7 +185,7 @@ function updateHud(hero) {
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6); hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : 0;
   const glass = world.level === 'yard' && (ghost.target.awake || (ghost.state === 'dead' && ghost.st < 2.4)); if (glass !== hud.glass) { hud.glass = glass; hud.foe.classList.toggle('glass', glass); hud.foe.querySelector('span').textContent = glass ? 'Stained glass ghost' : 'Gargoyle'; }
   hud.foe.classList.toggle('on', glass || (!!foe && (foe.awake || foe.state === 'dead'))); if (glass || foe) hud.foe.querySelector('b').style.transform = `scaleX(${glass ? ghost.target.hp / GHOST.hp : foe.target.hp / FOE.hp})`;
-  const n = guards?.left ?? 0, doorsOpen = world.level === 'yard' && world.doors.want > 0, shown = guards && (guards.quiet < 3 || (!n && world.level === 'yard' && ghost.state === 'glass')); if (shown || doorsOpen) hud.left.textContent = n ? `${n} stone guardian${n > 1 ? 's' : ''} left` : world.level === 'yard' ? (doorsOpen ? 'The cathedral doors are open' : 'Something stirs in the great window') : 'The gargoyle stirs'; hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !glass && !ghost.entering);
+  const n = guards?.left ?? 0, doorsOpen = world.level === 'yard' && world.doors.want > 0, shown = guards && (guards.quiet < 3 || (!n && world.level === 'yard' && ghost.state === 'glass')); if (shown || doorsOpen) hud.left.textContent = n ? `${n} guardian${n > 1 ? 's' : ''} left` : world.level === 'yard' ? (doorsOpen ? 'The cathedral doors are open' : 'Something stirs in the great window') : 'The gargoyle stirs'; hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !glass && !ghost.entering);
 }
 /** Moves the game on: once the guardians are down and the owl is in the court the ghost comes out, the doors open when he is beaten, and shut behind the owl. */
 function enterLevel(level) {

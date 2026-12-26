@@ -91,7 +91,7 @@ export class Audio {
   follow(hero, foe, fx, world, camera, guards = [], ghost = null) {
     if (!this.ac) return;
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) this._enemy(g, KINDS[g.kind]); if (ghost) this._ghost(ghost); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? ghost, guards);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (ghost) this._ghost(ghost); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? ghost, guards);
   }
 
   _owl(h) {
@@ -139,18 +139,20 @@ export class Audio {
   }
 
   /** The stained glass ghost: a hollow breath, and thick old panes that knock and crack. */
-  _ghost(g) {
-    const w = this.glass ??= {}, p = g.position, s = g.state, at = (t) => s === w.state && w.st < t && g.st >= t;
-    if (s === 'rise') { if (at(0.7) || s !== w.state) this.play('glassStir', g.target.pos, { gain: 1.6, wet: 0.8, gap: 5 }); if (at(3.7)) this.play('ghostWail', p, { gain: 1.5, wet: 0.9 }); }
+  _ghost(g, loud = 1, high = 1) {
+    let w = this.foes.get(g); if (!w) this.foes.set(g, w = {}); const say = (name, at, o = {}) => this.play(name, at, { ...o, gain: (o.gain ?? 1) * loud, rate: (o.rate ?? 1) * high });
+    const p = g.position, s = g.state, at = (t) => s === w.state && w.st < t && g.st >= t;
+    if (s === 'wake' && s !== w.state) say('glassStir', p, { rate: 1.2, wet: 0.7 });
+    if (s === 'rise') { if (at(0.7) || s !== w.state) say('glassStir', g.target.pos, { gain: 1.6, wet: 0.8, gap: 5 }); if (at(3.7)) say('ghostWail', p, { gain: 1.5, wet: 0.9 }); }
     else if (s !== w.state || g.st < w.st) {
-      if (s === 'aim' || s === 'rose') this.play('ghostWail', p, { gain: 0.8, rate: s === 'aim' ? 1.2 : 0.85, wet: 0.7 }); else if (s === 'volley') this.play('glassStir', p, { rate: 1.5, wet: 0.6 }); else if (s === 'lance') this.play('swipe', p, { gain: 1.8, rate: 0.6, wet: 0.5 });
-      else if (s === 'hit') { this.play('glassHit', p, { gain: 1.5, rate: 0.75, wet: 0.5 }); this.play('ghostWail', p, { gain: 0.6, rate: 1.35, wet: 0.6 }); } else if (s === 'dead') this.play('ghostWail', p, { gain: 1.4, rate: 0.7, wet: 0.9 });
+      if (s === 'aim' || s === 'rose') say('ghostWail', p, { gain: 0.8, rate: s === 'aim' ? 1.2 : 0.85, wet: 0.7 }); else if (s === 'volley') say('glassStir', p, { rate: 1.5, wet: 0.6 }); else if (s === 'lance') say('swipe', p, { gain: 1.8, rate: 0.6, wet: 0.5 });
+      else if (s === 'hit') { say('glassHit', p, { gain: 1.5, rate: 0.75, wet: 0.5 }); say('ghostWail', p, { gain: 0.6, rate: 1.35, wet: 0.6 }); } else if (s === 'dead') say('ghostWail', p, { gain: 1.4, rate: 0.7, wet: 0.9 });
     }
-    if (s === 'slash' && g.done && !w.done) this.play('swipe', p, { gain: 1.5, rate: 0.75, wet: 0.45 });
-    if (s === 'dead' && g.done && !w.done) this.play('glassBreak', p, { wet: 0.8 });
-    if (g.target.hp < (w.hp ?? 0) && s !== 'dead') this.play('glassHit', p, { gap: 0.08 });
-    for (const d of g.shots) if (d.free && this._new(d)) this.play('swipe', d.p, { gain: 0.6, rate: 1.5 });
-    for (const b of g.blooms) if (b.fell && this._new(b)) this.play('smash', b.p, { gain: 0.45, rate: 1.25, wet: 0.7 });
+    if (s === 'slash' && g.done && !w.done) say('swipe', p, { gain: 1.5, rate: 0.75, wet: 0.45 });
+    if (s === 'dead' && g.done && !w.done) say('glassBreak', p, { wet: 0.8 });
+    if (g.target.hp < (w.hp ?? 0) && s !== 'dead') say('glassHit', p, { gap: 0.08 });
+    for (const d of g.shots) if (d.free && this._new(d)) say('swipe', d.p, { gain: 0.6, rate: 1.5 });
+    for (const b of g.blooms) if (b.fell && this._new(b)) say('smash', b.p, { gain: 0.45, rate: 1.25, wet: 0.7 });
     Object.assign(w, { state: s, st: g.st, done: g.done, hp: g.target.hp });
   }
 

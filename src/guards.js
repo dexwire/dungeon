@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Gargoyle, FOE } from './gargoyle.js';
+import { Squire } from './ghost.js';
 
 const { clamp, lerp } = THREE.MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -25,7 +26,7 @@ const MID = {
   lion: { ...LION, hp: 14, scale: 1.45, ledge: 0.6, plinth: 1.95, size: 0.8, wakeRange: 11, near: 2.1, body: 1.05, tall: 1.6, walk: 1.8, run: 5.4, poise: 4, rubble: 54, dust: 0.75,
     swipe: { damage: 12, reach: 2.8, arc: 0.9, from: 2.9 }, pounce: { damage: 15, reach: 1.55, from: [3.4, 8], air: 0.62 } },
 };
-const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive']);
+const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive', 'slash', 'lance', 'volley']);
 
 const ATTACKERS = 2;                                                    // how many may go for the owl at the same time
 
@@ -82,7 +83,8 @@ export class Guards {
   /** spots: [{ kind, mid, team, at: [x, z] }]. A team wakes together. face: the point their plinths are turned to. */
   constructor(world, models, spots, face) {
     this.quiet = 99; this.world = world; this.sealed = false;
-    this.list = spots.map(({ kind, mid, team, at }) => {
+    this.list = spots.map(({ kind, mid, team, at }, i) => {
+      if (kind === 'glass') return this._glass(at, team, i);
       const L = kind === 'lion', src = models[kind], scene = clone(src.scene);
       scene.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });      // each one flashes and turns to stone by itself
       const g = new (L ? Lion : Imp)({ scene, animations: src.animations }, world.stone, { ...(mid ? MID[kind] : L ? LION : IMP), home: at, face }, world), big = mid ? 0.4 : 1;
@@ -91,17 +93,23 @@ export class Guards {
     });
   }
 
+  /** Glass knights leave their windows when everyone else is down, or when the owl has gone past them. */
+  _glass(at, team, i) {
+    const g = new Squire(this.world, at, i % 2 ? { blue: 'teal', violet: 'blue', ruby: 'violet' } : { blue: 'ruby', teal: 'violet' }); g.group.name = 'glass'; g.team = team;
+    g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; g.called = (hero) => hero.position.z > at[1] + 2 || (hero.position.z > at[1] - 16 && this.list.every((m) => m.kind === 'glass' || m.target.dead > 0)); return g;
+  }
+
   /** On the level the owl is not in, nobody wakes or can be aimed at. */
   seal(on) { this.sealed = on; for (const g of this.list) g.seal(on); }
   show(on) { for (const g of this.list) g.group.visible = on; }
-  get left() { return this.list.filter((g) => g.sealed || g.target.dead <= 0).length; }
+  get left() { return this.list.filter((g) => g.sealed || g.hidden || g.target.dead <= 0).length; }
 
   /** Everyone back on their plinths. */
   reset() { for (const g of this.list) g.reset(); this.quiet = 99; }
   /** All of them beaten already, for starting further on. */
   clear() { for (const g of this.list) { g.target.dead = 1e9; g.root.visible = false; g._go('gone', null); } }
   /** After the owl falls: whoever still stood goes back to stone, and those already beaten stay beaten. */
-  retry() { for (const g of this.list) if (g.target.dead <= 0) g.reset(); this.quiet = 99; }
+  retry() { for (const g of this.list) if (g.target.dead <= 0 || g.hidden) g.reset(); this.quiet = 99; }
 
   update(dt, hero, fx, solids, camera, foe) {
     this.busy = this.list.filter((g) => FIERCE.has(g.state)).length;
