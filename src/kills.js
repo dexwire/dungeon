@@ -8,17 +8,18 @@ import * as THREE from 'three';
  * push: how much of the way it moves in. side, rise: how far it steps aside and up, so that the owl is not in front of him. zoom: degrees. shade: how dark the edges get.
  */
 const LEAST = { slow: 0.45, hold: 0.06, out: 0.15, back: 0.15, turn: 0, push: 0.02, side: 0, rise: 0, zoom: 1.2, shade: 0.1 };
-const MOST = { slow: 0.22, hold: 1.5, out: 0.9, back: 0.9, turn: 0.85, push: 0.13, side: 0.7, rise: 0.08, zoom: 10, shade: 1 };
+const MOST = { slow: 0.22, hold: 1.5, out: 0.9, back: 0.4, turn: 0.85, push: 0.13, side: 0.7, rise: 0.08, zoom: 10, shade: 1 };
 const SHARE = { attack: 0.45, size: 0.55, last: 0.12 };                   // what the attack and the size count for, and a little extra for the last enemy of a fight
 const SIZE = [0.5, 1.05];                                                 // `size` of the smallest enemies, and that from which they count as the biggest; a boss always does
 const BIG = 0.3;                                                          // from here on the camera steps aside, and waits for him to go up in smoke
 const REST = 1.6, FAR = 24;                                               // a kill this soon after another does not slow time unless it is a greater one; and nothing further off than this counts, bosses aside
+const NEAR = 14, BUSY = 0.2;                                               // with another enemy awake this near, the camera is free again after so many seconds
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /** What a kill worth k (0..1) looks like. end: seconds of game time until the fallen one goes up in smoke. */
 function moment(k, end) {
   const m = { k }, bold = smoothstep(k, 0.2, 0.75); for (const n in LEAST) m[n] = lerp(LEAST[n], MOST[n], n === 'hold' ? k ** 1.5 : ['turn', 'side', 'rise'].includes(n) ? bold : k);
-  m.leave = m.hold + m.out; if (k > BIG) m.leave += Math.max(0, end + 0.15 - m.hold * m.slow - m.out * (1 + m.slow) / 2); return m;
+  m.leave = m.hold + m.out; if (k > BIG) m.leave += Math.max(0, end + 0.05 - m.hold * m.slow - m.out * (1 + m.slow) / 2); return m;
 }
 
 export class Kills {
@@ -39,7 +40,7 @@ export class Kills {
   }
 
   /** Looks for anyone who has just fallen. Call once they have all moved; list: everyone on the level. Returns how great the greatest of the kills is, 0..1, or null if there was none worth showing. */
-  watch(list, hero, camera) {
+  watch(list, hero, camera, targets) {
     let best = -1, star = null;
     for (const e of list) {
       const was = this.was.get(e); this.was.set(e, e.state); if (e.state !== 'dead' || !was || was === 'dead') continue;
@@ -48,9 +49,12 @@ export class Kills {
     }
     const now = this.now; if (!star || (now && now.k > BIG && now.k >= best)) return null;
     const soon = this.rest < REST && best < this.last + 0.15; this.brief = soon; if (!soon) { this.rest = 0; this.last = best; }
-    const next = moment(soon ? best * 0.4 : best, star.c.end); this.w0 = now ? Math.min(1, this.weight * this.held * now.zoom / next.zoom) : 0; if (!now) this.side = 0;
+    const next = moment(soon ? best * 0.4 : best, star.c.end); if (this.busy(targets, hero, star.target)) { next.leave = Math.min(next.leave, BUSY); next.back = Math.min(next.back, 0.3); } this.w0 = now ? Math.min(1, this.weight * this.held * now.zoom / next.zoom) : 0; if (!now) this.side = 0;
     this.now = next; this.star = star; this.t = 0; this.held = 1; this.weight = this.w0; this.at.copy(star.target.pos); return best;
   }
+
+  /** Whether there is another enemy to deal with. */
+  busy(targets, hero, fallen) { return targets.some((t) => t !== fallen && t.awake && t.dead <= 0 && t.pos.distanceTo(hero.position) < NEAR); }
 
   /** target.blow: how hard he was hit last, see _hurt in effects.js. */
   _worth(e, list) {
