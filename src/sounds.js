@@ -59,6 +59,14 @@ class Kit {
     this.grains({ rate: 75, f: [90, 620], len: [0.005, 0.02], noise: 0.55, gain: 0.9 * gravel, to: am });
   }
 
+  /** Live current: a mains buzz and its sizzle, stuttering together as the arc wanders. */
+  arc(g, { f = 100, bright = 3000, to } = {}) {
+    const out = this.gain(g, to), wander = this.gain(0.55, out); this.hiss('lowpass', 13, 0.7, 26, { to: wander.gain });
+    const buzz = this.drive(4, this.filter('bandpass', bright * 0.28, 0.5, this.gain(0.6, wander))); for (const [k, a] of [[1, 0.5], [1.007, 0.4], [2, 0.35]]) this.tone(f * k, a, { type: 'sawtooth', to: buzz });
+    const teeth = this.gain(0.35, wander); this.tone(f, 0.65, { type: 'sawtooth', to: teeth.gain }); this.hiss('bandpass', bright, 0.45, 2.2, { to: teeth });      // the sizzle opens and shuts with every cycle of the buzz
+    this.tone(f / 2, 0.12, { to: out });
+  }
+
   /** The body of an explosion: a falling thump under a closing roar. */
   boom(size, len, bright, g = 1) {
     this.tone([[0, 190 / size], [len * 0.12, 70 / size], [len, 30 / size]], [[0, 0.001], [0.006, 0.75 * g], [len * 0.35, 0.3 * g], [len, 0.001]]);
@@ -78,7 +86,7 @@ class Kit {
 /** name: [seconds, loudness in the mix, recipe, versions]. Versions keep often-heard sounds from repeating exactly. */
 const ONCE = {
   // the owl
-  step: [0.22, 0.20, (k) => { k.tone([[0, 150], [0.07, 62]], [[0, 0.4], [0.09, 0.001]]); k.hiss('bandpass', 900 + 500 * k.r(), 0.9, [[0, 1.1], [0.02, 0.5], [0.07, 0.001]]); k.grains({ rate: 90, f: [1800, 4200], len: [0.002, 0.006], gain: 0.5, till: 0.07 }); }, 4],
+  step: [0.26, 0.24, (k) => { const f = 1 + 0.25 * k.r(), t = 0.02 + 0.02 * k.r(); k.tone([[0, 92 * f], [0.09, 44]], [[0, 0.001], [0.006, 0.42], [0.13, 0.001]]); k.hiss('lowpass', 480, 0.7, [[0, 1.4], [0.09, 0.001]]); k.hiss('bandpass', [[0, 1500 * f], [0.2, 900 * f]], 0.8, [[0, 0.001], [t, 0.001], [t + 0.03, 1.1], [t + 0.07, 0.45], [t + 0.1, 0.8], [0.24, 0.001]]); }, 6],      // a thud, then talons dragging on stone
   flap: [0.62, 0.34, (k) => { const f = 1 + 0.2 * k.r(); k.hiss('bandpass', [[0, 260 * f], [0.16, 720 * f], [0.6, 180]], 0.8, [[0, 0.001], [0.13, 1], [0.24, 0.45], [0.6, 0.001]]); k.hiss('lowpass', 210, 0.7, [[0, 0.001], [0.12, 1.6], [0.45, 0.001]], { brown: true }); k.grains({ rate: 130, f: [1200, 3600], len: [0.004, 0.012], noise: 0.95, gain: 0.12, from: 0.05, till: 0.34 }); }, 3],
   dash: [0.55, 0.50, (k) => { k.hiss('bandpass', [[0, 380], [0.09, 2100], [0.5, 320]], 1.1, [[0, 0.02], [0.07, 1.2], [0.2, 0.4], [0.53, 0.001]]); k.hiss('lowpass', [[0, 500], [0.4, 120]], 0.7, [[0, 0.02], [0.05, 1.8], [0.4, 0.001]], { brown: true }); k.crackle((t) => 260 * Math.exp(-t * 6), 0.25); }, 2],
   land: [0.5, 0.45, (k) => { k.tone([[0, 120], [0.12, 46]], [[0, 0.6], [0.24, 0.001]]); k.hiss('bandpass', [[0, 1100], [0.3, 320]], 0.7, [[0, 1.2], [0.1, 0.4], [0.42, 0.001]]); k.grains({ rate: 80, f: [1300, 3600], len: [0.002, 0.008], gain: 0.35, till: 0.2 }); }, 2],
@@ -86,19 +94,20 @@ const ONCE = {
   launchBig: [2.6, 1.0, (k) => { k.boom(1.5, 2.1, 4200); k.crack(0.8, 0.5); k.tone([[0, 70], [0.6, 240], [2.3, 90]], [[0, 0.2], [0.3, 0.4], [2.4, 0.001]], { type: 'sawtooth', wob: [31, 22], to: k.filter('lowpass', 900) }); k.hiss('bandpass', [[0, 260], [0.6, 1700], [2.4, 420]], 0.7, [[0, 0.05], [0.35, 0.8], [2.4, 0.001]]); k.crackle((t) => 320 * Math.exp(-t * 1.8), 0.6); }],
   swoop: [0.9, 0.45, (k) => { k.hiss('bandpass', [[0, 300], [0.25, 700], [0.85, 2600]], 1.6, [[0, 0.02], [0.3, 0.5], [0.75, 1], [0.89, 0.001]]); k.tone([[0, 520], [0.85, 1250]], [[0, 0.001], [0.5, 0.05], [0.88, 0.001]], { wob: [38, 60] }); }],
   smash: [2.8, 1.0, (k) => { k.boom(1.7, 2.2, 3600, 1.1); k.crack(0.9, 0.5); k.grains({ rate: (t) => 150 * Math.exp(-t * 2.2), f: [220, 1500], len: [0.006, 0.03], noise: 0.6, gain: 0.7, from: 0.04 }); k.tone([[0, 95], [2, 38]], [[0, 0.4], [2.4, 0.001]], { type: 'sawtooth', wob: [27, 20], to: k.filter('lowpass', 700) }); }],
-  primed: [0.8, 0.30, (k) => { for (const [f, g] of [[659, 0.5], [988, 0.5], [1977, 0.18]]) k.tone(f, [[0, 0.001], [0.01, g], [0.75, 0.001]], { wob: [19, 9] }); k.crackle((t) => 160 * Math.exp(-t * 7), 0.4, [2500, 7000]); }],
-  hurt: [0.6, 0.60, (k) => { const p = 1 + 0.15 * k.r(); k.tone([[0, 130], [0.14, 48]], [[0, 0.8], [0.2, 0.001]]); k.voice([[0, 620 * p], [0.06, 980 * p], [0.45, 430 * p]], [[0, 0.001], [0.03, 0.8], [0.2, 0.5], [0.5, 0.001]], { formants: [[1300, 2.5, 1], [2700, 4, 0.7]], rough: 74, depth: 0.7, breath: 0.6 }); }, 3],
-  down: [2.4, 0.65, (k) => { k.voice([[0, 760], [0.12, 900], [0.8, 300]], [[0, 0.001], [0.04, 0.8], [0.9, 0.001]], { formants: [[1100, 2.5, 1], [2300, 4, 0.5]], rough: 60, depth: 0.7, breath: 0.6 }); for (const [t, f] of [[1.0, 300], [1.6, 225]]) k.tone([[0, f], [t, f * 1.06], [t + 0.6, f * 0.8]], [[0, 0.001], [t, 0.001], [t + 0.08, 0.6], [t + 0.6, 0.001]]); }],
+  primed: [0.7, 0.30, (k) => { k.arc([[0, 0.05], [0.1, 1], [0.65, 0.001]], { f: 120 }); for (const f of [165, 247, 330]) k.tone([[0, f * 0.8], [0.09, f]], [[0, 0.001], [0.08, 0.35], [0.65, 0.001]], { type: 'triangle' }); }],
+  hurt: [0.6, 0.55, (k) => { const p = 1 + 0.15 * k.r(); k.tone([[0, 120], [0.14, 46]], [[0, 0.8], [0.2, 0.001]]); k.voice([[0, 250 * p], [0.07, 345 * p], [0.5, 170 * p]], [[0, 0.001], [0.04, 0.8], [0.2, 0.5], [0.55, 0.001]], { formants: [[560, 2, 1], [1150, 3, 0.5]], rough: 43, depth: 0.6, breath: 0.8 }); }, 3],
+  down: [2.4, 0.65, (k) => { k.voice([[0, 290], [0.12, 350], [0.8, 130]], [[0, 0.001], [0.04, 0.8], [0.9, 0.001]], { formants: [[540, 2, 1], [1100, 3, 0.5]], rough: 38, depth: 0.6, breath: 0.8 }); for (const [t, f] of [[1.0, 300], [1.6, 225]]) k.tone([[0, f], [t, f * 1.06], [t + 0.6, f * 0.8]], [[0, 0.001], [t, 0.001], [t + 0.08, 0.6], [t + 0.6, 0.001]]); }],
   revive: [2.2, 0.42, (k) => { for (const [t, f, l] of [[0.05, 330, 0.3], [0.45, 330, 0.18], [0.7, 392, 0.9]]) { k.tone([[0, f * 0.92], [t, f * 0.92], [t + 0.08, f], [t + l, f * 0.93]], [[0, 0.001], [t, 0.001], [t + 0.06, 0.8], [t + l, 0.001]]); k.tone([[0, f * 2], [t + l, f * 1.9]], [[0, 0.001], [t, 0.001], [t + 0.06, 0.12], [t + l, 0.001]]); } }],
   // his fire, lightning and the purple mix of both
   fireShot: [0.7, 0.46, (k) => { k.tone([[0, 180], [0.22, 50]], [[0, 0.42], [0.34, 0.001]]); k.hiss('bandpass', [[0, 330], [0.07, 780], [0.65, 150]], 0.7, [[0, 0.05], [0.04, 1.2], [0.24, 0.4], [0.68, 0.001]]); k.crackle((t) => 160 * Math.exp(-t * 6), 0.35); }, 3],
   boltShot: [0.6, 0.42, (k) => { k.tone([[0, 1900], [0.06, 660], [0.36, 80]], [[0, 0.5], [0.12, 0.32], [0.42, 0.001]], { type: 'sawtooth', wob: [62, 200], to: k.filter('lowpass', 4200) }); k.crack(0.8, 0.22); k.tone([[0, 140], [0.16, 42]], [[0, 0.4], [0.22, 0.001]]); }, 3],
   fireHit: [1.0, 0.55, (k) => { k.boom(1.35, 0.85, 1600); k.crackle((t) => 200 * Math.exp(-t * 4), 0.5); }, 3],
   boltHit: [0.9, 0.52, (k) => { k.crack(1.2, 0.32); k.boom(1.0, 0.6, 2700, 0.6); k.grains({ rate: (t) => 200 * Math.exp(-t * 5), f: [1200, 4200], len: [0.001, 0.007], gain: 0.4 }); }, 3],
+  purpleShot: [1.1, 0.70, (k) => { k.tone([[0, 210], [0.3, 40]], [[0, 0.8], [0.6, 0.001]]); k.arc([[0, 1], [0.15, 0.6], [0.7, 0.001]], { f: 82 }); k.crack(0.8, 0.25); k.hiss('bandpass', [[0, 300], [0.1, 1000], [1, 160]], 0.7, [[0, 0.05], [0.06, 1.3], [0.4, 0.4], [1.05, 0.001]]); }],
   sweep: [1.5, 0.62, (k) => { const d = k.drive(2, k.gain(0.8)); k.hiss('lowpass', [[0, 180], [0.22, 1700], [1.4, 160]], 0.6, [[0, 0.02], [0.14, 1.7], [0.6, 0.9], [1.45, 0.001]], { brown: true, to: d }); k.hiss('bandpass', [[0, 270], [0.25, 1100], [1.4, 260]], 0.8, [[0, 0.02], [0.12, 0.7], [1.3, 0.001]]); k.tone([[0, 78], [0.9, 34]], [[0, 0.8], [1.0, 0.001]]); k.crackle((t) => 60 + 220 * Math.exp(-t * 2), 0.5); }],
   smite: [3.2, 1.0, (k) => { k.crack(1.5, 0.6); k.boom(1.6, 1.8, 4000, 0.85); k.hiss('lowpass', [[0, 620], [3, 95]], 0.6, [[0, 0.02], [0.2, 0.9], [0.5, 0.5], [0.8, 0.8], [1.5, 0.35], [3.1, 0.001]], { brown: true }); }],
   purple: [3.0, 1.0, (k) => { k.boom(1.8, 2.4, 4600, 1.2); k.crack(1, 0.6); k.tone([[0, 150], [0.4, 62], [2.4, 40]], [[0, 0.6], [0.6, 0.35], [2.6, 0.001]], { type: 'sawtooth', wob: [23, 26], to: k.filter('lowpass', 800) }); k.crackle((t) => 340 * Math.exp(-t * 1.9), 0.7); }],
-  zap: [0.16, 0.07, (k) => { k.grains({ rate: 380, f: [900, 3400], len: [0.001, 0.006], noise: 0.25, till: 0.04 + 0.09 * k.r() }); }, 5],
+  zap: [0.26, 0.05, (k) => { const l = 0.08 + 0.13 * k.r(); k.arc([[0, 0.001], [0.008, 1], [l * 0.6, 0.6], [l, 0.001]], { bright: 2600 + 900 * k.r() }); }, 5],
   chime: [0.7, 0.28, (k) => { for (const f of [1420, 2230, 3710]) k.tone(f * (1 + 0.04 * k.r()), [[0, 0.5], [0.05, 0.2], [0.65, 0.001]]); k.hiss('highpass', 3000, 0.7, [[0, 0.4], [0.03, 0.001]]); }, 3],
   shatter: [1.5, 0.50, (k) => { k.hiss('highpass', 2500, 0.7, [[0, 0.9], [0.12, 0.001]]); k.grains({ rate: (t) => 210 * Math.exp(-t * 3.4), f: [1700, 6800], len: [0.012, 0.09], noise: 0.05, gain: 0.55 }); k.tone([[0, 170], [0.1, 70]], [[0, 0.5], [0.16, 0.001]]); }, 2],
   // the gargoyle
@@ -116,6 +125,11 @@ const ONCE = {
   screech: [1.3, 0.62, (k) => { k.voice([[0, 95], [0.22, 185], [1.2, 105]], [[0, 0.001], [0.1, 0.8], [0.7, 0.7], [1.25, 0.001]], { formants: [[520, 2, 1], [1250, 3, 0.7]], rough: 27, depth: 0.8, breath: 0.8, push: 5, gravel: 0.9 }); }, 2],
   groan: [2.6, 0.62, (k) => { k.voice([[0, 78], [0.2, 90], [2.3, 25]], [[0, 0.001], [0.09, 0.9], [1.1, 0.6], [2.5, 0.001]], { formants: [[260, 1.8, 1], [590, 2.6, 0.7]], rough: 15, depth: 0.8, breath: 0.7, push: 5, gravel: 1 }); k.grains({ rate: (t) => 20 + 110 * Math.max(0, t - 0.6), f: [180, 1200], len: [0.005, 0.026], gain: 0.5, from: 0.6, till: 2.2 }); }],
   collapse: [2.8, 0.95, (k) => { k.boom(1.3, 1.1, 1700); k.grains({ rate: (t) => 230 * Math.exp(-t * 1.9), f: [150, 1900], len: [0.007, 0.045], noise: 0.5, gain: 1 }); k.hiss('lowpass', [[0, 700], [2.5, 140]], 0.6, [[0, 0.6], [0.6, 0.6], [2.7, 0.001]], { brown: true }); }],
+  // the jade lions
+  lionGrowl: [1.1, 0.50, (k) => { const p = 1 + 0.2 * k.r(); k.voice([[0, 62 * p], [0.3, 84 * p], [1.05, 48 * p]], [[0, 0.001], [0.12, 0.8], [1.05, 0.001]], { formants: [[420, 1.8, 1], [880, 2.6, 0.8]], rough: 33, depth: 0.95, breath: 1, push: 5, gravel: 0.5 }); }, 3],
+  lionRoar: [1.2, 0.62, (k) => { const p = 1 + 0.15 * k.r(); k.voice([[0, 95 * p], [0.18, 165 * p], [1.1, 72 * p]], [[0, 0.001], [0.07, 0.9], [0.5, 0.7], [1.15, 0.001]], { formants: [[560, 1.8, 1], [1150, 2.6, 0.7]], rough: 36, depth: 0.85, breath: 1.1, push: 5, gravel: 0.6 }); }, 2],
+  bite: [0.4, 0.55, (k) => { k.hiss('bandpass', [[0, 300], [0.08, 1000], [0.12, 500]], 1, [[0, 0.05], [0.07, 0.6], [0.13, 0.001]]); k.tone([[0, 240], [0.09, 240], [0.16, 85]], [[0, 0.001], [0.088, 0.001], [0.094, 1], [0.2, 0.001]]); k.hiss('bandpass', 1250, 0.8, [[0, 0.001], [0.088, 0.001], [0.094, 1.4], [0.13, 0.2], [0.24, 0.001]]); }, 2],      // stone jaws shutting
+  jade: [0.7, 0.42, (k) => { for (const [f, g] of [[430, 0.6], [1010, 0.35], [1730, 0.15]]) k.tone(f * (1 + 0.08 * k.r()), [[0, g], [0.08, g * 0.3], [0.5, 0.001]]); k.hiss('bandpass', 900, 0.7, [[0, 1.4], [0.05, 0.001]]); k.tone([[0, 190], [0.08, 80]], [[0, 0.8], [0.12, 0.001]]); }, 3],
   // the sky
   thunder: [5.5, 0.55, (k) => { const pts = [[0, 0.001]]; let t = 0.1; while (t < 3.4) { pts.push([t, 0.35 + 0.9 * k.r() * Math.exp(-t * 0.4)]); t += 0.12 + 0.4 * k.r(); pts.push([t, 0.12 * Math.exp(-t * 0.3) + 0.02]); t += 0.08 + 0.2 * k.r(); } pts.push([5.4, 0.001]); k.hiss('lowpass', [[0, 420], [1.5, 230], [5.4, 90]], 0.6, pts, { brown: true, to: k.drive(1.6) }); }, 3],
 };
@@ -123,8 +137,8 @@ const ONCE = {
 /** Beds that play all the time, silent until the game turns them up. These wrap without a seam. [seconds, loudness, recipe, channels] */
 const LOOPS = {
   fire: [4, 0.40, (k) => { k.hiss('lowpass', 360, 0.6, 1.1, { brown: true }); k.hiss('bandpass', 720, 0.7, 0.10); k.crackle(42, 0.6, [600, 3400]); }],
-  bolt: [3, 0.30, (k) => { k.crackle(170, 0.8, [950, 4400]); k.tone(66, 0.18, { type: 'sawtooth', wob: [13, 8], to: k.filter('bandpass', 900, 1) }); k.tone(66, 0.14, { type: 'sawtooth', to: k.filter('lowpass', 500) }); }],
-  hum: [4, 0.40, (k) => { const f = k.filter('lowpass', 620); for (const [q, g] of [[55, 0.5], [55.75, 0.5], [110.5, 0.25], [165, 0.14]]) k.tone(q, g, { type: 'sawtooth', to: f, wob: [5, 1.5] }); k.crackle(70, 0.4); }],
+  bolt: [4, 0.34, (k) => { k.arc(1); k.arc(0.35, { f: 150, bright: 4200 }); }],
+  hum: [4, 0.40, (k) => { const f = k.filter('lowpass', 620); for (const [q, g] of [[55, 0.5], [55.75, 0.5], [110.5, 0.25], [165, 0.14]]) k.tone(q, g, { type: 'sawtooth', to: f, wob: [5, 1.5] }); k.arc(0.5, { f: 82, bright: 2200 }); }],
   bile: [3, 0.40, (k) => { k.grains({ rate: 38, f: [180, 800], len: [0.015, 0.05], noise: 0, bend: 0.5, gain: 0.7 }); k.hiss('bandpass', 700, 0.8, 0.22); k.hiss('lowpass', 200, 0.7, 0.8, { brown: true }); }],
   rush: [5, 0.42, (k) => { k.hiss('bandpass', 640, 0.5, 0.6); k.hiss('lowpass', 420, 0.6, 1.2, { brown: true }); }],
   wind: [14, 0.16, (k) => { for (const [f, q, g, w] of [[260, 1.6, 0.9, 0.11], [520, 3, 0.4, 0.17], [900, 5, 0.12, 0.23]]) { const a = k.gain(g * 0.6), b = k.filter('bandpass', f, q, a), l = k.ac.createOscillator(); l.frequency.value = w; l.connect(k.gain(g * 0.4, a.gain)); l.connect(k.gain(f * 0.35, b.frequency)); l.start(); k.hiss('allpass', 1000, 0.7, 1.6, { to: b }); } }, 2],

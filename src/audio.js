@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import { renderAll, hall } from './sounds.js';
 
+// the score is three layers of one piece, always playing together: loudness of each
+const SCORE = { calm: 0.22, drive: 0.44, full: 0.52 }, LOOP = 16 * 4 * 60 / 138, PAD = 0.25;
+// how each small enemy sounds next to the big gargoyle: pitch, loudness and any sounds of its own
+const KINDS = {
+  imp: { rate: 1.45, gain: 0.5 },
+  lion: { rate: 1.1, gain: 0.6, wake: 'lionRoar', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionRoar', swipe: 'bite', chip: 'jade' },
+};
+
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const STEPS = 5, NEAR = 7;                                              // volume steps; metres from the camera before sounds start to fade
 const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit' };
@@ -15,7 +23,7 @@ const passed = (a, b, at, n = 2) => a !== undefined && a !== b && (Math.floor(tu
  */
 export class Audio {
   constructor() {
-    this.sounds = {}; this.loops = {}; this.live = 0; this.lastAt = {}; this.seen = new WeakSet(); this.was = {}; this.foeWas = {}; this.asked = 0; this.waiting = 0;
+    this.sounds = {}; this.loops = {}; this.live = 0; this.lastAt = {}; this.seen = new WeakSet(); this.was = {}; this.foes = new WeakMap(); this.bossUp = this.fightUp = 0; this.asked = 0; this.waiting = 0;
     this.p = new THREE.Vector3(); this.side = new THREE.Vector3(); this.ear = new THREE.Vector3();
     let v = NaN; try { v = parseInt(localStorage.getItem('volume'), 10); } catch { /* storage blocked */ }
     this.level = v >= 0 && v <= STEPS ? v : 4; this.before = this.level || 4; this.onChange = () => {};
@@ -28,7 +36,14 @@ export class Audio {
     // browsers keep a page silent until the player clicks, taps or types
     const wake = () => this.wake(); for (const e of ['pointerdown', 'pointerup', 'touchend', 'keydown']) addEventListener(e, wake, { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend().catch(() => {}); else if (this.started) this.wake(); });
-    this.ready = renderAll(ac.sampleRate, (name, s) => { this.sounds[name] = s; if (s.loop) this._loop(name, s); }).catch((e) => console.error('The sounds could not be made.', e));
+    this.ready = renderAll(ac.sampleRate, (name, s) => { this.sounds[name] = s; if (s.loop) this._loop(name, s); }).then(() => this._score()).catch((e) => console.error('The sound did not load.', e));
+  }
+
+  async _score() {
+    const ac = this.ac, tracks = await Promise.all(Object.keys(SCORE).map(async (n) => { const r = await fetch(`assets/music/${n}.mp3`); if (!r.ok) throw new Error(`${n}: ${r.status}`); return [n, await ac.decodeAudioData(await r.arrayBuffer())]; }));
+    const start = ac.currentTime + 0.1;      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
+    for (const [n, buffer] of tracks) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + LOOP; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(start, PAD); this.loops[n] = { src, g, base: SCORE[n] }; }
+    this.scored = true;
   }
 
   // ---------------------------------------------------------------- switching on, and volume
@@ -73,10 +88,10 @@ export class Audio {
 
   // ---------------------------------------------------------------- listening to the game
   /** Call once a frame, after everything has moved. */
-  follow(hero, foe, fx, world, camera) {
+  follow(hero, foe, fx, world, camera, guards = []) {
     if (!this.ac) return;
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._gargoyle(foe); this._effects(fx); this._sky(world); this._beds(hero, foe);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) this._enemy(g, KINDS[g.kind]); this._effects(fx); this._sky(world); this._beds(hero, foe); this._music(hero, foe, guards);
   }
 
   _owl(h) {
@@ -97,29 +112,40 @@ export class Audio {
     for (const k of ['t', 'grounded', 'phase', 'beat', 'flapT', 'gliding', 'dash', 'swoop', 'hurtT', 'down']) w[k] = h[k];
   }
 
-  _gargoyle(f) {
-    const w = this.foeWas, p = f.position, s = f.state, walk = f.clock.Walk / f.dur.Walk, fly = f.clock.Fly / f.dur.Fly, fresh = w.state !== undefined && (s !== w.state || f.st < w.st), let_go = f.done && !w.done;
+  /** Any stone enemy. `as` swaps in the sounds of a smaller kind. */
+  _enemy(f, as = {}) {
+    let w = this.foes.get(f); if (!w) this.foes.set(f, w = {});
+    const p = f.position, s = f.state, dur = (n) => f.dur?.[n] ?? 1, clock = (n) => (f.clock?.[n] ?? 0) / dur(n), walk = clock('Walk'), fly = clock('Fly'), hp = f.target?.hp ?? 0;
+    const fresh = w.state !== undefined && (s !== w.state || f.st < w.st), let_go = f.done && !w.done, say = (name, o = {}) => this.play(as[name] ?? name, p, { ...o, gain: (o.gain ?? 1) * (as.gain ?? 1), rate: (o.rate ?? 1) * (as.rate ?? 1) });
     if (fresh) {
-      if (s === 'wake') this.play('crumble', p); else if (s === 'slam') this.play('growl', p); else if (s === 'aim') this.play('screech', p); else if (s === 'dive') this.play('wing', p, { rate: 1.3 });
-      else if (s === 'land') this.play('stomp', p, { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) this.play('grunt', p, { gain: 1.2 }); else if (s === 'dead') this.play('groan', p);
-      else if (s === 'gone') this.play('collapse', p, { wet: 0.5 }); else if (s === 'swipe' && Math.random() < 0.5) this.play('growl', p, { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') this.play('crumble', p, { gain: 0.8, rate: 0.85 });
+      if (s === 'wake') { say('crumble'); if (as.wake) say('wake', { delay: 0.5 }); } else if (s === 'slam') say('growl'); else if (s === 'aim') say('screech'); else if (s === 'dive') say('wing', { rate: 1.3 }); else if (s === 'pounce') say('lionRoar');
+      else if (s === 'land') say('stomp', { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) say('grunt', { gain: 1.2 }); else if (s === 'dead') say('groan');
+      else if (s === 'gone') say('collapse', { wet: 0.5 }); else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
     }
-    if (s === 'swipe' && f.st >= 0.30 * f.dur[f.clip] && (fresh || w.st < 0.30 * f.dur[f.clip])) this.play('swipe', p);
-    if (s === 'wake' && let_go) this.play('roar', p, { wet: 0.6 });
-    if (s === 'slam' && let_go) this.play('slam', p, { wet: 0.5 });
+    if (s === 'swipe' && f.st >= 0.30 * dur(f.clip) && (fresh || w.st < 0.30 * dur(f.clip))) say('swipe');
+    if (s === 'wake' && let_go && !as.wake) say('roar', { wet: 0.6 });
+    if (s === 'slam' && let_go) say('slam', { wet: 0.5 });
     if (f.awake) {
-      if (s === 'stalk' && f.speed > 0.4 && passed(w.walk, walk, FOE_STEP)) this.play('stomp', p, { gap: 0.2 });
-      if (['fly', 'aim'].includes(s) && passed(w.fly, fly, DOWNBEAT, 1)) this.play('wing', p);
+      if (s === 'stalk' && f.speed > 0.4 && passed(w.walk, walk, FOE_STEP)) say('stomp', { gap: 0.2 });
+      if (['fly', 'aim'].includes(s) && passed(w.fly, fly, DOWNBEAT, 1)) say('wing');
     }
-    if (f.u.flash.value > w.flash) this.play('chip', p, { gap: 0.08 });
-    for (const shot of f.shots) if (this._new(shot)) this.play('spit', shot.p);
-    Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, flash: f.u.flash.value });
+    if (hp < w.hp) say('chip', { gap: 0.08 });
+    for (const shot of f.shots ?? []) if (this._new(shot)) this.play('spit', shot.p);
+    Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, hp });
+  }
+
+  /** Organ and a far choir while exploring, strings and drums in any fight, and everything for the boss. */
+  _music(h, f, guards) {
+    if (!this.scored) return; const t = h.t; if (f?.awake) this.bossUp = t; if (f?.awake || guards.some((g) => g.awake)) this.fightUp = t;
+    const boss = !h.down && (f?.awake || (this.bossUp && t - this.bossUp < 1.5)), fight = !h.down && this.fightUp && t - this.fightUp < 3, mood = h.down ? 'down' : boss ? 'boss' : fight ? 'fight' : 'calm';
+    if (mood === this.mood) return; this.mood = mood; const [calm, drive, full] = { down: [0.5, 0, 0], calm: [1, 0, 0], fight: [0.35, 0.9, 0.7], boss: [0.3, 1.05, 1.2] }[mood], ease = mood === 'calm' ? 1.6 : 0.45;
+    this._bed('calm', calm, 1, ease); this._bed('drive', drive, 1, ease); this._bed('full', full, 1, ease);
   }
 
   _new(o) { if (this.seen.has(o)) return false; this.seen.add(o); return true; }
 
   _effects(fx) {
-    for (const s of fx.shots) if (this._new(s)) this.play(s.kind === 'fire' ? 'fireShot' : 'boltShot', s.p, { gain: 0.8 + 0.7 * s.power, rate: 1.1 - 0.35 * s.power });
+    for (const s of fx.shots) if (this._new(s)) this.play({ fire: 'fireShot', both: 'purpleShot' }[s.kind] ?? 'boltShot', s.p, { gain: 0.8 + 0.7 * s.power, rate: 1.1 - 0.35 * s.power });
     for (const v of fx.waves) if (this._new(v)) this.play('sweep', v.p);
     for (const s of fx.strikes) if (this._new(s) && s.kind === 'bolt') this.play('smite', s.p, { wet: 0.6 });
     for (const b of fx.blasts) {
@@ -146,6 +172,6 @@ export class Audio {
     const air = h.grounded ? 0 : Math.hypot(h.speed, h.vy); this._bed('rush', h.swoop && !h.swoop.hit ? 1 : (h.gliding ? 0.75 : 0.45) * smoothstep(air, 2, 11), 0.8 + 0.5 * smoothstep(air, 3, 18), 0.15);
     let bile = 0; if (f?.awake) { const at = f.position, k = f.state === 'spit' && f.st < 0.55 * f.dur.Spit ? f.st / (0.55 * f.dur.Spit) : f.state === 'fly' ? f.charge : 0; bile = Math.max(k * this._place(at)[0], ...f.shots.map((s) => 0.7 * this._place(s.p)[0])); }
     this._bed('bile', Math.min(1, bile), 0.9 + 0.4 * bile);
-    this._bed('wind', 1, 1, 1); this._bed('drone', f?.awake ? 1.5 : 1, f?.awake ? 1.06 : 1, 1.5);
+    this._bed('wind', 1, 1, 1); this._bed('drone', this.scored ? 0 : 1, 1, 1.5);      // the drone only fills in until the music has loaded
   }
 }
