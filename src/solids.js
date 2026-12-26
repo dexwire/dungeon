@@ -1,13 +1,13 @@
 /**
  * Everything bodies, missiles and the camera can bump into.
  * Iterating gives the round ones as [x, z, r, top]; r already includes half a metre for the body walking round it.
- * Walls are boxes [x0, x1, y0, y1, z0, z1]. `facets` are upright planes [nx, nz, d] closing off a many-sided end beyond `facetZ`.
+ * Walls are boxes [x0, x1, y0, y1, z0, z1]. `rooms` are many-sided: between z0 and z1 nobody gets past the upright `planes` [nx, nz, d], d metres from (x, z).
  */
 const BODY = 0.5, TOP = 5;
 
 export class Solids extends Array {
   static get [Symbol.species]() { return Array; }
-  boxes = []; facets = []; facetZ = Infinity; facetC = 0; ceiling = () => Infinity;
+  boxes = []; rooms = []; ceiling = () => Infinity;
 
   /** Pushes a standing body (feet at p, radius r, height h) back out of anything it has entered. Returns true if it bumped its head. */
   resolve(p, o = {}) { const bump = this._push(p, o); return this._push(p, o) || bump; }      // twice, so a corner settles
@@ -24,7 +24,7 @@ export class Solids extends Array {
       if (y0 > 0.5 && under < least && y0 - h >= 0) { p.y = y0 - h; bump = true; }         // the underside of an arch
       else if (least === l) p.x = x0 - r; else if (least === m) p.x = x1 + r; else if (least === n) p.z = z0 - r; else p.z = z1 + r;
     }
-    if (p.z > this.facetZ) for (const [nx, nz, d] of this.facets) { const k = p.x * nx + (p.z - this.facetC) * nz - (d - r); if (k > 0) { p.x -= nx * k; p.z -= nz * k; } }
+    for (const o of this.rooms) if (p.z > o.z0 && p.z < o.z1) for (const [nx, nz, d] of o.planes) { const k = (p.x - o.x) * nx + (p.z - o.z) * nz - (d - r); if (k > 0) { p.x -= nx * k; p.z -= nz * k; } }
     for (let i = 0; i < 4; i++) {                                              // where the vault is steep it is more wall than ceiling, so slide out sideways
       const over = p.y + h + 0.2 - this.ceiling(p.x, p.z); if (over <= 0) break; const e = 0.05;
       const gx = (this.ceiling(p.x + e, p.z) - this.ceiling(p.x - e, p.z)) / (2 * e), gz = (this.ceiling(p.x, p.z + e) - this.ceiling(p.x, p.z - e)) / (2 * e), g = Math.hypot(gx, gz);
@@ -38,7 +38,7 @@ export class Solids extends Array {
   hits(p) {
     for (const [x, z, r, top = 4] of this) if (p.y < top && Math.hypot(p.x - x, p.z - z) < r - BODY + 0.05) return true;
     for (const b of this.boxes) if (p.x > b[0] && p.x < b[1] && p.y > b[2] && p.y < b[3] && p.z > b[4] && p.z < b[5]) return true;
-    if (p.z > this.facetZ) for (const [nx, nz, d] of this.facets) if (p.x * nx + (p.z - this.facetC) * nz > d) return true;
+    for (const o of this.rooms) if (p.z > o.z0 && p.z < o.z1) for (const [nx, nz, d] of o.planes) if ((p.x - o.x) * nx + (p.z - o.z) * nz > d) return true;
     return p.y > this.ceiling(p.x, p.z);
   }
 
@@ -58,7 +58,7 @@ export class Solids extends Array {
       }
       if (t0 < t1 && t0 > 0) best = t0;
     }
-    if (b.z > this.facetZ) for (const [nx, nz, d] of this.facets) { const s = a.x * nx + (a.z - this.facetC) * nz - (d - pad), v = dx * nx + dz * nz; if (v > 1e-6 && s < 0) best = Math.min(best, -s / v); }
+    for (const o of this.rooms) if (Math.max(a.z, b.z) > o.z0 && Math.min(a.z, b.z) < o.z1) for (const [nx, nz, d] of o.planes) { const s = (a.x - o.x) * nx + (a.z - o.z) * nz - (d - pad), v = dx * nx + dz * nz, t = -s / v, z = a.z + dz * t; if (v > 1e-6 && s < 0 && t < best && z > o.z0 && z < o.z1) best = t; }
     for (let i = 1; i <= 6; i++) { const t = best * i / 6; if (a.y + dy * t > this.ceiling(a.x + dx * t, a.z + dz * t) - pad) { best = best * (i - 1) / 6; break; } }
     return Math.max(0, best);
   }

@@ -68,6 +68,18 @@ export function web(at, nu, nv, gone = null) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+/** Height of a groin vault above its springing, u and v being the distances from its middle. */
+export const groin = (u, a, v, b, rise) => Math.max(arc(u, a, rise), arc(v, b, rise));
+
+/** Ribbed groin vault over a rectangle centred at (x, z). */
+export function vault(k, x, z, a, b, spring, rise, { gone = null, n = 14, rib = 0.24, ridge = true } = {}) {
+  k.add(web((u, v) => { const X = (u * 2 - 1) * a, Z = (v * 2 - 1) * b; return v3(x + X, spring + groin(X, a, Z, b, rise), z + Z); }, n, n, gone), PALE, undefined, { box: false });
+  const keep = (pts, side, r) => { let run = []; const flush = () => { if (run.length > 1) k.add(sweep(run, r, side), STONE, undefined, { box: false }); run = []; }; for (const p of pts) if (gone?.(p.x, p.z)) flush(); else run.push(p); flush(); };
+  const at = (w, h) => { const c = (rise * rise - w * w) / (2 * w); return Math.sqrt(Math.max(0, (w + c) ** 2 - h * h)) - c; };
+  for (const s of [-1, 1]) keep(Array.from({ length: 33 }, (_, i) => { const t = i / 16 - 1, h = rise * Math.sin((1 - Math.abs(t)) * Math.PI / 2), q = Math.sign(t); return v3(x + q * at(a, h), spring + h - 0.05, z + s * q * at(b, h)); }), v3(b, 0, -s * a).normalize(), rib);
+  if (ridge) { const line = (p, q) => Array.from({ length: 17 }, (_, i) => p.clone().lerp(q, i / 16)), y = spring + rise - 0.04; keep(line(v3(x - a, y, z), v3(x + a, y, z)), v3(0, 0, 1), rib * 0.7); keep(line(v3(x, y, z - b), v3(x, y, z + b)), v3(1, 0, 0), rib * 0.7); if (!gone?.(x, z)) k.add(new THREE.CylinderGeometry(rib * 3, rib * 2.2, 0.5, 12).translate(x, y - 0.1, z), GOLD); }
+}
+
 /** Cut stone in courses, half a metre high, tiling every four metres. */
 export function ashlar(size = 512) {
   const H = new Float32Array(size * size), col = new Uint8Array(size * size * 4), nrm = new Uint8Array(size * size * 4), rows = 8;
