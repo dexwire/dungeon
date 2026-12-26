@@ -23,15 +23,16 @@ const AIR = new Set(['fly', 'aim', 'dive', 'fall', 'land']);
 const SWAY = ['spine', 'chest', 'neck', 'head', ...Array.from({ length: 7 }, (_, i) => `tail${i}`)];      // bones that follow through, parents first
 const DUST = [0.20, 0.19, 0.22], DUST2 = [0.05, 0.05, 0.06];
 
-/** Edge light like the owl's, plus turning to stone (dead is that colour, plain how much of it always shows), a hit flash, and light through the wing skin. */
-function dress(m, u, wing, dead, plain) {
+/** Edge light like the owl's, plus turning to stone (dead is that colour, plain how much of it always shows, edge the strength of the edge light), a hit flash, and light through the wing skin. */
+function dress(m, u, wing, dead, plain, edge) {
+  m.customProgramCacheKey = () => ['stone', wing, dead, plain, edge].join();      // these are written into the shader, so each look needs its own
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
     s.fragmentShader = `uniform float stone, flash, fire; uniform vec3 mouth, heat;\n${s.fragmentShader}`
       .replace('#include <map_fragment>', `#include <map_fragment>\n float grey = dot(diffuseColor.rgb, vec3(.333)); diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(${dead}) + .03, max(stone, ${plain.toFixed(2)}));`)
       .replace('#include <opaque_fragment>', `{
         float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.6), side = smoothstep(-.7, .7, normal.x);
-        outgoingLight += rim * (diffuseColor.rgb + .03) * mix(vec3(.45, 1.05, 1.6), vec3(1.6, .80, .50), side) * mix(1.15, .5, stone);
+        outgoingLight += rim * (diffuseColor.rgb + .03) * mix(vec3(.45, 1.05, 1.6), vec3(1.6, .80, .50), side) * mix(${edge.toFixed(2)}, .5, stone);
         ${wing ? 'outgoingLight += diffuseColor.rgb * mix(vec3(.30, .62, .72), vec3(.75, .42, .34), side) * .55 * (1. - stone);' : ''}
         vec3 toMouth = mouth + vViewPosition; float lit = clamp(dot(normalize(toMouth), normal) * .6 + .4, 0., 1.) / (1. + 9. * dot(toMouth, toMouth));      // the glow of his throat, without a real light
         outgoingLight += fire * lit * (diffuseColor.rgb + .02) * heat;
@@ -59,7 +60,7 @@ export class Gargoyle {
         this.glow = m; m.userData.base = m.emissiveIntensity;
         m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = totalEmissiveRadiance * pow(clamp(dot(normalize(vViewPosition), normal), 0., 1.), 1.8) + diffuseColor.rgb * .04;\n#include <opaque_fragment>'); };
       } else { o.castShadow = o.receiveShadow = true; m.envMapIntensity = 0.7; m.color.setRGB(...(m.name === 'GargoyleWings' ? [0.50, 0.70, 0.78] : c.tint ?? [0.58, 0.62, 0.70]));      // cold stone against the owl's warm feathers
-        dress(m, this.u, m.name === 'GargoyleWings', c.dead ?? '1.45, 1.50, 1.62', c.plain ?? 0); }
+        dress(m, this.u, m.name === 'GargoyleWings', c.dead ?? '1.45, 1.50, 1.62', c.plain ?? 0, c.edge ?? 1.15); }
     });
     this.mixer = new THREE.AnimationMixer(this.root); this.act = {}; this.dur = {}; this.w = {}; this.clock = {};
     for (const k of gltf.animations) { const a = this.mixer.clipAction(k); a.play(); a.paused = true; a.setEffectiveWeight(0); this.act[k.name] = a; this.dur[k.name] = k.duration; this.w[k.name] = 0; this.clock[k.name] = 0; }
@@ -342,14 +343,14 @@ export class Gargoyle {
     if (this.awake) this._follow();
     this.root.updateMatrixWorld(true);
     // his eyes stay on the owl
-    const watch = this.awake && !['wake', 'dive', 'pounce', 'hit', 'fall'].includes(this.state) && !hero.down; this.look = damp(this.look, watch ? 1 : 0, 5, dt);
+    const watch = this.awake && !['wake', 'dive', 'pounce', 'charge', 'daze', 'hit', 'fall'].includes(this.state) && !hero.down; this.look = damp(this.look, watch ? 1 : 0, 5, dt);
     if (this.look > 0.02) {
       const [a, b, c] = this._v, [q, pq, id] = this._q; this.at('head', a); b.set(Math.sin(this.heading), 0, Math.cos(this.heading)); c.copy(hero.position); c.y += 1.5; c.sub(a).normalize(); c.y = Math.max(c.y, -0.12); c.normalize(); q.setFromUnitVectors(b, c);
       const an = 2 * Math.acos(clamp(Math.abs(q.w), 0, 1)), f = this.look * 0.5 * Math.min(1, 0.95 / Math.max(an, 0.01));
       for (const n of ['neck', 'head']) { const o = this.bones[n]; o.parent.getWorldQuaternion(pq); id.identity().slerp(q, f); o.quaternion.premultiply(pq.clone().invert().multiply(id).multiply(pq)); o.updateMatrixWorld(true); }
     }
     this.at('chest', this.target.pos).lerp(this.at('spine', this._v[0]), 0.25);
-    const life = 1 - this.u.stone.value, wind = this.state === 'aim' || (this.state === 'slam' && !this.done) || (this.state === 'swipe' && !this.done) ? 1 : 0; this.flare = damp(this.flare ?? 0, wind, 10, dt);
+    const life = 1 - this.u.stone.value, wind = ['aim', 'paw'].includes(this.state) || (['slam', 'swipe'].includes(this.state) && !this.done) ? 1 : 0; this.flare = damp(this.flare ?? 0, wind, 10, dt);
     const g = life * (1 + 0.12 * Math.sin(this.t * 9) + 1.0 * this.flare); this.glow.emissiveIntensity = this.glow.userData.base * 0.7 * g; this.u.fire.value = g;
   }
 }

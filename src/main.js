@@ -12,6 +12,7 @@ import { Effects } from './effects.js';
 import { Gargoyle, FOE } from './gargoyle.js';
 import { Guards } from './guards.js';
 import { Ghost, GHOST } from './ghost.js';
+import { StoneLion, GREAT } from './stonelion.js';
 import { YARD } from './yard.js';
 import { Audio } from './audio.js';
 
@@ -177,25 +178,34 @@ const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'bol
 const aimPoint = new THREE.Vector3();
 let foe = null, guards = null;                                            // the boss, and the enemies of the level the owl is in
 const ghost = new Ghost(world, GHOST, { fire: YARD.flame }), film = { on: false, w: 0, eye: new THREE.Vector3(), look: new THREE.Vector3(), from: new THREE.Vector3() };      // the half-boss of the yard, and the camera's part in his entrance
+const halves = { yard: ghost };                                         // the half-boss of each level: they all answer to rise, skip, retry, clear, awake, entering and beaten
+const HALF = {                                                          // his name and full health, what is said before he comes, and how far in the owl has to be
+  crypt: { name: 'Stone lion', hp: GREAT.hp, sign: 'The great lion stirs', from: -152 },
+  yard: { name: 'Stained glass ghost', hp: GHOST.hp, glass: true, sign: 'Something stirs in the great window', from: -80 },
+};
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
 const hud = { hp: $('#hp'), foe: $('#foe'), left: $('#left'), hurt: $('#hurt'), fade: $('#fade') };
 function updateHud(hero) {
   hud.hp.hidden = !foe; hud.hp.querySelector('b').style.transform = `scaleX(${hero.hp / TUNE.health})`; hud.hp.classList.toggle('low', hero.hp < 30);
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6); hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : 0;
-  const glass = world.level === 'yard' && (ghost.target.awake || (ghost.state === 'dead' && ghost.st < 2.4)); if (glass !== hud.glass) { hud.glass = glass; hud.foe.classList.toggle('glass', glass); hud.foe.querySelector('span').textContent = glass ? 'Stained glass ghost' : 'Gargoyle'; }
-  hud.foe.classList.toggle('on', glass || (!!foe && (foe.awake || foe.state === 'dead'))); if (glass || foe) hud.foe.querySelector('b').style.transform = `scaleX(${glass ? ghost.target.hp / GHOST.hp : foe.target.hp / FOE.hp})`;
-  const n = guards?.left ?? 0, doorsOpen = world.level === 'yard' && world.doors.want > 0, shown = guards && (guards.quiet < 3 || (!n && world.level === 'yard' && ghost.state === 'glass')); if (shown || doorsOpen) hud.left.textContent = n ? `${n} guardian${n > 1 ? 's' : ''} left` : world.level === 'yard' ? (doorsOpen ? 'The cathedral doors are open' : 'Something stirs in the great window') : 'The gargoyle stirs'; hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !glass && !ghost.entering);
+  const half = halves[world.level], H = HALF[world.level], duel = !!half && (half.target.awake || (half.state === 'dead' && half.st < 2.4)) && !half.entering, big = duel ? half.target : foe?.target, name = duel ? H.name : 'Gargoyle';
+  if (name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
+  hud.foe.classList.toggle('on', duel || (!!foe && (foe.awake || foe.state === 'dead'))); if (big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
+  const n = guards?.left ?? 0, doorsOpen = world.level === 'yard' && world.doors.want > 0, waits = !n && !!half && ['glass', 'statue'].includes(half.state), shown = guards && (guards.quiet < 3 || waits);
+  if (shown || doorsOpen) hud.left.textContent = n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? 'The cathedral doors are open' : H?.sign ?? 'The gargoyle stirs';
+  hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !duel && !half?.entering);
 }
-/** Moves the game on: once the guardians are down and the owl is in the court the ghost comes out, the doors open when he is beaten, and shut behind the owl. */
+/** Moves the game on: once the guardians are down and the owl is far enough in the half-boss comes out, the doors open when he is beaten, and shut behind the owl. */
 function enterLevel(level) {
   world.enter(level); guards = crews[level] ?? null; fx.focus = null;
   for (const [k, c] of Object.entries(crews)) { c.seal(k !== level); c.show(k === level); }
-  if (level === 'hall') ghost.clear(); if (foe) foe.group.visible = level === 'hall';
+  if (level === 'hall') ghost.clear(); if (halves.crypt) halves.crypt.group.visible = level === 'crypt'; if (foe) foe.group.visible = level === 'hall';
 }
 function advance(hero) {
-  if (world.level !== 'yard' || !crews.yard) return;
-  if (!crews.yard.left && crews.yard.quiet > 1.2 && !hero.down && hero.position.z > -80) ghost.rise();
+  const crew = crews[world.level], half = halves[world.level]; if (!crew || !half) return;
+  if (!crew.left && crew.quiet > 1.2 && !hero.down && hero.position.z > HALF[world.level].from) half.rise();
+  if (world.level !== 'yard') return;
   if (!world.doors.want && ghost.beaten) { world.doors.swing(); crews.hall?.show(true); if (foe) foe.group.visible = true; input.rumble(0.7, 0.3, 900); }
   if (world.doors.want && hero.position.z > -9.5) { enterLevel('hall'); cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
 }
@@ -204,7 +214,7 @@ function step(hero, dt) {
   input.airborne = !hero.grounded; input.update(dt);
   if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
   $('#wake').hidden = !audio.padWake(input.padDown, dt);
-  if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); if (world.level === 'yard') ghost.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
+  if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   if (ghost.entering) { if (ghost.st > 0.8 && ACTS.some((a) => input.pressed(a))) ghost.skip(); input.still(); }      // any attack or jump button cuts his entrance short
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
@@ -234,12 +244,12 @@ function step(hero, dt) {
   hero.energy(bolts, fx, ctl, dt);
   const boss = world.level === 'hall' ? foe : null; advance(hero);
   guards?.update(dt, hero, fx, world.solids, camera, boss);
-  if (world.level === 'yard') ghost.update(dt, hero, fx, world.solids);
+  const half = halves[world.level]; half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
   updateHud(hero);
   fx.update(dt, camera, world.solids);
-  audio.follow(hero, boss, fx, world, camera, guards?.list, ghost);
+  audio.follow(hero, boss, fx, world, camera, guards?.list, half);
   if (hero.smashed) input.rumble(1, 1, 450);
   if (hero.launched) input.rumble(1, 0.8, hero.launched === 'both' ? 480 : 260); else if (hero.launch?.primed) input.rumble(0.2, 0.9, 120);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -266,9 +276,10 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   const small = Guards.fetch().then(async (models) => {
     for (const k of world.level === 'yard' ? ['yard', 'hall'] : ['hall']) { const c = new Guards(world, models, world.spawns[k], world.starts[k]); c.seal(k !== world.level); for (const e of c.list) await enter(e); c.show(k === world.level); crews[k] = c; if (k === world.level) guards = c; }
     if (q.get('level') === 'ghost') crews.yard.clear();
+    if (world.level === 'crypt') { const l = await StoneLion.load(low ? 'assets/lion-great-lite.glb' : 'assets/lion-great.glb', world.stone, world); await enter(l); halves.crypt = l; }
   }).catch((e) => { console.error('The small enemies did not load.', e); if (!guards) enterLevel('hall'), hero.revive(world.start); });
   const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || world.doors.want > 0; foe = g; }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, audio, get foe() { return foe; }, get guards() { return guards; }, ghost, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  if (debug) window.game = { ready, audio, get foe() { return foe; }, get guards() { return guards; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));

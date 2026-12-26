@@ -141,7 +141,35 @@ def death(t):
     return p
 
 
+def stomp(t):
+    """The giant's: rears up on his hind legs, hangs there, and brings both paws down at .55."""
+    c = smooth(0, .12, t) * (1 - smooth(.14, .28, t)); u = smooth(.12, .38, t) * (1 - smooth(.47, .55, t)); d = smooth(.50, .55, t) * (1 - smooth(.66, 1, t)); p = Pose(); p.hip = V(0, .07 * c + .10 * u - .05 * d, -.05 - .08 * c - .07 * u - .09 * d)
+    p.torso(-.10 * c + .85 * u - .20 * d, .10 * c - .15 * u + .10 * d); p.head(.06 * u * np.sin(t * 40), .10 * c + .22 * u - .10 * d, 0, .4 + .7 * u + .5 * d); p.tail(.15 * c - .20 * u + .35 * d, 0, t, .1)
+    for sd, o in (('L', 0), ('R', .05)): p.fore(sd, (.04 + .06 * u, -.05 * c - .10 * u - .10 * d, (.62 - o) * u), .9 * u); p.hind(sd, (.07, .02 * c - .06 * u, 0), .10 * u, 0, .15 * u)
+    return p
+
+
+def paw(t):
+    """The giant's: head down, scraping the floor before he charges."""
+    k = smooth(0, .15, t); f = smooth(.80, 1, t); s = (t * 3) % 1; lift = np.sin(np.pi * smooth(.60, 1, s)); y = -.14 + .26 * smooth(.05, .60, s) - .26 * smooth(.60, 1, s); p = Pose(); p.stand(.045, .05, .05 + .05 * k); p.hip = p.hip + V(.015 * np.sin(TAU * t * 3), .05 * k + .05 * f, 0)
+    p.torso(-.17 * k, .08 * k, .06 * np.sin(TAU * t * 3)); p.head(0, -.28 * k + .10 * f, .06 * np.sin(TAU * t * 3), .3 + .5 * f); p.tail(.25 * k, 0, t * 2, .22); p.fore('L', (.04, -.05 + y * k * (1 - f), .13 * lift * k * (1 - f)), .7 * lift * k); return p
+
+
+def swat(t):
+    """The giant's: a wide sweep of the left paw, landing at .42."""
+    g = smooth(0, .28, t) * (1 - smooth(.33, .44, t)); f = smooth(.33, .46, t); e = f * (1 - smooth(.60, 1, t)); up = max(g, np.sin(np.pi * np.clip((t - .30) / .28, 0, 1))); p = Pose(); p.hip = V(-.05 * g, .06 * g - .10 * e, -.05 - .05 * g - .04 * e)
+    p.torso(.14 * g, 0, .32 * g - .42 * e, -.12 * g + .12 * e); p.head(.22 * g - .15 * e, .10 * g - .08 * e, -.15 * g + .15 * e, .5 + .6 * max(g, e)); p.tail(.1, -.5 * g + .6 * e, t, .1)
+    p.fore('L', (.30 * g - .30 * e, -.04 - .20 * g - .30 * e, .38 * up * (1 - .4 * e)), -.3 * up, .5 * g - .7 * e); p.fore('R', (.04, .02, 0)); p.hind('L', (.04, .05, 0), .15 * e); p.hind('R', (.04, -.04, 0), .15 * e); return p
+
+
+def daze(t):
+    """The giant's: after running into a wall. Sits back, then sways with his head hanging."""
+    j = np.exp(-(t / .06) ** 2); k = smooth(0, .12, t) * (1 - smooth(.80, 1, t)); w = TAU * t * 2.5; p = Pose(); p.stand(.05 + .03 * k, .05, .05 + .08 * k + .05 * j, .10 * k); p.hip = p.hip + V(.04 * k * np.sin(w), 0, 0)
+    p.torso(-.05 * k + .15 * j, .05 * k, .10 * k * np.sin(w), .10 * k * np.sin(w + .5)); p.head(.30 * k * np.sin(w - .6), -.30 * k + .4 * j, .28 * k * np.sin(w - 1.1), .7); p.tail(.05 - .1 * k, .3 * k * np.sin(w), t, .08); return p
+
+
 CLIPS = {'Perch': (perch, .5), 'Wake': (wake, 1.7), 'Idle': (idle, 2.6), 'Walk': (walk, WALK_T), 'Run': (run, RUN_T), 'Hop': (hop, .6), 'Taunt': (taunt, 1.5), 'Bite': (bite, .95), 'Pounce': (pounce, 1.1), 'Land': (land, .45), 'Hit': (hit, .5), 'Death': (death, 1.4)}
+GREAT = {'Stomp': (stomp, 1.7), 'Paw': (paw, 1.3), 'Swat': (swat, 1.05), 'Daze': (daze, 2.4)}                    # only the giant has these
 LOOPS = {'Idle', 'Walk', 'Run', 'Perch'}
 
 if __name__ == '__main__':
@@ -149,4 +177,4 @@ if __name__ == '__main__':
     W = sys.argv[1]; bpy.ops.wm.open_mainfile(filepath=f'{W}/look.blend'); rig = clips.armature('Lion', Pose.bones); bpy.data.objects.remove(bpy.data.objects['Sculpt']); clips.bind(rig, [bpy.data.objects[k] for k in ('Hide', 'Glow')])
     preview.lights(); preview.VIEWS = {'q': ((2.6, -3.3, 1.2), (0, 0, .62), 46), 's': ((4.1, 0, .9), (0, 0, .62), 46), 'f': ((0, -4.2, .9), (0, 0, .62), 46)}
     for a in sys.argv[2:]:
-        n, t, v = (a.split(':') + ['q'])[:3]; clips.apply(rig, CLIPS[n][0](float(t))); preview.shoot(f'{W}/p_{n}{t}', [v], 300, 4)
+        n, t, v = (a.split(':') + ['q'])[:3]; clips.apply(rig, {**CLIPS, **GREAT}[n][0](float(t))); preview.shoot(f'{W}/p_{n}{t}', [v], 300, 4)
