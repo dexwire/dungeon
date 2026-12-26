@@ -17,16 +17,17 @@ FOLD = [unit(.46, .66, .34), unit(.10, .16, 1), unit(.22, .46, -1), unit(.12, .3
 
 class Pose:
     """G[b] = rotation of bone b away from rest, in character space."""
+    bones = BONES
 
     def __init__(s):
         s.rel, s.abs, s.hip = {}, {}, V(0, 0, 0)
 
     def solve(s):
         G, H = {}, {}
-        for b, (p, h, t) in BONES.items():
+        for b, (p, h, t) in s.bones.items():
             if p is None:
                 G[b], H[b] = np.eye(3), h; continue
-            H[b] = H[p] + G[p] @ (h - BONES[p][1]) + (s.hip if b == 'hips' else 0)
+            H[b] = H[p] + G[p] @ (h - s.bones[p][1]) + (s.hip if b == 'hips' else 0)
             a = s.abs.get(b); G[b] = G[p] @ s.rel.get(b, np.eye(3)) if a is None else a(H, G) if callable(a) else a
         return G, H
 
@@ -106,8 +107,8 @@ def blend(a, b, k):
     from mathutils import Quaternion
     if k <= 0: return a
     if k >= 1: return b
-    (Ga, _), (Gb, _) = a.solve(), b.solve(); p = Pose(); p.hip = lerp(a.hip, b.hip, k)
-    for n in BONES:
+    (Ga, _), (Gb, _) = a.solve(), b.solve(); p = type(a)(); p.hip = lerp(a.hip, b.hip, k)
+    for n in p.bones:
         q = Matrix(Ga[n].tolist()).to_quaternion().slerp(Matrix(Gb[n].tolist()).to_quaternion(), float(k)); p.abs[n] = np.array(q.to_matrix())
     return p
 
@@ -219,10 +220,10 @@ CLIPS = {'Perch': (perch, .5), 'Wake': (wake, 2.4), 'Idle': (idle, 3.0), 'Walk':
 LOOPS = {'Idle', 'Walk', 'Fly', 'Dive', 'Perch'}
 
 
-def armature():
-    arm = bpy.data.armatures.new('GargoyleRig'); ob = bpy.data.objects.new('Gargoyle', arm); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob
+def armature(name='Gargoyle', bones=BONES):
+    arm = bpy.data.armatures.new(name + 'Rig'); ob = bpy.data.objects.new(name, arm); bpy.context.scene.collection.objects.link(ob); bpy.context.view_layer.objects.active = ob
     bpy.ops.object.mode_set(mode='EDIT')
-    for b, (p, h, t) in BONES.items():
+    for b, (p, h, t) in bones.items():
         e = arm.edit_bones.new(b); e.head, e.tail = h, t
         if p: e.parent = arm.edit_bones[p]
     bpy.ops.object.mode_set(mode='OBJECT')
@@ -232,7 +233,7 @@ def armature():
 
 def apply(ob, pose, f=None, last=None):
     G, _ = pose.solve()
-    for b, (p, *_r) in BONES.items():
+    for b, (p, *_r) in pose.bones.items():
         if p is None or 'socket' in b: continue
         R0 = np.array(ob.data.bones[b].matrix_local.to_3x3()); q = Matrix((R0.T @ G[p].T @ G[b] @ R0).tolist()).to_quaternion()
         if last is not None:
@@ -245,11 +246,11 @@ def apply(ob, pose, f=None, last=None):
             if b == 'hips': pb.keyframe_insert('location', frame=f)
 
 
-def bake_clips(ob):
+def bake_clips(ob, clips=CLIPS, loops=LOOPS):
     ob.animation_data_create(); bpy.context.scene.render.fps = FPS
-    for name, (fn, T) in CLIPS.items():
+    for name, (fn, T) in clips.items():
         ac = bpy.data.actions.new(name); ob.animation_data.action = ac; n = max(6, int(round(T * 20))) if name != 'Perch' else 1; last = {}
-        for i in range(n + 1): apply(ob, fn((i / n) % 1.0 if name in LOOPS else i / n), i * T * FPS / n, last)
+        for i in range(n + 1): apply(ob, fn((i / n) % 1.0 if name in loops else i / n), i * T * FPS / n, last)
         tr = ob.animation_data.nla_tracks.new(); tr.name = name; st = tr.strips.new(name, 0, ac); st.name = name; ob.animation_data.action = None; tr.mute = True
 
 

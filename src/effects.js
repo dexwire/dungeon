@@ -47,7 +47,7 @@ class Sparks {
   }
 }
 
-/** Projectiles, explosions, charge-ups and practice targets. */
+/** Projectiles, explosions, charge-ups and what they aim at. */
 export class Effects {
   constructor(scene, bolts) {
     this.scene = scene; this.bolts = bolts; this.sparks = new Sparks(scene); this.shots = []; this.blasts = []; this.kick = 0;
@@ -110,7 +110,7 @@ export class Effects {
   smite(spot, kind = 'bolt', radius = 4.2) {
     this.strikes.push({ kind, p: spot.clone(), t: 0, life: 0.62, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, 1, kind === 'both');
     // the bolt passes through anything in the air above the spot on its way down
-    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + (t.size ?? 0)) { this.explode(kind, t.pos, 1.3, false, 0); this._hurt(t, KINDS[kind].damage, kind); }
+    for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + t.size) { this.explode(kind, t.pos, 1.3, false, 0); this._hurt(t, KINDS[kind].damage, kind); }
   }
 
   /** The ground launch: fire and lightning side by side under the hands, or one purple blast once charged. */
@@ -123,24 +123,19 @@ export class Effects {
     this.kick = Math.max(this.kick, 0.8);
   }
 
+  /** Everything the owl can aim at. Enemies add themselves: { pos, size, dead, awake, boss, onHurt(damage, kind) }, alive while dead <= 0. */
   _makeTargets() {
-    const shard = new THREE.MeshStandardMaterial({ color: 0x4a3d5c, roughness: 0.3, metalness: 0.45, flatShading: true }), geo = new THREE.OctahedronGeometry(0.34, 0).scale(0.72, 1.7, 0.72), chip = new THREE.OctahedronGeometry(0.11, 0).scale(0.7, 2, 0.7);
-    this.targets = [[-3.5, 7, 1.5], [3.8, 8, 1.9], [0.5, 11.5, 3.6], [-8, -2, 1.6], [8, -4, 2.6], [-2, -8.5, 1.7]].map(([x, z, y], i) => {
-      const o = new THREE.Group(), core = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.30, 0.42) });
-      const body = new THREE.Mesh(geo, shard); body.castShadow = true; o.add(body, new THREE.Mesh(new THREE.OctahedronGeometry(0.27, 0).scale(1, 0.42, 1), core));
-      const chips = [0, 1, 2, 3].map((k) => { const c = new THREE.Mesh(chip, shard); c.castShadow = true; o.add(c); c.userData.a = k * Math.PI / 2; return c; });
-      this.scene.add(o); return { o, core, chips, home: new THREE.Vector3(x, y, z), pos: o.position, hp: 2, dead: 0, hit: 0, i };
-    });
+    this.targets = [];
     const g = new THREE.RingGeometry(0.66, 0.69, 48, 1, 0, Math.PI * 1.7);
     this.reticle = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.3, 0.5), transparent: true, opacity: 0.6, depthTest: false, side: THREE.DoubleSide }));
     this.reticle.renderOrder = 9; this.scene.add(this.reticle);
   }
 
-  /** Best target near the middle of the view and in range. */
-  /** The target the camera turns to by itself: the boss while he lives, else the nearest. */
+  /** The target the camera turns to by itself. It stays on one until that falls, or until something wakes while it watches a statue. */
   autoTarget(from) {
     const live = this.targets.filter((t) => t.dead <= 0);
-    return live.find((t) => t.foe) ?? live.sort((a, b) => a.pos.distanceTo(from) - b.pos.distanceTo(from))[0] ?? null;
+    if (live.includes(this.focus) && (this.focus.awake || !live.some((t) => t.awake))) return this.focus;
+    return live.sort((a, b) => (b.awake - a.awake) || a.pos.distanceTo(from) - b.pos.distanceTo(from))[0] ?? null;
   }
 
   /** The next target from the current one in the direction flicked, as seen from the camera; dir is { x: right, y: up }. */
@@ -155,6 +150,7 @@ export class Effects {
     return best;
   }
 
+  /** Best target near the middle of the view and in range. */
   pick(camera, from) {
     if (this.focus?.dead <= 0) return (this.locked = this.focus);
     const f = camera.getWorldDirection(this._a); let best = null, score = -Infinity;
@@ -193,29 +189,15 @@ export class Effects {
       this.sparks.add(at.x + d.x * radius * 0.25, at.y + d.y * radius * 0.2, at.z + d.z * radius * 0.25, d.x * s, d.y * s, d.z * s, (flame ? 0.35 : 0.5) + Math.random() * 0.6, flame ? 0.16 + radius * 0.035 : 0.045, K.hot, K.cool, { drag: flame ? 3.4 : 2.0, rise: flame ? 2.5 : -3, grow: flame ? 1.6 : 0 });
     }
     this.kick = Math.max(this.kick, big ? (kind === 'both' ? 1.5 : 1) : 0.3);
-    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + (t.size ?? 0)) this._hurt(t, big ? Math.max(K.damage, damage) : damage, kind);
+    for (const t of this.targets) if (t.dead <= 0 && t.pos.distanceTo(at) < radius + 0.4 + t.size) this._hurt(t, big ? Math.max(K.damage, damage) : damage, kind);
   }
 
-  _hurt(t, dmg, kind) {
-    if (!dmg) return; if (t.onHurt) { t.onHurt(dmg, kind); return; }
-    t.hp -= dmg; t.hit = 1; if (t.hp > 0) return;
-    t.dead = 4; t.o.visible = false; const p = t.pos, K = KINDS[kind];
-    for (let i = 0; i < 70; i++) this.sparks.add(p.x + rand(0.2), p.y + rand(0.5), p.z + rand(0.2), rand(5), rand(5) + 1.5, rand(5), 0.6 + Math.random() * 0.7, 0.05, i % 3 ? K.hot : [2, 0.5, 0.7], K.cool, { drag: 1.2, rise: -6 });
-  }
+  _hurt(t, dmg, kind) { if (dmg) t.onHurt(dmg, kind); }
 
   begin() { this.frameBalls = []; this.kick = 0; }
 
   update(dt, camera, solids) {
     this.t += dt; const tick = Math.floor(this.t * 20);
-    for (const t of this.targets) {
-      if (t.foe) continue;                                               // enemies move themselves
-      if (t.dead > 0) { t.dead -= dt; if (t.dead <= 0) { t.hp = 2; t.o.visible = true; t.born = this.t; } continue; }
-      t.hit = Math.max(0, t.hit - dt * 3); const a = this.t * 0.35 + t.i * 2;
-      t.pos.set(t.home.x + Math.sin(a) * 1.1, t.home.y + Math.sin(this.t * 1.3 + t.i) * 0.16, t.home.z + Math.cos(a * 0.8) * 0.9);
-      t.o.rotation.set(Math.sin(this.t * 40) * t.hit * 0.25, this.t * 0.7 + t.i, 0); t.o.scale.setScalar(Math.min(1, (this.t - (t.born ?? -9)) * 2));
-      const g = (t.hp > 1 ? 1 : 2.2) + t.hit * 4; t.core.color.setRGB(1.6 * g, 0.3 * g, 0.42 * g);
-      for (const c of t.chips) { const q = c.userData.a + this.t * 1.1, r = 0.46 + t.hit * 0.25; c.position.set(Math.cos(q) * r, Math.sin(this.t * 2 + q) * 0.15, Math.sin(q) * r); }
-    }
     // missiles curve harder the longer they fly, so they always arrive
     for (const s of this.shots) {
       s.age += dt; const K = KINDS[s.kind], sp = Math.min(26, 13 + s.age * 16);
@@ -230,7 +212,7 @@ export class Effects {
         for (let i = 0; i < 5; i++) this.bolts.bolt(s.p, this._a.set(rand(), rand(), rand()).normalize().multiplyScalar(0.38 + 0.6 * s.power).add(s.p), { color: K.color, width: 0.005, jag: 0.35, depth: 3, seed: tick + i * 7, power: 1.2, forks: 0 });
         this.bolts.bolt(s.p, this._a.copy(s.v).multiplyScalar(-0.075).add(s.p), { color: K.color, width: 0.010, jag: 0.22, depth: 4, seed: tick, power: 1.2, forks: 2 });
       }
-      const near = s.target && s.p.distanceTo(s.target.pos) < (s.target.size ?? 0.55) + sp * dt * 0.5, wall = solids.hits(s.p);
+      const near = s.target && s.p.distanceTo(s.target.pos) < s.target.size + sp * dt * 0.5, wall = solids.hits(s.p);
       if (near || wall || s.p.y < 0.05 || s.age > 2.6) { s.done = true; s.p.y = Math.max(0.1, s.p.y); if (s.ball) s.ball.visible = false; if (s.kind === 'both') this.explode('both', s.p, 4.6, true, 7); else this.explode(s.kind, s.p, 1.1 + 2.1 * s.power, false, 1 + Math.round(2 * s.power)); this.kick = Math.max(this.kick, 0.3 + 0.7 * s.power); }
     }
     this.shots = this.shots.filter((s) => !s.done);
@@ -273,7 +255,7 @@ export class Effects {
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
     const r = this.reticle, t = this.locked; r.visible = !!t && t.dead <= 0 && !this.hideReticle;
-    if (r.visible) { r.position.copy(t.pos); r.scale.setScalar((t.foe ? 1.5 : 1) * (t === this.focus ? 1.25 : 1)); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
+    if (r.visible) { r.position.copy(t.pos); r.scale.setScalar(1.75 * t.size * (t === this.focus ? 1.25 : 1)); r.quaternion.copy(camera.quaternion); r.rotateZ(this.t * 1.4); }
   }
 }
 const K2 = (k) => KINDS[k].light;

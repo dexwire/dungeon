@@ -23,7 +23,7 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |
 | Portrait camera | View | C |
-| Camera on the target, or back to normal. The gargoyle is the target unless you pick another | Y | V |
+| Camera on the target, or back to normal. It turns to the nearest enemy, awake ones first, unless you pick another | Y | V |
 | Pick another target, with the camera on one | Flick the right stick | Tab, or swipe |
 | Camera behind, or onto the gargoyle in a fight | R3 | R |
 | Zoom | D-pad up / down | Wheel |
@@ -46,9 +46,20 @@ The map is built by code when the game starts; there is no model file. It is abo
 
 The building casts no real shadows. Its shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
 
+## The small enemies
+
+Eight statues line the nave in two groups, each with two jade guardian lions and two small gargoyles. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
+
+| Enemy | Health | What it does |
+| --- | --- | --- |
+| Guardian lion | 6 | Stays on the ground. Gallops in, circles, bites (8), and pounces from up to 7 m (11): dash aside or fly |
+| Small gargoyle | 5 | Swipes on the ground (7) and dives from the air (9) |
+
+The big gargoyle cannot be hurt or woken until all eight are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, they all do. Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+
 ## The gargoyle
 
-He sits on a plinth below the apse windows as a statue, and wakes when the owl comes close or hits him. All of the owl's attacks work on him.
+He sits on a plinth below the apse windows as a statue, and wakes when the small ones are beaten and the owl reaches the crossing. All of the owl's attacks work on him.
 
 | His move | Answer |
 |---|---|
@@ -106,6 +117,18 @@ python build.py ../../work ../../work/raw.glb                # add --reuse to re
 cd tools/gargoyle
 python build.py ../../work ../../work/gargoyle-raw.glb       # add --reuse to redo only the rig and clips
 ./optimize.sh ../../work/gargoyle-raw.glb ../../assets
+python build.py ../../work ../../work/imp-raw.glb --reuse --small      # the small one: same body, a fifth of the triangles
+./optimize-small.sh ../../work/imp-raw.glb ../../assets/imp.glb 1024 .22
 ```
 
 `vendor/three` is three.js r188 (MIT).
+
+## The guardian lion model
+
+`assets/lion.glb` (1K, about 12,000 triangles) is made by `tools/lion`, which borrows helpers from the other two: `skeleton.py`, `lion.py` (sculpt, curls, teeth), `moves.py` (poses and moves), `make.py` (materials) and `build.py` (bake and export).
+
+```sh
+cd tools/lion
+python build.py ../../work/lion ../../work/lion/raw.glb       # the work folder must exist
+../gargoyle/optimize-small.sh ../../work/lion/raw.glb ../../assets/lion.glb 1024
+```

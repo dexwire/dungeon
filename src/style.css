@@ -26,6 +26,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #foe.on { opacity: 1; }
 #foe span { display: block; margin-bottom: 5px; color: #b9f5d6; font-weight: 650; }
 #foe b { background: linear-gradient(#8dffc9, #1f9a6a); }
+#left { position: fixed; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 34px)); transform: translateX(-50%); color: #cfe9d8; font-weight: 650; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
+#left.on { opacity: 1; }
 #hurt, #fade { position: fixed; inset: 0; pointer-events: none; opacity: 0; }
 #hurt { background: radial-gradient(ellipse at center, #0000 45%, #8c1408b0); }
 #fade { background: #0c1218; }
@@ -44,4 +46,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #sound i { width: 3px; height: 14px; border-radius: 2px; background: #ffffff38; }
 #sound i.on { background: #ffb02e; }
 #wake { position: fixed; left: 50%; top: max(110px, calc(env(safe-area-inset-top) + 100px)); transform: translateX(-50%); width: max-content; max-width: 86vw; padding: 10px 16px; border-radius: 14px; background: #0c1218cc; border: 1px solid #ffffff38; color: #ffe4b0; text-align: center; pointer-events: none; }
-@media (max-width: 600px) { #sound { padding: 0 9px; } #sound span { display: none; } #foe { top: max(62px, calc(env(safe-area-inset-top) + 52px)); } }
+@media (max-width: 600px) { #sound { padding: 0 9px; } #sound span { display: none; } #foe, #left { top: max(62px, calc(env(safe-area-inset-top) + 52px)); } }
