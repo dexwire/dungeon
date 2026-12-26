@@ -244,11 +244,11 @@ function pause(hero) {
   if (lessons.on) menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Skip this lesson', act: () => { lessons.skip(); resume(); } }, { label: 'Leave the tutorial', act: () => leaveLessons(hero) }] });
   else menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Restart checkpoint', act: () => { scenes.cut(); restart(hero); resume(); } }, { label: 'Menu', act: () => mainMenu(hero) }] });
 }
-function mainMenu(hero, note) {
+function mainMenu(hero, note, won = false) {
   const play = () => { begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
   // everything beaten and opened lives in the page, so a new game loads it afresh
   const anew = () => { const u = new URL(location.href); u.searchParams.delete('level'); try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u); };
-  menu.show({ kind: begun ? 'main' : 'title', title: 'Dungeon', note, back: begun ? () => pause(hero) : null, items: begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
+  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items: won ? [{ label: 'New game', act: anew }, { label: 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
 }
 function leaveLessons(hero, note) { lessons.end(); play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, note); }      // one breath of the real game, so the picture behind the menu is of it
 
@@ -269,14 +269,31 @@ function step(hero, dt) {
   play(hero, dt, was || menu.on, device);      // the press that closes a menu is not one for the owl
 }
 
+/** The owl as his enemies see him. While a scene plays they take him for beaten: they stop, nothing they do can hurt him, and what they have thrown is gone. For a moment afterwards they still cannot hurt him. */
+const SAFE = { hurt: { value: () => false }, afflict: { value: () => {} } }, SHELTER = 0.8;
+let shelter = 0;
+function asPrey(hero, dt) {
+  shelter = scenes.on ? SHELTER : Math.max(0, shelter - dt); if (!shelter) return hero;
+  if (scenes.on) for (const e of [...(guards?.list ?? hung), halves[world.level], foe]) if (e && !e.entering) { for (const s of e.shots) if (s.m) s.m.visible = false; e.shots.length = 0; if (e.charge) e.charge = 0; }
+  return Object.create(hero, scenes.on ? { ...SAFE, down: { value: hero.down ?? { t: 0 } } } : SAFE);
+}
+
+/** After the last scene: the owl back under the open roof, and what to do next. */
+function theEnd(hero) {
+  hero.halt(); hero.revive([0, 56]); fx.clear(); world.uniforms.dawn.value = 1; Object.assign(cam, { yaw: 0, pitch: 0.05, init: false, y: undefined, portrait: 0, blend: 0, focus: false, manual: false });
+  play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, 'The gargoyle has fallen, and the sun is up.', true);
+}
+
 /** Moves the world on. held: the owl gets no orders. */
 function play(hero, dt, held = false, device = input.device) {
-  time += dt; const title = held && !begun, lesson = lessons?.on ?? false;
+  const title = held && !begun, lesson = lessons?.on ?? false; dt *= scenes.pace; time += dt;
   if (held) { input.still(); input.look.x = input.look.y = input.zoom = 0; input.flick = null; }
   if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
   const skip = ACTS.some((a) => input.pressed(a)) && device === input.device;
   if (!title && !lesson && scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
+  world.day = scenes.day; if (scenes.finished) { scenes.finished = false; return theEnd(hero); }
+  const prey = asPrey(hero, dt);
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
@@ -298,7 +315,7 @@ function play(hero, dt, held = false, device = input.device) {
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
   fx.ails.paused = scenes.on;
-  const ctl = { paused: scenes.on, jumpHeld: input.held('jump'), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') }, burstHeld: { fire: input.held('fireBurst'), bolt: input.held('boltBurst'), both: input.held('bothBurst') || (input.held('fireBurst') && input.held('boltBurst')) } };
+  const ctl = { paused: scenes.on, jumpHeld: scenes.lift || (!scenes.on && input.held('jump')), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') }, burstHeld: { fire: input.held('fireBurst'), bolt: input.held('boltBurst'), both: input.held('bothBurst') || (input.held('fireBurst') && input.held('boltBurst')) } };
   hero.update(dt, dir, world.solids, ctl);
   updateCamera(dt, hero, time);
   bolts.begin(camera); fx.begin();
@@ -306,9 +323,9 @@ function play(hero, dt, held = false, device = input.device) {
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
   const boss = world.level === 'hall' && !lesson ? foe : null, half = lesson ? null : halves[world.level]; if (!title && !lesson) advance(hero);
-  if (lesson) learn(hero, dt); else guards?.update(dt, hero, fx, world.solids, camera, boss); if (!guards && !lesson) for (const s of hung) s.update(dt, hero, fx, world.solids, camera);
-  if (!title) half?.update(dt, hero, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
-  if (boss) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
+  if (lesson) learn(hero, dt); else guards?.update(dt, prey, fx, world.solids, camera, boss); if (!guards && !lesson) for (const s of hung) s.update(dt, prey, fx, world.solids, camera);
+  if (!title) half?.update(dt, prey, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
+  if (boss) { foe.update(dt, prey, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
   if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
   updateHud(hero); if (hero.denied) input.rumble(0, 0.25, 60);
   fx.update(dt, camera, world.solids);

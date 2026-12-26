@@ -67,6 +67,18 @@ const SPIDERS = { kicker: 'They were never lamps', name: 'The Chandelier Spiders
   near(1.7, [3.6, 2.9], [0.3, 0.15], [0.9, 0.8], 0.15),                   // face to face, fire in its jaws
   home(1.0, 1.4),
 ] };
+/** The end of the game. The owl stands under the open roof while the sun comes up, and flies out. */
+const STAND = [0, 56], owl = (draw, y0, y1 = y0) => (o, k, g) => { const p = g.hero.position; draw(o, k); o.look.set(p.x, p.y + lerp(y0, y1, k), p.z); };
+const FINISH = { kicker: 'The gargoyle has fallen', name: 'The Night Is Over', title: [12.4, 4.4], finish: true, shots: [
+  [3.6, (o, k, g) => {                                                    // his last moments, from the owl's side
+    const p = g.foe.position; if (o.t < 0.05 || !o.side) { const a = Math.atan2(g.hero.position.x - p.x, g.hero.position.z - p.z) + 0.6; o.side = [Math.sin(a), Math.cos(a)]; }
+    const d = lerp(6.4, 4.8, k); o.look.set(p.x, p.y + 1.3, p.z); o.eye.set(p.x + o.side[0] * d, p.y + lerp(1.0, 1.7, k), p.z + o.side[1] * d); const clear = g.solids.sight(o.look, o.eye); if (clear < 1) o.eye.sub(o.look).multiplyScalar(clear).add(o.look);
+  }],
+  [5.0, (o, k, g) => { mix(o.eye, [0.5, 1.0, 49.5], [0.5, 2.0, 45], k); mix(o.look, [0, 4.6, 74], [0, 6.6, 80], k); }, (g) => { g.hero.halt(); g.hero.revive(STAND); g.scenes.day = 1; return true; }],      // the windows of the apse fill with light
+  [3.4, owl((o, k) => mix(o.eye, [2.6, 1.3, 60.2], [0.8, 1.8, 59.2], k), 1.5, 1.75)],
+  [5.4, owl((o, k) => mix(o.eye, [3.6, 0.7, 50.5], [2.2, 0.9, 52], k), 1.3, 0.6), (g) => { g.hero.jump(); g.scenes.lift = true; return true; }],
+] };
+const FADE = 1.3;                                                         // seconds of darkness closing in at the very end
 /** The half-bosses, by the level they end. title: when their name appears, counted from the start of their entrance, and for how long. */
 const HALVES = { yard: { kicker: 'Keeper of the great window', name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { kicker: 'Guardian of the crypt', name: 'The Stone Lion', title: [2.5, 2.5] } };
 
@@ -76,19 +88,24 @@ export class Scenes {
   /** el: the element that holds the bars, the title and the skip button. calm: the player asked for less motion. */
   constructor(el, { calm = false, off = false } = {}) {
     this.el = el; this.calm = calm; this.off = off; this.now = null; this.seen = new Set(); this.level = null; this.moved = false; this.asked = false;
+    this.day = 0; this.lift = this.won = this.finished = false;               // the ending: whether the sun is up, whether the owl is to climb, whether the gargoyle's fall has been shown, and true once for the game to take over
     this.eye = new THREE.Vector3(); this.look = new THREE.Vector3(); this.from = new THREE.Vector3(); this.at = new THREE.Vector3(); this.own = { eye: new THREE.Vector3(), look: new THREE.Vector3(), w: 0 };
     el.querySelector('button').addEventListener('click', (e) => { this.asked = true; e.currentTarget.blur(); });      // keep Space for jumping
   }
 
   get on() { return !!this.now; }
   /** How dark the screen is: a level fades in. */
-  get veil() { return this.now?.fade ? 1 - smoothstep(this.t, 0.1, 1.1) : 0; }
+  get veil() { if (this.now?.finish) return this.queue.length ? 0 : smoothstep(this.st, this.shot[0] - FADE, this.shot[0] - 0.1); return this.now?.fade ? 1 - smoothstep(this.t, 0.1, 1.1) : 0; }
+
+  /** How fast time runs: the last blow is seen slowly. */
+  get pace() { return this.now?.finish && !this.calm ? lerp(0.35, 1, smoothstep(this.t, 0.25, 0.8)) : 1; }
 
   /** Starts whatever is due and moves it on. Call at the start of a frame; g: { level, hero, guards, foe, half, solids }. skip: the player pressed something. Returns true while the owl must hold still. */
   update(dt, g, skip) {
-    this.g = g; skip ||= this.asked; this.asked = false;
+    this.g = g; g.scenes = this; skip ||= this.asked; this.asked = false; const fallen = !!g.foe && ['dead', 'gone'].includes(g.foe.state); if (g.foe && !fallen) { this.won = false; this.day = 0; }
     if (g.half?.entering) { if (this.now?.half !== g.half) this._play({ ...HALVES[g.level], half: g.half }); }
     else if (g.level !== this.level) { this.level = g.level; const l = LEVELS[g.level]; if (l && this._first(g.level)) this._play({ kicker: `Level ${COUNT[ORDER.indexOf(g.level)] ?? ''}`, title: [1.0, 3.4], fade: true, ...l }); }
+    else if (fallen && !this.won) { this.won = true; if (!this.off) { if (g.hero.down) g.hero.revive([g.hero.position.x, g.hero.position.z]); this.side = null; this._play(FINISH); } }
     else if (g.foe?.state === 'wake' && this._first('boss')) { this._play(BOSS); g.foe.hold = STIR; }
     else if (g.level === 'gallery' && !this.now) { const star = g.guards?.list.filter((e) => e.kind === 'spider' && e.state === 'wake' && !e.fallen).sort((a, b) => a.wait - b.wait)[0]; if (star && this._first('spiders')) this._reveal(star, g); }
     const s = this.now; if (!s) return false;
@@ -96,8 +113,8 @@ export class Scenes {
       if (!s.half.entering) { this._stop(); return false; }
       this.t = s.half.shown ?? s.half.st; if (skip && this.t > 0.8) s.half.skip();
     } else {
-      this.t += dt; this.st += dt; if (skip && this.t > 0.4) { this._stop(); return false; }
-      while (this.shot && this.st >= this.shot[0]) { const over = this.st - this.shot[0]; this._next(); this.st = over; } if (!this.shot) { this._stop(); return false; }
+      this.t += dt; this.st += dt; if (s.finish) g.foe.st = Math.min(g.foe.st, 6); if (skip && this.t > (s.finish ? 1.5 : 0.4)) { this._end(); return false; }      // the button that struck the last blow is not a wish to skip
+      while (this.shot && this.st >= this.shot[0]) { const over = this.st - this.shot[0]; this._next(); this.st = over; } if (!this.shot) { this._end(); return false; }
     }
     this.el.classList.toggle('named', !!s.name && this.t > s.title[0] && this.t < s.title[0] + s.title[1]); return true;
   }
@@ -110,8 +127,9 @@ export class Scenes {
     this.el.querySelector('small').textContent = s.kicker ?? ''; this.el.querySelector('b').textContent = s.name ?? ''; document.body.classList.add('film');
   }
   _next() { do this.shot = this.queue.shift(); while (this.shot && !(this.shot[2]?.(this.g) ?? true)); this.st = 0; }
-  _stop() { this.ended = this.now; if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; if (this.now?.star) for (const e of this.cast) { e.staged = false; if (e.state === 'wake' && !e.fallen) e.wait = Math.min(e.wait, e.st + 0.3); } this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
+  _stop() { this.ended = this.now; this.lift = false; if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; if (this.now?.star) for (const e of this.cast) { e.staged = false; if (e.state === 'wake' && !e.fallen) e.wait = Math.min(e.wait, e.st + 0.3); } this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
 
+  _end() { this.finished = !!this.now.finish; if (this.finished) this.day = 1; this._stop(); }
   /** Ends a scene that is playing, for a new start. A half-boss ends his own. */
   cut() { if (this.now && !this.now.half) this._stop(); }
 
