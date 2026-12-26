@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Gargoyle, FOE } from './gargoyle.js';
 import { Squire } from './ghost.js';
+import { Spider } from './spider.js';
 
 const { clamp, lerp } = THREE.MathUtils;
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -26,7 +27,7 @@ const MID = {
   lion: { ...LION, hp: 14, scale: 1.45, ledge: 0.6, plinth: 1.95, size: 0.8, wakeRange: 11, near: 2.1, body: 1.05, tall: 1.6, walk: 1.8, run: 5.4, poise: 4, rubble: 54, dust: 0.75,
     swipe: { damage: 12, reach: 2.8, arc: 0.9, from: 2.9 }, pounce: { damage: 15, reach: 1.55, from: [3.4, 8], air: 0.62 } },
 };
-const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive', 'slash', 'lance', 'volley']);
+const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive', 'slash', 'lance', 'volley', 'climb', 'drop']);
 
 const ATTACKERS = 2;                                                    // how many may go for the owl at the same time
 
@@ -80,11 +81,15 @@ export class Lion extends Gargoyle {
 export class Guards {
   static async fetch() { const [imp, lion] = await Promise.all(['assets/imp.glb', 'assets/lion.glb'].map((u) => Gargoyle.fetch(u))); return { imp, lion }; }
 
+  /** The spiders of a level need no model files, so they can hang there from the first frame. Give them to the constructor as `made`. */
+  static hang(world, spots) { return spots.filter((s) => s.kind === 'spider').map((s) => new Spider(world, s.at, s.mid, s.lamp)); }
+
   /** spots: [{ kind, mid, team, at: [x, z] }]. A team wakes together. face: the point their plinths are turned to. */
-  constructor(world, models, spots, face) {
+  constructor(world, models, spots, face, made = []) {
     this.quiet = 99; this.world = world; this.sealed = false;
     this.list = spots.map(({ kind, mid, team, at }, i) => {
       if (kind === 'glass') return this._glass(at, team, i);
+      if (kind === 'spider') { const g = made.shift(); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; return g; }
       const L = kind === 'lion', src = models[kind], scene = clone(src.scene);
       scene.traverse((o) => { if (o.isMesh) o.material = o.material.clone(); });      // each one flashes and turns to stone by itself
       const g = new (L ? Lion : Imp)({ scene, animations: src.animations }, world.stone, { ...(mid ? MID[kind] : L ? LION : IMP), home: at, face }, world), big = mid ? 0.4 : 1;
@@ -115,7 +120,7 @@ export class Guards {
     this.busy = this.list.filter((g) => FIERCE.has(g.state)).length;
     for (const g of this.list) {
       g.update(dt, hero, fx, solids, camera); if (FIERCE.has(g.state) && g.st === 0) this.busy++;
-      if (g.slept && g.state === 'wake') for (const m of this.list) if (m.team === g.team && m.state === 'statue') m._go('wake', 'Wake', 0.1);      // by sight or by a blow
+      if (g.slept && g.state === 'wake') for (const m of this.list) if (m.team === g.team && m.state === 'statue') { m._go('wake', 'Wake', 0.1); m.wait = m.kind === 'spider' ? 0.25 + Math.random() * 0.7 : 0; }      // by sight or by a blow; chandeliers come down one after another
       g.slept = g.state === 'statue';
     }
     // they keep out of each other's way

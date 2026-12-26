@@ -33,21 +33,23 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
-## The three levels
+## The four levels
 
 All are built by code when the game starts; there are no model files for them. Each ends at a pair of doors that swing open when the level is won and shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.
 
-1. The crypt, about 90 m long: three vaulted aisles lined with tombs, then a round domed den, lit in jade, where the stone lion sits. He wakes once the eight guardians are down; beat him and the doors open.
-2. The yard, about 95 m long and indoors: a vaulted lane, then a graveyard court under a great vault of stone and leaded glass, up to the front of the cathedral. Once its twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors open.
-3. The cathedral, about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
+1. The Hall of Chandeliers, about 95 m long: a vaulted banqueting hall with a chequered marble floor. Ten of its chandeliers are spiders, and two middle-sized lions stand before the doors at the far end. There is no boss; once all twelve are down the doors open.
+2. The crypt, about 90 m long: three vaulted aisles lined with tombs, then a round domed den, lit in jade, where the stone lion sits. He wakes once the eight guardians are down; beat him and the doors open.
+3. The yard, about 95 m long and indoors: a vaulted lane, then a graveyard court under a great vault of stone and leaded glass, up to the front of the cathedral. Once its twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors open.
+4. The cathedral, about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
 
-Add `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
+Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
 
 | File | Does |
 |---|---|
-| `src/crypt.js` | The first level: layout (`CRYPT`), tombs, the den, its lighting and collision |
-| `src/yard.js` | The second level: layout (`YARD`), its roof, graves, trees, the cathedral's front, its lighting and collision |
-| `src/cathedral.js` | The third level: layout (`PLAN`), lighting and collision |
+| `src/gallery.js` | The first level: layout (`GALLERY`), furniture, webs, its lighting and collision. The chandeliers light it, and each one's light moves with it |
+| `src/crypt.js` | The second level: layout (`CRYPT`), tombs, the den, its lighting and collision |
+| `src/yard.js` | The third level: layout (`YARD`), its roof, graves, trees, the cathedral's front, its lighting and collision |
+| `src/cathedral.js` | The fourth level: layout (`PLAN`), lighting and collision |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
 | `src/masonry.js` | Walls, arches, columns and vaults they are put together from |
 | `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
@@ -73,6 +75,15 @@ Eight small statues stand in the crypt in two groups. Twelve stand in the yard i
 | Glass knight, two in the cathedral | 11 | The ghost's little brothers. They step out of the last two aisle windows when the rest are down, or once the owl is past them: sword (8), charge (11), three splinters (5 each). Numbers are in `SQUIRE` in `src/ghost.js` |
 
 The big gargoyle cannot be hurt or woken until all of them in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those twelve and the glass knights.
+
+The ten chandelier spiders of the first level hang from the vault until the owl comes near or hits one, then shake, drop and unfold. Do not stand under them.
+
+| Spider | Health | What it does |
+| --- | --- | --- |
+| Small, eight of them | 5 | Lands on whoever is below (9), stabs with its front legs (6), leaps from up to 6 m after its candles flare (9) |
+| Large, two of them | 14 | Lands on whoever is below (14) and stabs (10). Climbs back up on a thread, follows the owl and drops (14): leave the glowing ring, then strike while it gets up |
+
+They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and have no animation clips: each leg places its own foot. When one dies its candles go out, and the hall grows darker.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 

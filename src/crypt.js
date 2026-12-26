@@ -5,7 +5,7 @@ import { DOOR } from './doors.js';
 import { litStone, glassMesh, flameMesh, beamMesh } from './glow.js';
 
 /**
- * The first level, in metres: a crypt of seven vaulted bays, three aisles wide, then an arch into a twelve-sided domed den where the stone lion sits.
+ * The second level, in metres: a crypt of seven vaulted bays, three aisles wide, then an arch into a twelve-sided domed den where the stone lion sits.
  * Lit like the other levels: the shader knows where the candles stand and where the moon gets in.
  */
 export const CRYPT = { south: -207, north: -151, bay: 8, half: 14, row: 6.5, spring: 6, rise: 6.5, arch: { a: 4.2, spring: 5, rise: 4.4 }, hole: [1.5, -188, 3.0], den: { x: 0, z: -132.5, r: 17, spring: 10, rise: 17.6, eye: 3 }, door: DOOR };
@@ -66,7 +66,7 @@ export class Crypt {
     this.shared = { ...shared, moonDir: { value: MOON } }; this.group = new THREE.Group(); scene.add(this.group); this.px = { value: 1 }; this.flames = []; this.panes = []; this.beams = []; this.spots = spots; this.solids = solids;
     const k = new Mason((z) => (z < -180 ? 0 : z < C.north ? 1 : 2)), wall = (tex) => litStone(this.shared, tex, { key: 'crypt', light: LIGHT, shade: SHADE }); this.wood = wall(cut);
     this._vaults(k); this._walls(k); this._den(k); this._furnish(k); for (const m of k.build(this.wood)) this.group.add(m);
-    const g = new THREE.PlaneGeometry(44, 98).rotateX(-Math.PI / 2).translate(0, 0, -161), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / 6, -p.getZ(i) / 6);
+    const g = new THREE.PlaneGeometry(44, 96).rotateX(-Math.PI / 2).translate(0, 0, -160), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / 6, -p.getZ(i) / 6);
     const floor = new THREE.Mesh(g, litStone(this.shared, flags, { key: 'crypt', light: LIGHT, shade: SHADE, ground: FLOOR })); floor.material.color.setRGB(2.3, 2.2, 2.2); floor.receiveShadow = true;
     this.group.add(floor, glassMesh(this.panes, this.shared), flameMesh(this.flames, this.shared, this.px), beamMesh(this.beams, this.shared));
     this.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this._collide();
@@ -100,11 +100,11 @@ export class Crypt {
       this.panes.push({ geo: new THREE.PlaneGeometry(1.24, 3.0).translate(0, 8.5, 0), F, region: GLASS.tall, d: 0.4, glow: 1.0 }); if (s > 0) this.beams.push({ a: v3(13.8, 9.2, z - 0.6), b: v3(13.8, 8.6, z + 0.6), dir: v3(0.62, 0.76, -0.2).normalize(), len: 10.5, c: [0.20, 0.22, 0.50] });
       k.add(new THREE.BoxGeometry(8, 0.22, 0.4).translate(0, 4.95, 0), PALE, F);
     }
-    // south end: three lancets over an altar
-    const S = frame(0, C.south, Math.PI), lights = [[-2.9, 1.05, 8.2], [0, 1.25, 9.4], [2.9, 1.05, 8.2]], hole = ([u, a, top]) => [u, { a, y: 3.0, spring: top - 2.2, rise: 2.2 }]; k.add(slab(-15, 15, 0, 12.7, lights.map((l) => { const [u, w] = hole(l); return opening(u, w, 7); }), 1.0), STONE, S);
-    for (const l of lights) { const [u, w] = hole(l), top = w.spring + w.rise; k.add(sweep(trim(opening(u, w, 7), 0), 0.17), GOLD, S, { box: false }); this.panes.push({ geo: new THREE.PlaneGeometry(w.a * 2, top - w.y).translate(u, (top + w.y) / 2, 0), F: S, region: GLASS.tall, d: 0.5, glow: 1.5 }); }
+    // south end: the doors down from the hall above, between two lancets
+    const S = frame(0, C.south, Math.PI), E = C.door, slit = { a: 0.55, y: 3.0, spring: 7.4, rise: 1.4 }; k.add(slab(-15, 15, 0, 12.7, [-5.3, 5.3].map((u) => opening(u, slit, 6)), 1.0, { u: 0, ...E }), STONE, S);
+    for (const u of [-5.3, 5.3]) { k.add(sweep(trim(opening(u, slit, 6), 0), 0.14), GOLD, S, { box: false }); this.panes.push({ geo: new THREE.PlaneGeometry(1.1, 5.8).translate(u, 5.9, 0), F: S, region: GLASS.tall, d: 0.5, glow: 1.5 }); }
+    for (let i = 0; i < 4; i++) k.add(sweep([v3(-E.a - i * 0.34, 0, -i * 0.12), ...trim(archPoints(0, E.a + i * 0.34, E.spring, E.rise + i * 0.42), -i * 0.12), v3(E.a + i * 0.34, 0, -i * 0.12)], 0.2), i % 2 ? GOLD : PALE, S, { box: false });
     for (const s of [-1, 1]) { k.add(slab(s * SIDE - 2.6, s * SIDE + 2.6, 0, 6.8, [], 0.3, { u: s * SIDE, a: 1.6, spring: 2.6, rise: 2.4 }).translate(0, 0, -0.3), STONE, S); k.add(new THREE.PlaneGeometry(3.4, 5.2).rotateY(Math.PI).translate(s * SIDE, 2.6, -0.02), DARK, S); }
-    k.add(new THREE.BoxGeometry(5.0, 0.25, 2.0).translate(0, 0.12, C.south + 1.0), STONE); k.add(new THREE.BoxGeometry(3.2, 1.0, 0.9).translate(0, 0.7, C.south + 0.8), DARK); k.add(new THREE.BoxGeometry(3.6, 0.15, 1.2).translate(0, 1.26, C.south + 0.8), GOLD); for (const x of [-1.4, -1.05, 1.05, 1.4]) { k.add(new THREE.CylinderGeometry(0.05, 0.06, 0.5, 7).translate(x, 1.58, C.south + 0.8), WAX); this.flames.push([x, 1.92, C.south + 0.8, 1.1]); }
     // north end: the arch into the den
     const N = frame(0, C.north, 0), A = C.arch; k.add(slab(-15, 15, 0, 12.7, [], 0.8, { u: 0, ...A }), STONE, N); for (let i = 0; i < 3; i++) k.add(sweep([v3(-A.a - i * 0.4, 0, -i * 0.12), ...trim(archPoints(0, A.a + i * 0.4, A.spring, A.rise + i * 0.45), -i * 0.12), v3(A.a + i * 0.4, 0, -i * 0.12)], 0.22), i % 2 ? GOLD : PALE, N, { box: false });
     for (const s of [-1, 1]) { k.add(slab(s * SIDE - 2.6, s * SIDE + 2.6, 0, 6.8, [], 0.3, { u: s * SIDE, a: 1.6, spring: 2.6, rise: 2.4 }).translate(0, 0, -0.3), STONE, N); k.add(new THREE.PlaneGeometry(3.4, 5.2).rotateY(Math.PI).translate(s * SIDE, 2.6, -0.02), DARK, N); }
@@ -164,7 +164,7 @@ export class Crypt {
     const B = this.solids.boxes, A = C.arch, steps = 4;
     const over = (w, z0, z1) => { for (const s of [-1, 1]) for (let i = 0; i < steps; i++) { const u0 = w.a * i / steps, u1 = w.a * (i + 1) / steps; B.push([Math.min(s * u0, s * u1), Math.max(s * u0, s * u1), w.spring + arc(u1, w.a, w.rise), FAR, z0, z1]); } };
     for (const s of [-1, 1]) { const add = (a, b, z0, z1) => B.push([...(s > 0 ? [a, b] : [-b, -a]), 0, FAR, z0, z1]); add(C.half, FAR, C.south - 2, C.north); add(A.a, FAR, C.north, D.z - D.r); add(C.door.a, FAR, D.z + D.r, -113.6); }
-    over(A, C.north, D.z - D.r); over(C.door, D.z + D.r, -113.6); B.push([-FAR, FAR, 0, FAR, C.south - 4, C.south], [-2.6, 2.6, 0, 1.6, C.south, C.south + 2]);
+    over(A, C.north, D.z - D.r); over(C.door, D.z + D.r, -113.6); 
     this.solids.rooms.push({ z0: D.z - D.r, z1: D.z + D.r, x: D.x, z: D.z, planes: Array.from({ length: 12 }, (_, i) => i).filter((i) => i % 6).map((i) => [Math.sin(i * Math.PI / 6), Math.cos(i * Math.PI / 6), D.r]) });
   }
 }
