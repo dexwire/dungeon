@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { Cathedral } from './cathedral.js';
+import { Solids } from './solids.js';
 
 const SKY = /* glsl */`
   varying vec3 d; uniform float time; uniform float flash; uniform vec3 flashDir; uniform float env;
@@ -81,49 +83,22 @@ function roughen(g, amt, f) {
 export class World {
   constructor(scene, renderer) {
     this.uniforms = { time: { value: 0 }, flash: { value: 0 }, flashDir: { value: new THREE.Vector3(-0.3, 0.4, -0.8).normalize() }, env: { value: 0 } };
-    const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY });
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), skyMat); this.sky.renderOrder = -1;
+    const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: SKY });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), skyMat); this.sky.renderOrder = 1; this.sky.frustumCulled = false;      // drawn after the stone, so only the pixels that show it are paid for
     // image based light from the same sky, plus soft boxes
     const es = new THREE.Scene(); es.add(new THREE.Mesh(this.sky.geometry, skyMat)); this.uniforms.env.value = 1;
     const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(es, 0.02, 0.1, 200).texture; scene.environmentIntensity = 0.62; pm.dispose(); this.uniforms.env.value = 0;
     scene.add(this.sky);
-    scene.fog = new THREE.FogExp2(0x1a1c26, 0.030);
+    scene.fog = new THREE.FogExp2(0x161a2c, 0.0105);
 
     const stone = stoneTextures();
     const uvScale = (t, s) => { const c = t.clone(); c.repeat.set(s, s); c.needsUpdate = true; return c; };
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 96), new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 22), normalMap: uvScale(stone.normalMap, 22), roughnessMap: uvScale(stone.roughnessMap, 22), normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.45, color: 0x6d6a78, transparent: true, fog: false }));
-    // the floor dissolves into the sky's own haze instead of ending at a hard line
-    ground.material.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 gp;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngp=position.xy;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 gp;').replace('#include <opaque_fragment>', 'diffuseColor.a*=1.-smoothstep(14.,46.,length(gp));\n#include <opaque_fragment>');
-    };
-    ground.renderOrder = -0.5; ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-
-    // broken colonnade
+    this.stone = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
+    this.solids = new Solids(); this.cathedral = new Cathedral(scene, this.uniforms, { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, this.solids);
+    // where the fight takes place, for whoever puts the enemies in
+    this.start = [0, 0]; this.ceiling = 22;
+    this.spawns = { boss: [0, 74], guards: [[-6, 16], [6, 16], [-8.5, 22], [8.5, 22], [-5, 31], [5, 31], [-8.5, 37], [8.5, 37]] };
     const rnd = (i, k) => { const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return s - Math.floor(s); };
-    const mat = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
-    this.solids = []; this.stone = mat;
-    for (let i = 0; i < 18; i++) {
-      const a = i / 18 * Math.PI * 2 + 0.17, R = i % 2 ? 15 : 11, tall = 1.4 + rnd(i, 1) * 6;
-      const prof = [[0, 0], [0.95, 0], [0.95, 0.35], [0.78, 0.45], [0.70, 0.6]];
-      for (let q = 1; q <= 14; q++) prof.push([0.62 - 0.05 * q / 14, 0.6 + (tall - 0.6) * q / 14]);
-      prof.push([0.35, tall + 0.25], [0, tall + 0.1]);
-      const g = new THREE.LatheGeometry(prof.map((p) => new THREE.Vector2(...p)), 28);
-      const p = g.attributes.position;
-      for (let q = 0; q < p.count; q++) {      // flutes and a snapped top
-        const y = p.getY(q), an = Math.atan2(p.getZ(q), p.getX(q)), f = y > 0.6 && y < tall ? 1 - 0.045 * Math.abs(Math.sin(an * 7)) : 1;
-        p.setXYZ(q, p.getX(q) * f, y > tall * 0.9 ? y + 0.5 * Math.sin(an * 2 + i) + 0.2 * Math.sin(an * 5) : y, p.getZ(q) * f);
-      }
-      const m = new THREE.Mesh(roughen(g, 0.018, 3.1), mat);
-      m.position.set(Math.cos(a) * R, 0, Math.sin(a) * R); m.rotation.set((rnd(i, 2) - 0.5) * 0.08, rnd(i, 3) * 6, (rnd(i, 4) - 0.5) * 0.08); m.castShadow = m.receiveShadow = true; scene.add(m);
-      this.solids.push([m.position.x, m.position.z, 1.25]);
-    }
-    const rock = roughen(new THREE.IcosahedronGeometry(1, 3), 0.16, 2.3), rocks = new THREE.InstancedMesh(rock, mat, 150), o = new THREE.Object3D();
-    for (let i = 0; i < 150; i++) {
-      const a = rnd(i, 5) * 6.283, R = 8 + rnd(i, 6) * 26, s = 0.06 + rnd(i, 7) ** 4 * 0.9;
-      o.position.set(Math.cos(a) * R, s * 0.25, Math.sin(a) * R); o.rotation.set(rnd(i, 8) * 6, rnd(i, 9) * 6, 0); o.scale.set(s * 1.3, s * 0.8, s); o.updateMatrix(); rocks.setMatrixAt(i, o.matrix);
-    }
-    rocks.castShadow = rocks.receiveShadow = true; rocks.frustumCulled = false; scene.add(rocks);
 
     // embers and drifting motes
     const N = 420, P = new Float32Array(N * 3), S = new Float32Array(N);
@@ -147,14 +122,17 @@ export class World {
     this.next = 2.5; this.strike = null;
   }
 
+  /** Moves a body's feet back inside the walkable space, out of walls and piers. */
+  confine(p, r = 0.5, h = 1.9) { this.solids.resolve(p, { r, h }); return p; }
+
   /** Lights and embers follow the hero; far sky strikes roll on their own clock. */
   update(t, dt, hero, bolts, camera) {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
-    this.uniforms.time.value = t; this.centre.value.copy(hero);
+    this.sky.position.copy(camera.position); this.cathedral.px.value = this.px.value; this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
     if (t > this.next) {
-      const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 52, 0, Math.sin(a) * 52);
-      this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.copy(p).setY(20).normalize(); this.next = t + 2 + Math.random() * 5;
+      const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 70, 20, 50 + Math.sin(a) * 70);        // outside the walls: seen through the broken roof and transept, and lighting the windows
+      this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.set(Math.cos(a) * 52, 40, Math.sin(a) * 52).normalize(); this.next = t + 2 + Math.random() * 5;
     }
     let f = 0;
     if (this.strike) {
@@ -162,7 +140,7 @@ export class World {
       if (k > 1) this.strike = null;
       else {
         f = Math.pow(1 - k, 2) * (0.55 + 0.45 * Math.sin(t * 70)); const p = this.strike.p;
-        bolts.bolt(new THREE.Vector3(p.x * 0.9, 42, p.z * 0.9), p, { color: [0.18, 0.62, 1.5], width: 0.10, jag: 0.13, depth: 6, seed: this.strike.seed + Math.floor(k * 4), power: 1.6 * f + 0.2, forks: 5 });
+        bolts.bolt(new THREE.Vector3(p.x * 0.3, 85, 50 + (p.z - 50) * 0.3), p, { color: [0.18, 0.62, 1.5], width: 0.16, jag: 0.13, depth: 6, seed: this.strike.seed + Math.floor(k * 4), power: 1.6 * f + 0.2, forks: 5 });
       }
     }
     this.uniforms.flash.value = f;
