@@ -10,14 +10,15 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 |---|---|---|
 | Move (walk to run) | Left stick | WASD, Shift to run |
 | Look | Right stick | Drag |
-| Jump, then tap to flap, hold to glide | A | Space |
-| Flap dash left / right | LT / RT | Q / E |
-| Fire burst (area) | LB | 1 |
-| Lightning burst (area) | RB | 2 |
+| Jump. Hold to fly up, let go to hover, double-tap to drop | A | Space |
+| Glide on or off in the air (on the ground: spread or fold wings) | Y | T |
+| Dash in the stick's direction | X | Q |
+| Swoop into a purple ground smash (in the air) | B | E |
+| Fire sweep: a quarter ring rolls out ahead | LB | 1 |
+| Call lightning down in front | RB | 2 |
 | Purple blast (large area) | LB + RB | 3 |
-| Homing fire | X | F |
-| Homing lightning | B | G |
-| Rest wings folded or spread | Y | T |
+| Homing fire. Hold to charge | LT | F |
+| Homing lightning. Hold to charge | RT | G |
 | Portrait camera | View | C |
 | Camera behind | R3 | R |
 | Zoom | D-pad up / down | Wheel |

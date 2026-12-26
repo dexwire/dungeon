@@ -2,13 +2,13 @@
 import numpy as np
 from util import V, norm, frame, lerp
 
-J = dict(hip=V(.10, 0, .98), knee=V(.135, -.03, .54), ankle=V(.15, .02, .115), ball=V(.155, -.085, .04), toe=V(.165, -.235, .02),
-         clav=V(.05, .01, 1.60), sh=V(.245, .015, 1.575))
+J = dict(hip=V(.118, 0, .98), knee=V(.160, -.03, .54), ankle=V(.180, .02, .115), ball=V(.185, -.085, .04), toe=V(.195, -.235, .02),
+         clav=V(.06, .01, 1.62), sh=V(.312, .015, 1.612))
 ARM = norm(V(.70, -.02, -.71))
 FORE = norm(V(.62, -.18, -.76))
-J['elbow'] = J['sh'] + .29 * ARM
+J['elbow'] = J['sh'] + .30 * ARM
 J['wrist'] = J['elbow'] + .265 * FORE
-HAND_S = 1.32                                     # big expressive hands, as painted
+HAND_S = 1.52                                     # big expressive hands, as painted
 HF = np.stack([FORE, norm(np.cross(norm(V(.77, 0, .63) - (V(.77, 0, .63) @ FORE) * FORE), FORE)), norm(V(.77, 0, .63) - (V(.77, 0, .63) @ FORE) * FORE)], -1)
 if HF[1, 1] > 0:                                  # local y points at the thumb, which faces forward
     HF[:, 1] *= -1
@@ -34,8 +34,12 @@ FING = {1: finger_chain((.092, .034, .002), (.042, .027, .023), (1, .10, 0), (12
 FR = {1: (.0118, .0085), 2: (.0122, .0088), 3: (.0118, .0085), 4: (.0105, .0075), 0: (.0150, .0098)}
 FNAME = {0: 'thumb', 1: 'index', 2: 'middle', 3: 'ring', 4: 'pinky'}
 
+# the head is modelled at a neutral size, then enlarged and sunk between the shoulders
+HEAD_C, HEAD_S, HEAD_T = V(0, -.015, 1.955), 1.15, V(0, -.030, -.100)
+head_xf = lambda p: HEAD_C + (np.asarray(p, float) - HEAD_C) * HEAD_S + HEAD_T
+
 # wing arm: root, elbow, wrist, hand tip
-WING = np.array([[.11, .135, 1.60], [.40, .24, 1.99], [.74, .22, 2.38], [.97, .20, 2.44]])
+WING = np.array([[.15, .165, 1.60], [.44, .265, 1.99], [.78, .245, 2.38], [1.01, .225, 2.44]])
 NP, NS = 10, 13                                   # primaries, secondaries per wing
 
 
@@ -66,13 +70,13 @@ COAT_N, COAT_SEG = 10, 3                          # skirt chains
 def bones():
     """name -> (parent, head, tail)"""
     B = dict(root=(None, V(0, 0, 0), V(0, 0, .2)), hips=('root', V(0, 0, .98), V(0, 0, 1.10)), spine=('hips', V(0, 0, 1.10), V(0, 0, 1.32)),
-             chest=('spine', V(0, 0, 1.32), V(0, 0, 1.64)), neck=('chest', V(0, 0, 1.64), V(0, -.01, 1.78)), head=('neck', V(0, -.01, 1.78), V(0, -.01, 2.14)))
-    B['gem_socket'] = ('chest', V(0, -.225, 1.565), V(0, -.27, 1.565))
+             chest=('spine', V(0, 0, 1.32), V(0, 0, 1.64)), neck=('chest', V(0, .01, 1.62), V(0, -.01, 1.72)), head=('neck', V(0, -.01, 1.72), V(0, -.01, 2.08)))
+    B['gem_socket'] = ('chest', V(0, -.245, 1.540), V(0, -.29, 1.540))
     for sg, sd in ((1, 'L'), (-1, 'R')):
         m = lambda p: np.asarray(p) * V(sg, 1, 1)
         add = lambda n, p, a, b: B.__setitem__(f'{n}_{sd}', (p if p in ('hips', 'chest', 'head') else f'{p}_{sd}', m(a), m(b)))
-        add('ear', 'head', V(.125, -.075, 2.10), V(.19, -.05, 2.24))
-        add('lid', 'head', V(.079, -.150, 1.965), V(.079, -.20, 1.965))
+        add('ear', 'head', head_xf(V(.125, -.075, 2.10)), head_xf(V(.19, -.05, 2.24)))
+        add('lid', 'head', head_xf(V(.078, -.140, 1.958)), head_xf(V(.078, -.19, 1.958)))
         add('clavicle', 'chest', J['clav'], J['sh'])
         add('upperarm', 'clavicle', J['sh'], J['elbow'])
         add('forearm', 'upperarm', J['elbow'], J['wrist'])

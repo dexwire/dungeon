@@ -2,7 +2,7 @@
 import numpy as np
 from util import *
 from feather_tex import TILES, outline
-from rig import WING, flight_layout
+from rig import WING, flight_layout, head_xf
 from parts import EYE, EYE_R
 
 TAN, BROWN, DARK = V(.74, .56, .38), V(.50, .30, .18), V(.27, .16, .11)
@@ -78,9 +78,10 @@ def head_sdf(p):
     q = np.stack([np.abs(p[..., 0]), p[..., 1], p[..., 2]], -1)
     d = sd_ellipsoid(q, (0, -.015, 1.955), (.188, .172, .175))
     d = smin(d, sd_ellipsoid(q, (0, .0, 1.80), (.165, .150, .14)), .08)
-    d = smin(d, sd_capsule(q, V(.018, -.186, 1.968), V(.140, -.130, 2.070), .020, .026), .025)           # angry brow ridge
-    sock = np.linalg.norm((q - V(.079, -.222, 1.957)) / V(1, .62, 1), axis=-1) - .068                    # dished facial disc
-    return -smin(-d, sock, .025)
+    d = smin(d, sd_capsule(q, V(.018, -.186, 1.968), V(.140, -.130, 2.070), .025, .029), .025)           # angry brow ridge
+    sock = np.linalg.norm((q - V(.079, -.222, 1.957)) / V(1, .84, 1), axis=-1) - .068                    # dished facial disc
+    d = -smin(-d, sock, .025)
+    return np.maximum(d, -(np.linalg.norm(q - EYE, axis=-1) - EYE_R * 1.05))                              # eye hole
 
 
 def head(pl, rs):
@@ -101,6 +102,7 @@ def head(pl, rs):
     b = rs.dirichlet((1, 1, 1), 60000)
     p = (tri[pick] * b[..., None]).sum(1)
     p = p[p[:, 2] > 1.74]
+    p = p[np.linalg.norm(p * np.stack([np.sign(p[:, 0]), 1 + 0 * p[:, 0], 1 + 0 * p[:, 0]], -1) - EYE, axis=1) > EYE_R * 1.12]           # nothing grows inside the eye sockets
     N = g(p)
     q = np.stack([np.abs(p[:, 0]), p[:, 1], p[:, 2]], -1)
     sg = np.sign(p[:, 0])
@@ -140,7 +142,7 @@ def head(pl, rs):
     base_c = lerp(TAN, BROWN * 1.05, mix * .65) * (1 - .22 * streak)
     back = smooth(-.05, .14, p[:, 1])[:, None]
     base_c = lerp(base_c, BROWN * .85, back * .55)
-    put(crown, .0112, D, 'point', .052, .025, base_c * .78, base_c * 1.18, .16, curl=.10, nl=4)
+    put(crown, .0165, D, 'point', .072, .038, base_c * .62, base_c * 1.24, .16, curl=.10, nl=4)
     # facial disc: rings of fine feathers radiating from the eye
     R = norm(np.stack([sg * ex, 0 * ex, ez], -1))
     ring = smooth(.045, .088, r)[:, None]
@@ -186,24 +188,24 @@ def head(pl, rs):
 
 def ruff(pl, rs):
     """Big overlapping breast feathers spilling over the collar."""
-    rows = 6
+    rows = 5
     for r in range(rows):
         k = r / (rows - 1)                          # 0 = top row, tucked under the chin
-        z0 = lerp(1.880, 1.795, k)
-        cnt = int(lerp(30, 27, k))
+        z0 = lerp(1.800, 1.728, k)
+        cnt = int(lerp(28, 25, k))
         a = (np.arange(cnt) + .5 * (r % 2)) / cnt * TAU + rs.normal(0, .045, cnt)
         s, c = np.sin(a), np.cos(a)
         fr = smooth(-.1, 1, c)
-        rx, ry = lerp(.164, .200, k), lerp(.146, .180, k)
+        rx, ry = lerp(.188, .262, k), lerp(.170, .214, k)
         o = np.stack([rx * s, -.012 - ry * c, z0 - .012 * fr * k + rs.normal(0, .009, cnt)], -1)
         n = norm(np.stack([s / rx, -c / ry, .0 * s + 1.6], -1))
         d = norm(np.stack([s * .52 * (1 - .8 * fr) + rs.normal(0, .06, cnt), -c * .34, -1 + 0 * s], -1))
-        L = lerp(.095, .150, k) * (1 + .12 * fr) * rs.uniform(.82, 1.15, cnt)
+        L = lerp(.090, .138, k) * (1 - .06 * fr) * rs.uniform(.82, 1.15, cnt)
         mix = rs.uniform(0, 1, (cnt, 1))
         c0 = lerp(V(.17, .095, .06), V(.25, .15, .09), mix)
-        c1 = lerp(V(.74, .55, .35), V(.50, .33, .20), mix)
+        c1 = lerp(V(.86, .64, .41), V(.60, .41, .25), mix)
         w = .25 + .6 * k
-        pl.add(o, d, n, L, lerp(.056, .086, k) * rs.uniform(.85, 1.12, cnt), 'point', c0, c1, [[('head', (1 - w) * .7), ('neck', .3 + .0 * w), ('chest', w * .7)]] * cnt, curl=.06 + .16 * rs.uniform(size=cnt), camber=.50, nl=8, nw=5)
+        pl.add(o, d, n, L, lerp(.066, .108, k) * rs.uniform(.85, 1.12, cnt), 'point', c0, c1, [[('head', (1 - w) * .7), ('neck', .3 + .0 * w), ('chest', w * .7)]] * cnt, curl=.06 + .16 * rs.uniform(size=cnt), camber=.50, nl=8, nw=5)
 
 
 def wings(pl, rs):
@@ -251,7 +253,7 @@ def wings(pl, rs):
                 dark = .82 if face < 0 else 1.0
                 pl.add(org, norm(d + N * face * (-.02 if off > .05 else .03)), nn, ln * sh * rs2.uniform(.9, 1.1, cnt), wd, tile, c0 * jit * dark, c1 * jit * dark, bind(s, sd, kf), curl=.03, camber=.25, nl=6, nw=3 if wd < .05 else 5, mirror=mir)
         # fluffy leading edge, wrapping the arm
-        cnt = 760
+        cnt = 420
         s = rs2.uniform(0, tot, cnt); a = rs2.uniform(-2.0, 2.0, cnt)
         d = fdir(s); T = norm(np.stack([np.interp(s, (cum[1:] + cum[:-1]) / 2, np.diff(WING, axis=0)[:, i] / seg[i2]) for i, i2 in ((0, 0), (1, 1), (2, 2))], -1))
         up = norm(np.cross(np.cross(T, -d), T)); up = np.where((up * d).sum(-1, keepdims=True) > 0, -up, up)
@@ -260,7 +262,7 @@ def wings(pl, rs):
         org = arm(s) + nn * (rad * .85)[:, None]
         fd2 = norm(d * .75 + T * .9 + 0 * nn); fd2 = norm(fd2 - (fd2 * nn).sum(-1, keepdims=True) * nn * .85)
         k = rs2.uniform(.8, 1.18, (cnt, 1))
-        pl.add(org, fd2, nn, rs2.uniform(.075, .115, cnt), .030, 'point', V(.50, .32, .20) * k, V(.88, .64, .43) * k, bind(s, sd, 0), curl=.06, camber=.3, nl=4, mirror=mir)
+        pl.add(org, fd2, nn, rs2.uniform(.095, .14, cnt), .042, 'point', V(.50, .32, .20) * k, V(.88, .64, .43) * k, bind(s, sd, 0), curl=.06, camber=.3, nl=4, mirror=mir)
         # alula: the hooked thumb feathers at the wrist
         for i in range(5):
             pl.add(WING[2] + V(-.02 + .03 * i, -.012 + .003 * i, .012), norm(V(.35 + .12 * i, -.02, 1 - .12 * i)), V(0, -1, 0), .26 - .03 * i, .046, 'covert', V(.52, .32, .21), V(.88, .62, .44), [[(f'whand_{sd}', 1.0)]],
@@ -281,6 +283,7 @@ def wings(pl, rs):
 def everything():
     pl, rs = Plumes(), np.random.RandomState(1)
     solids = [head(pl, rs)]
+    solids[0].v = head_xf(solids[0].v); pl.v = [head_xf(v) for v in pl.v]
     ruff(pl, rs)
     solids += wings(pl, rs)
     return pl, solids

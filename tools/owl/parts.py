@@ -1,7 +1,7 @@
 """Everything that is not a feather: coat, vest, armour, jewellery, limbs, beak, eyes."""
 import numpy as np
 from util import *
-from rig import J, ARM, FORE, FING, FR, FNAME, HF, HAND_S, hand_xf, COAT_N, COAT_SEG
+from rig import head_xf, HEAD_S, J, ARM, FORE, FING, FR, FNAME, HF, HAND_S, hand_xf, COAT_N, COAT_SEG
 
 TEAL, RUST, PINK = V(.33, .43, .47), V(.52, .29, .19), V(.70, .46, .42)
 COAT, COATB = V(.225, .225, .275), V(.33, .235, .20)
@@ -17,8 +17,8 @@ def spine_w(p):
 
 
 # torso section: z, half width, half depth
-_T = np.array([[.40, .34, .30], [.60, .300, .262], [.80, .252, .215], [.98, .200, .160], [1.10, .172, .134], [1.25, .186, .142], [1.42, .222, .160],
-               [1.54, .232, .158], [1.62, .205, .140], [1.70, .135, .110], [1.76, .11, .10]])
+_T = np.array([[.40, .37, .31], [.60, .325, .272], [.80, .272, .225], [.98, .228, .176], [1.10, .204, .152], [1.25, .230, .160], [1.42, .278, .178],
+               [1.54, .296, .178], [1.63, .262, .158], [1.70, .185, .130], [1.76, .13, .11]])
 section = lambda z: (np.interp(z, _T[:, 0], _T[:, 1]), np.interp(z, _T[:, 0], _T[:, 2]))
 
 
@@ -125,10 +125,10 @@ def coat():
         z = 1.655 - r * .052
         cnt = [9, 10, 9, 8, 6, 3][r]
         for c in range(cnt):
-            th = np.pi + (c - (cnt - 1) / 2) * .235
+            th = np.pi + (c - (cnt - 1) / 2) * .245
             o, nn = torso(np.array(th), np.array(z), .036 + .002 * (c % 2)), torso_n(np.array(th), np.array(z))
             k = np.clip(r / 5 + rs.uniform(-.3, .3), 0, 1)
-            pl = plate(o, V((th - np.pi) * -.35, .16, -1) + rs.normal(0, .05, 3), nn, .150 + rs.uniform(-.01, .02), .086, lerp(TEAL * 1.05, LEATHER, k), lerp(PINK * .9, RUST, k), thick=.0045,
+            pl = plate(o, V((th - np.pi) * -.35, .16, -1) + rs.normal(0, .05, 3), nn, .165 + rs.uniform(-.01, .02), .112, lerp(TEAL * 1.05, LEATHER, k), lerp(PINK * .9, RUST, k), thick=.0045,
                        curl=.06, camber=.28, ridge=.18, nl=9, seed=400 + r * 12 + c, base=.6, jag=.06)
             pl.w = spine_w(pl.v)
             out.append(pl)
@@ -150,8 +150,8 @@ def coat():
     # stand collar behind the ruff
     th = np.linspace(-2.5, 2.5, 60) + np.pi
     Th, Zc = np.meshgrid(th, np.linspace(0, 1, 8))
-    a = lerp(.165, .205, Zc)
-    P = np.stack([a * np.sin(Th), .01 - a * .80 * np.cos(Th), 1.64 + .13 * Zc - .02 * np.cos(Th) * Zc], -1)
+    a = lerp(.205, .250, Zc)
+    P = np.stack([a * np.sin(Th), .01 - a * .80 * np.cos(Th), 1.63 + .11 * Zc - .02 * np.cos(Th) * Zc], -1)
     out.append(shell(P, .007, 'leather', TEAL * .62, V(0, 0, 1.7)).bone('chest'))
     return out
 
@@ -223,16 +223,16 @@ def trousers():
     m = V(-1, 1, 1)
 
     def f(p):
-        d = sd_ellipsoid(p, (0, .005, 1.00), (.168, .128, .14))
+        d = sd_ellipsoid(p, (0, .005, 1.00), (.196, .142, .14))
         for s in (V(1, 1, 1), m):
             h, k, a = J['hip'] * s, J['knee'] * s, J['ankle'] * s
-            d = smin(d, sd_capsule(p, h, k, .108, .076), .05)
-            d = smin(d, sd_capsule(p, k + V(0, .012, -.02), lerp(k, a, .42) + V(0, .025, 0), .072, .069), .03)
-            d = smin(d, sd_capsule(p, lerp(k, a, .4) + V(0, .02, 0), a + V(0, 0, .03), .066, .043), .03)
+            d = smin(d, sd_capsule(p, h, k, .128, .090), .05)
+            d = smin(d, sd_capsule(p, k + V(0, .012, -.02), lerp(k, a, .42) + V(0, .025, 0), .084, .080), .03)
+            d = smin(d, sd_capsule(p, lerp(k, a, .4) + V(0, .02, 0), a + V(0, 0, .03), .076, .050), .03)
         w = noise(p * V(6, 6, 17), 1) * .5 + noise(p * V(9, 9, 34) + p[..., :1] * 14, 1, 3) * .35
         near = np.exp(-((p[..., 2] - .52) / .10) ** 2) + np.exp(-((p[..., 2] - .90) / .10) ** 2) + .35
         return d - .009 * w * near
-    v, f_, _ = sculpt(f, (-.27, -.18, .10), (.27, .19, 1.16), .0075)
+    v, f_, _ = sculpt(f, (-.31, -.20, .10), (.31, .21, 1.16), .0075)
     p = Part(v, f_, 'cloth', V(.165, .13, .14))
     segs = {'hips': (V(0, 0, 1.0), V(0, 0, 1.12))}
     for s, sd in ((V(1, 1, 1), 'L'), (m, 'R')):
@@ -277,7 +277,7 @@ def arm(right):
         k = smooth(.25, .33, s)
         c = J['sh'] + ARM * min(s, .29) + FORE * max(s - .29, 0)
         d = norm(ARM * (1 - k) + FORE * k)
-        r = np.interp(s, [-.10, -.04, .05, .20, .29, .33, .37], [.060, .088, .088, .072, .078, .090, .108])
+        r = np.interp(s, [-.10, -.04, .05, .20, .29, .33, .37], [.074, .108, .108, .090, .094, .108, .130])
         ring, a = arm_ring(c, d, r, m, sq=.95)
         cuff = smooth(.31, .37, s)
         ring = ring + d * (.075 * np.clip(np.cos(a - .5), 0, 1) ** 3 * cuff)[:, None] + (ring - c) * (.42 * np.clip(np.cos(a - .5), 0, 1) ** 4 * cuff)[:, None]
@@ -292,7 +292,7 @@ def arm(right):
     # wrapped forearm under the bracer
     R = []
     for t in np.linspace(-.06, 1.02, 40):
-        r = np.interp(t, [-.06, .3, .75, 1.02], [.050, .056, .043, .036]) + .0035 * np.abs(np.sin(t * 26))
+        r = np.interp(t, [-.06, .3, .75, 1.02], [.060, .067, .052, .044]) + .0035 * np.abs(np.sin(t * 26))
         R.append(arm_ring(J['elbow'] + FORE * .265 * t, FORE, r, 28, sq=.92)[0])
     p = loft(np.array(R), 'leather', V(.27, .19, .17) if not right else GLOVE * .9)
     p.w = arm_w(p.v)
@@ -302,7 +302,7 @@ def arm(right):
     for j in range(6):
         t0 = .22 + j * .125
         m = 44
-        rr = np.interp(t0, [.2, 1], [.071, .047])
+        rr = np.interp(t0, [.2, 1], [.085, .057])
         G = np.zeros((9, m, 3)); C = np.zeros((9, m, 3)); X = np.zeros((9, m, 3))
         for i, q in enumerate(np.linspace(0, 1, 9)):
             c = J['elbow'] + FORE * (.265 * t0 + .052 * q)
@@ -315,26 +315,26 @@ def arm(right):
             C[i] = (cols[j][0] * (1 - kk)[:, None] + cols[j][1] * kk[:, None]) * (1 - pat * .7) + V(.36, .28, .25) * pat * .7
             X[i] = np.stack([0 * a + smooth(.8, 1, q), 0 * a + q, (np.cos(a) + 1) / 2], -1)
         out.append(shell(G, .005, 'plate', C, J['elbow'] + FORE * .15, closed_m=True, aux=X).bone('forearm'))
-    for t, r in ((1.0, .043), (1.045, .041)):
+    for t, r in ((1.0, .052), (1.045, .050)):
         ring, _ = arm_ring(J['elbow'] + FORE * .265 * t, FORE, r, 40, sq=.92)
         out.append(tube(ring, .0055, 'metal', BRONZE if right is False else STEEL * .8, m=8, closed=True).bone('forearm'))
     # layered shoulder plates
     rs = np.random.RandomState(11 + right)
     d, o, f = arm_basis(ARM)
-    for r in range(8):
-        s = -.115 + r * .047
-        k = r / 7
-        cnt = [5, 7, 8, 8, 8, 7, 6, 5][r]
+    for r in range(6):
+        s = -.125 + r * .066
+        k = r / 5
+        cnt = [5, 6, 7, 7, 6, 5][r]
         for c in range(cnt):
-            a = (c - (cnt - 1) / 2 + (.25 if r % 2 else -.25)) * (.40 - .01 * r) + .12
-            rad = np.interp(s, [-.12, -.05, .05, .25], [.070, .101, .108, .090])
+            a = (c - (cnt - 1) / 2 + (.25 if r % 2 else -.25)) * (.46 - .01 * r) + .12
+            rad = np.interp(s, [-.12, -.05, .05, .25], [.088, .124, .131, .110])
             rn = np.cos(a) * o + np.sin(a) * f
             org = J['sh'] + ARM * s + rn * (rad + .003 * (c % 2))
             dn = norm(ARM * .93 + V(0, 0, -.28) + rn * (.20 - .05 * k) + .16 * f * np.sin(a) + rs.normal(0, .05, 3))
             hue = rs.uniform()
             base = lerp(TEAL * 1.15, LEATHER * 1.0, np.clip(k * 1.1 + rs.uniform(-.3, .25), 0, 1))
             tip = lerp(PINK if hue > .45 else TEAL * 1.35, RUST * 1.05, np.clip(k + rs.uniform(-.4, .2), 0, 1))
-            q = plate(org, dn, rn, .125 + rs.uniform(-.01, .025), .070 + rs.uniform(-.006, .008), base, tip, thick=.0045, curl=.13 + rs.uniform(0, .10), camber=.30, ridge=.18,
+            q = plate(org, dn, rn, .178 + rs.uniform(-.01, .03), .108 + rs.uniform(-.008, .010), base, tip, thick=.006, curl=.13 + rs.uniform(0, .10), camber=.30, ridge=.18,
                       nl=9, nw=7, seed=r * 20 + c, belly=.36, base=.6, jag=.05, hook=rs.uniform(-.05, .05))
             w = smooth(-.09, .07, s)
             q.w = {'clavicle': np.full(len(q.v), 1 - w), 'upperarm': np.full(len(q.v), w)}
@@ -445,16 +445,16 @@ def leg():
         for c in range(cnt):
             a = (c - 3 + (.25 if r % 2 else -.25)) * .56
             c0 = K + d * s + V(0, .020 * np.sin(np.clip(s / .3, 0, 1) * np.pi), 0)
-            rad = np.interp(s, [0, .12, .25, .36], [.084, .082, .070, .056])
+            rad = np.interp(s, [0, .12, .25, .36], [.098, .095, .082, .066])
             rn = np.cos(a) * fr + np.sin(a) * sd
             k = r / 6
-            q = plate(c0 + rn * rad, norm(d + rn * .13 + rs.normal(0, .03, 3)), rn, .115, .068, lerp(TEAL * .85, LEATHER * .8, np.clip(k + rs.uniform(-.3, .3), 0, 1)),
+            q = plate(c0 + rn * rad, norm(d + rn * .13 + rs.normal(0, .03, 3)), rn, .120, .080, lerp(TEAL * .85, LEATHER * .8, np.clip(k + rs.uniform(-.3, .3), 0, 1)),
                       lerp(RUST, PINK * .85, rs.uniform()), thick=.0045, curl=.05, camber=.30, ridge=.18, seed=100 + r * 9 + c, base=.6)
             out.append(q.bone('shin'))
-    q = plate(K + fr * .072 + V(0, 0, .085), V(0, -.02, -1), fr, .17, .115, STEEL * .8, BRONZE * .8, mat='metal', thick=.007, curl=.03, camber=.42, ridge=.30, nl=12, nw=9, belly=.4, base=.35)
+    q = plate(K + fr * .086 + V(0, 0, .085), V(0, -.02, -1), fr, .18, .135, STEEL * .8, BRONZE * .8, mat='metal', thick=.007, curl=.03, camber=.42, ridge=.30, nl=12, nw=9, belly=.4, base=.35)
     q.w = {'thigh': np.full(len(q.v), .4), 'shin': np.full(len(q.v), .6)}
     out.append(q)
-    for s, r in ((-.055, .088), (.345, .062)):
+    for s, r in ((-.055, .103), (.345, .073)):
         a = np.arange(48) / 48 * TAU
         ring = K + d * s + r * (np.cos(a)[:, None] * fr + np.sin(a)[:, None] * sd)
         q = tube(ring, .010, 'leather', V(.36, .20, .13), m=8, closed=True, squash=.5, up=d)
@@ -487,7 +487,7 @@ def leg():
                 e = e - .0016 * np.abs(np.sin(h * 210)) * smooth(.0, .02, p[..., 2] - .034)
             q = smin(q, e, .02)
         return np.maximum(q, -(p[..., 2] - .002))
-    v, fc, _ = sculpt(f, (.0, -.31, -.004), (.31, .16, .215), .0042)
+    v, fc, _ = sculpt(f, (.0, -.31, -.004), (.35, .16, .215), .0042)
     k = np.clip(.5 + .8 * fbm(v, 22, 3), 0, 1)[:, None]
     p = Part(v, fc, 'scale', V(.36, .27, .25) * (1 - k * .5) + V(.21, .23, .28) * k * .5)
     p.w = seg_weights(v, {'shin': (A + V(0, 0, .1), A + V(0, 0, .02)), 'foot': (A + V(0, .06, -.07), ba), 'toes': (ba + V(0, -.02, 0), J['toe'])}, .02)
@@ -515,9 +515,9 @@ def collar():
         """Tilted loop over the shoulders; a=0 front centre."""
         s, c = np.sin(a), np.cos(a)
         f = smooth(-1, 1, c)
-        x = (.236 + grow) * np.sign(s) * np.abs(s) ** .9
-        y = np.where(c > 0, -(.205 + grow) * np.abs(c) ** .85, (.165 + grow) * np.abs(c)) - .012 * np.abs(c)
-        z = 1.735 - .160 * f + lift
+        x = (.292 + grow) * np.sign(s) * np.abs(s) ** .9
+        y = np.where(c > 0, -(.225 + grow) * np.abs(c) ** .85, (.185 + grow) * np.abs(c)) - .012 * np.abs(c)
+        z = 1.735 - .185 * f + lift
         return np.stack([x, y, z], -1)
     a = np.linspace(-np.pi, np.pi, 160, endpoint=False)
     # main band: flat, stepped, broken into panels
@@ -561,7 +561,7 @@ def collar():
             c = ring(np.array(sg * ang), .030, -.036)
             B(plate(c, V(sg * .15, -.05, -1), V(sg * .3, -1, .2), .075 - .008 * i, .026, BRONZE * .8, LEATHER, mat='metal', thick=.003, curl=.05, ridge=.3))
     # gem housing: hexagonal bezel, stepped rings
-    G = V(0, -.232, 1.565)
+    G = V(0, -.252, 1.540)
     fw = norm(V(0, -1, .10)); F = frame(V(1, 0, 0), fw)          # columns: x, y(up), z(out)
 
     def disc(rad, zz, m, mat, col, ph=0.0, cap=True):
@@ -584,7 +584,7 @@ def collar():
     B(plate(G + F @ V(0, .055, .002), V(0, .05, 1), fw, .06, .035, BRONZE, V(.85, .55, .32), mat='metal', thick=.008, ridge=.5))
     # thin rail crossing the gem, as in the painting
     t = np.linspace(-1, 1, 30)
-    B(tube(np.stack([t * .115, -.262 + .030 * t ** 2, 1.553 + .012 * t ** 2], -1), .0026, 'metal', V(.98, .75, .45), m=8))
+    B(tube(np.stack([t * .135, -.283 + .030 * t ** 2, 1.528 + .012 * t ** 2], -1), .0026, 'metal', V(.98, .75, .45), m=8))
     return out
 
 
@@ -615,7 +615,7 @@ def beak():
     return out
 
 
-EYE = V(.078, -.152, 1.958); EYE_R = .0415
+EYE = V(.078, -.140, 1.958); EYE_R = .0400
 
 
 def eye():
@@ -623,7 +623,7 @@ def eye():
     n, m = 30, 48
     ph = np.linspace(.001, np.pi * .62, n); a = np.arange(m) / m * TAU
     gaze = frame(V(1, .10, 0), V(.10, -1, -.02))
-    bulge = 1 + .05 * smooth(.75, .2, ph)
+    bulge = 1 + 0 * smooth(.75, .2, ph)
     P = np.stack([np.stack([np.sin(q) * np.cos(a), np.sin(q) * np.sin(a), 0 * a + np.cos(q) * b], -1) for q, b in zip(ph, bulge)]) * EYE_R
     r = np.sin(np.minimum(ph, np.pi / 2)) * .5
     uv = np.stack([np.stack([.5 + q * np.cos(a), .5 + q * np.sin(a)], -1) for q in r]).reshape(-1, 2)
@@ -631,7 +631,7 @@ def eye():
     out = [p.bone('head')]
     for lo in (0, 1):
         al = np.linspace(-.02, np.pi + .02, 40)
-        be = np.linspace(-.55, 1.17 if not lo else .56, 14)
+        be = np.linspace(-.55, 1.22 if not lo else .60, 14)
         A2, B2 = np.meshgrid(al, be)
         R = EYE_R * 1.045 + .0028 * smooth(.8, 1, (B2 - be[0]) / np.ptp(be))
         x = np.cos(A2); s = np.sin(A2)
@@ -658,8 +658,12 @@ def sided(ps, sd):
 
 
 def everything():
-    out = coat() + vest() + trousers() + collar() + beak()
+    def big(ps):
+        for p in ps:
+            p.v = head_xf(p.v)
+        return ps
+    out = coat() + vest() + trousers() + collar() + big(beak())
     for sd in 'LR':
-        ps = sided(arm(sd == 'R') + hand(sd == 'R') + leg() + eye(), sd)
+        ps = sided(arm(sd == 'R') + hand(sd == 'R') + leg() + big(eye()), sd)
         out += ps if sd == 'L' else mirror(ps)
     return out

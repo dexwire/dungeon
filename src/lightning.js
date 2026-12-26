@@ -14,7 +14,7 @@ export class Lightning {
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: 'attribute vec3 color; attribute float side; varying vec3 c; varying float s; void main(){ c=color; s=side; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec3 c; varying float s; void main(){ float a=abs(s); float core=smoothstep(.26,.05,a); float halo=pow(max(0.,1.-a),3.)*.42; gl_FragColor=vec4(c*halo*2.2+(c*.45+vec3(.75))*core*2.6*max(c.r,max(c.g,c.b)),1.); }',
+      fragmentShader: 'varying vec3 c; varying float s; void main(){ float a=abs(s); float core=smoothstep(.26,.05,a); float halo=pow(max(0.,1.-a),3.)*.42; gl_FragColor=vec4(c*halo*2.2+(c*.9+vec3(.34)*max(c.r,max(c.g,c.b)))*core*2.2,1.); }',
     }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 5;

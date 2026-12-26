@@ -130,27 +130,27 @@ def surface(kind):
         cr = s.cells(210); wr = s.noise(17, 7, .62, dist=1.2)
         c = s.mix(1, col, s.mix(big, (.42, .42, .48, 1), (1.65, 1.5, 1.4, 1)), 'MULTIPLY')
         sc = s.math('MULTIPLY', s.ramp(mid, .54, .72), s.ramp(big, .45, .62))
-        c = s.mix(s.math('MULTIPLY', sc, .5), c, (.30, .20, .145, 1))
+        c = s.mix(s.math('MULTIPLY', sc, .15), c, (.30, .20, .145, 1))
         c = s.mix(s.math('MULTIPLY', wear, s.ramp(mid, .30, .60, .35, .95)), c, (.36, .22, .14, 1))
         rg = s.ramp(mid, .3, .75, .72, .46)
-        h = s.math('ADD', s.math('MULTIPLY', s.ramp(cr, 0, .12), .10), s.math('MULTIPLY', wr, 1.5)); h = s.math('ADD', h, s.math('MULTIPLY', mid, .55)); dist = .0045
+        h = s.math('ADD', s.math('MULTIPLY', s.ramp(cr, 0, .12), .02), s.math('MULTIPLY', wr, 1.3)); h = s.math('ADD', h, s.math('MULTIPLY', mid, .12)); dist = .0034
     elif kind == 'cloth':
         w = s.n('TexWave', wave_type='BANDS', bands_direction='DIAGONAL'); w.inputs['Scale'].default_value = 160; w.inputs['Distortion'].default_value = 1.0; s.put(w.inputs['Vector'], s.pos)
         c = s.mix(1, col, s.mix(big, (.5, .5, .5, 1), (1.6, 1.5, 1.5, 1)), 'MULTIPLY'); rg = .88
-        h = s.math('ADD', s.math('MULTIPLY', w.outputs[1], .14), s.math('MULTIPLY', mid, .9)); dist = .004
+        h = s.math('ADD', s.math('MULTIPLY', w.outputs[1], .14), s.math('MULTIPLY', mid, .4)); dist = .003
     elif kind == 'plate':                        # painted, weathered leather-metal feathers with engraved barbs
         ac = s.math('ABSOLUTE', s.math('SUBTRACT', across, .5))
-        b = s.math('SUBTRACT', s.math('MULTIPLY', along, 13.0), s.math('MULTIPLY', ac, 15.0))
+        b = s.math('SUBTRACT', s.math('MULTIPLY', along, 6.0), s.math('MULTIPLY', ac, 7.0))
         g = s.math('ABSOLUTE', s.math('SINE', s.math('ADD', s.math('MULTIPLY', b, 3.1416), s.math('MULTIPLY', big, 2.0))))
-        gr = s.ramp(g, 0, .22)
+        gr = s.ramp(g, 0, .16)
         shaft = s.ramp(ac, .022, .045)
-        c = s.mix(1, col, s.mix(mid, (.50, .50, .52, 1), (1.6, 1.5, 1.45, 1)), 'MULTIPLY')
-        c = s.mix(s.math('MULTIPLY', s.math('SUBTRACT', 1, gr), .45), c, (.02, .015, .015, 1))
+        c = s.mix(1, col, s.mix(big, (.70, .70, .72, 1), (1.4, 1.35, 1.3, 1)), 'MULTIPLY')
+        c = s.mix(s.math('MULTIPLY', s.math('SUBTRACT', 1, gr), .28), c, (.02, .015, .015, 1))
         sc = s.ramp(s.noise(60, 8, .7), .56, .66)
-        c = s.mix(s.math('MULTIPLY', sc, .35), c, (.50, .42, .36, 1))
+        c = s.mix(s.math('MULTIPLY', sc, .08), c, (.50, .42, .36, 1))
         c = s.mix(s.math('MULTIPLY', wear, s.ramp(mid, .28, .62, .15, .9)), c, (.62, .47, .38, 1))
         metal = s.math('ADD', .25, s.math('MULTIPLY', wear, .5)); rg = s.ramp(mid, .3, .7, .62, .36)
-        h = s.math('ADD', s.math('MULTIPLY', gr, .16), s.math('MULTIPLY', shaft, .22)); h = s.math('ADD', h, s.math('MULTIPLY', mid, .8)); dist = .0035
+        h = s.math('ADD', s.math('MULTIPLY', gr, .16), s.math('MULTIPLY', shaft, .22)); h = s.math('ADD', h, s.math('MULTIPLY', mid, .22)); dist = .0035
     elif kind == 'metal':
         ao = s.n('AmbientOcclusion', samples=6); ao.inputs['Distance'].default_value = .015
         cav = s.ramp(ao.outputs[1], .35, .85, 1, 0)
@@ -159,11 +159,11 @@ def surface(kind):
         c = s.mix(s.math('MULTIPLY', wear, s.ramp(mid, .35, .6, .1, .7)), c, (.95, .68, .42, 1))
         c = s.mix(s.math('MULTIPLY', s.ramp(s.noise(14, 6, .7), .56, .68), .35), c, (.06, .13, .13, 1))
         metal = s.math('SUBTRACT', 1.0, s.math('MULTIPLY', cav, .5)); rg = s.ramp(mid, .3, .7, .20, .48)
-        h = s.math('ADD', s.math('MULTIPLY', mid, .6), s.math('MULTIPLY', fine, .12)); dist = .0022
+        h = s.math('ADD', s.math('MULTIPLY', mid, .3), s.math('MULTIPLY', fine, .02)); dist = .0022
     elif kind == 'skin':
         ce = s.cells(330); st = s.noise(55, 6, .7)
         c = s.mix(1, col, s.mix(mid, (.62, .52, .48, 1), (1.35, 1.32, 1.28, 1)), 'MULTIPLY')
-        rg = s.ramp(st, .3, .7, .42, .62); h = s.math('ADD', s.math('MULTIPLY', s.ramp(ce, 0, .22), .22), s.math('MULTIPLY', st, .7)); dist = .0024
+        rg = s.ramp(st, .3, .7, .42, .62); h = s.math('ADD', s.math('MULTIPLY', s.ramp(ce, 0, .22), .06), s.math('MULTIPLY', st, .35)); dist = .0024
     elif kind == 'scale':
         ce = s.cells(105); r2 = s.ramp(ce, .0, .10)
         c = s.mix(1, col, s.mix(mid, (.5, .5, .5, 1), (1.6, 1.5, 1.5, 1)), 'MULTIPLY'); c = s.mix(s.math('MULTIPLY', s.math('SUBTRACT', 1, r2), .65), c, (.02, .018, .02, 1))

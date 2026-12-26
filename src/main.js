@@ -60,10 +60,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, tap to flap, hold to glide'], ['LT / RT', 'Flap dash'], ['LB', 'Fire burst'], ['RB', 'Lightning burst'], ['LB + RB', 'Both: purple blast'], ['X', 'Homing fire'], ['B', 'Homing lightning'], ['Y', 'Wings'], ['View', 'Portrait'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, tap to flap, hold to glide'], ['L2 / R2', 'Flap dash'], ['L1', 'Fire burst'], ['R1', 'Lightning burst'], ['L1 + R1', 'Both: purple blast'], ['□', 'Homing fire'], ['○', 'Homing lightning'], ['△', 'Wings'], ['Create', 'Portrait'], ['Options', 'Hide help']],
-  nintendo: [['L', 'Move'], ['R', 'Look'], ['B', 'Jump, tap to flap, hold to glide'], ['ZL / ZR', 'Flap dash'], ['L', 'Fire burst'], ['R', 'Lightning burst'], ['L + R', 'Both: purple blast'], ['Y', 'Homing fire'], ['A', 'Homing lightning'], ['X', 'Wings'], ['−', 'Portrait'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Drag', 'Look'], ['Space', 'Jump, tap to flap, hold to glide'], ['Q / E', 'Flap dash'], ['1', 'Fire burst'], ['2', 'Lightning burst'], ['3', 'Both: purple blast'], ['F', 'Homing fire'], ['G', 'Homing lightning'], ['T', 'Wings'], ['C', 'Portrait'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Glide'], ['X', 'Dash with the stick'], ['B', 'Swoop smash, in the air'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Glide'], ['□', 'Dash with the stick'], ['○', 'Swoop smash, in the air'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['Options', 'Hide help']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Glide'], ['Y', 'Dash with the stick'], ['A', 'Swoop smash, in the air'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['T', 'Glide'], ['Q', 'Dash'], ['E', 'Swoop smash, in the air'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['H', 'Hide help']],
 };
 const hints = $('#hints');
 function showHints(device, name = '') {
@@ -73,11 +73,11 @@ function showHints(device, name = '') {
   hints.hidden = device === 'touch'; $('#touch').hidden = device !== 'touch';
 }
 input.onDevice = showHints;
-for (const b of document.querySelectorAll('#touch button')) b.addEventListener('pointerdown', () => input.trigger(b.dataset.act));
-for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => input._touchHeld.clear());
+for (const b of document.querySelectorAll('#touch button')) b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); input.trigger(b.dataset.act); });
+for (const b of document.querySelectorAll('#touch button')) for (const e of ['pointerup', 'pointercancel']) b.addEventListener(e, () => input.release(b.dataset.act));
 
 // ---------------------------------------------------------------- third-person camera
-const cam = { yaw: Math.PI, pitch: 0.10, dist: 4.3, look: new THREE.Vector3(0, 1.5, 0), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
+const cam = { yaw: Math.PI, pitch: 0.10, dist: 6.4, look: new THREE.Vector3(0, 1.5, 0), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
 const fwd = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(), front = new THREE.Vector3(), tmp = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -88,7 +88,7 @@ function updateCamera(dt, hero, t) {
   if (!cam.portrait || Math.abs(lk.x) + Math.abs(lk.y) > 0) {
     cam.yaw = wrap(cam.yaw - lk.x); cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.y, -0.32, 1.15);
   }
-  cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + input.zoom), 1.5, 8);
+  cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + input.zoom), 2, 13);
   cam.idleLook = lk.x || lk.y ? 0 : cam.idleLook + dt;
   if (input.pressed('recenter')) cam.re = 0.5;
   if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap(hero.heading - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
@@ -106,8 +106,8 @@ function updateCamera(dt, hero, t) {
   if (want.y < 0.18) want.y = 0.18;
   // portrait: the framing of the concept painting, still orbitable
   if (cam.portrait) { cam.pYaw = (cam.pYaw ?? 0) - lk.x; cam.pPitch = THREE.MathUtils.clamp((cam.pPitch ?? 0) + lk.y, -0.35, 0.9); cam.pDist = THREE.MathUtils.clamp((cam.pDist ?? 1) * (1 + input.zoom), 0.35, 2.2); }
-  const a = hero.heading + (cam.pYaw ?? 0) + (calm ? 0 : Math.sin(t * 0.22) * 0.10), pd = (camera.aspect < 1 ? 3.7 : 3.15) * (cam.pDist ?? 1), pp = cam.pPitch ?? 0;
-  const py = THREE.MathUtils.lerp(1.86, 1.50, Math.min(1, cam.pDist ?? 1));
+  const a = hero.heading + (cam.pYaw ?? 0) + (calm ? 0 : Math.sin(t * 0.22) * 0.10), pd = (camera.aspect < 1 ? 5.2 : 4.4) * (cam.pDist ?? 1), pp = cam.pPitch ?? 0;
+  const py = THREE.MathUtils.lerp(1.80, 1.42, Math.min(1, cam.pDist ?? 1));
   front.set(p.x + Math.sin(a) * pd * Math.cos(pp), Math.max(0.15, p.y + py + 0.02 + Math.sin(pp) * pd), p.z + Math.cos(a) * pd * Math.cos(pp));
   const b = THREE.MathUtils.smoothstep(cam.blend, 0, 1);
   if (b > 0.001 && b < 0.999) {                                  // swing round him, never through him
@@ -131,46 +131,50 @@ function updateCamera(dt, hero, t) {
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
   camera.lookAt(cam.look);
-  const f = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 8 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
+  const f = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
   if (Math.abs(f - camera.fov) > 0.02) { camera.fov += (f - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
 }
 
 // ---------------------------------------------------------------- main loop
 let time = 0, last = 0, slowFrames = 0;
-const ACTS = ['jump', 'dashLeft', 'dashRight', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst'];
+const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst'];
 const aimPoint = new THREE.Vector3();
 function step(hero, dt) {
   time += dt;
   input.update(dt);
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
-  if (input.pressed('jump')) input.rumble(...(hero.jump() === 'flap' ? [0.3, 0.2, 140] : [0.1, 0.2, 80]));
-  for (const [a, s] of [['dashLeft', -1], ['dashRight', 1]]) if (input.pressed(a) && hero.startDash(s, cam.yaw)) input.rumble(0.55, 0.3, 200);
+  if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
   const f1 = input.pressed('fireBurst'), f2 = input.pressed('boltBurst');
   if (input.pressed('bothBurst') || (f1 && f2)) hero.startBurst('both'); else if (f1) hero.startBurst('fire'); else if (f2) hero.startBurst('bolt');
   if (input.pressed('fireShot')) hero.shoot('L');
   if (input.pressed('boltShot')) hero.shoot('R');
-  if (input.pressed('wings')) hero.wingsOpen = !hero.wingsOpen;
+  if (input.pressed('glide')) hero.toggleGlide();
   if (input.pressed('help')) hints.classList.toggle('faded');
   // stick direction is relative to where the camera looks
   const yaw = cam.portrait ? hero.heading : cam.yaw;
   fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
   dir.set(fwd.x * input.move.y - fwd.z * input.move.x, 0, fwd.z * input.move.y + fwd.x * input.move.x);
+  if (input.pressed('dash') && hero.startDash(dir)) input.rumble(0.55, 0.3, 200);
+  if (input.pressed('swoop') && hero.startSwoop()) input.rumble(0.2, 0.5, 220);
   const target = fx.pick(camera, hero.position);
   fx.hideReticle = cam.blend > 0.4;
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
-  const ctl = { jumpHeld: input.held('jump'), target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw };
+  const ctl = { jumpHeld: input.held('jump'), target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') } };
   hero.update(dt, dir, world.solids, ctl);
   updateCamera(dt, hero, time);
   bolts.begin(camera); fx.begin();
   world.update(time, dt, hero.position, bolts, camera);
   hero.fired = null;
-  hero.energy(bolts, fx, ctl);
+  hero.energy(bolts, fx, ctl, dt);
   fx.update(dt, camera, world.solids);
+  if (hero.smashed) input.rumble(1, 1, 450);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
   if (hero.burstFired) input.rumble(1, 0.8, hero.burstFired === 'both' ? 520 : 300);
   else if (hero.burst && !hero.burst.fired) { if ((cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.05, 0.15 + 0.5 * hero.burst.t, 130); } }
+  const draw = Math.max(hero.aim.L.draw, hero.aim.R.draw);
+  if (draw > 0 && (cam.buzz = (cam.buzz ?? 0) + dt) > 0.12) { cam.buzz = 0; input.rumble(0.02 + 0.1 * draw, 0.1 + 0.35 * draw, 130); }
   cam.shake = Math.max(cam.shake, fx.kick);
   bolts.end();
 }
