@@ -108,9 +108,28 @@ speaker.addEventListener('click', () => { audio.mute(); speaker.blur(); });     
 $('#pause').addEventListener('click', (e) => { input.trigger('pause'); input.release('pause'); e.currentTarget.blur(); });
 
 // ---------------------------------------------------------------- third-person camera
-const cam = { yaw: Math.PI, pitch: 0.10, dist: 6.4, look: new THREE.Vector3(0, 1.5, 0), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
-const fwd = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(), front = new THREE.Vector3(), tmp = new THREE.Vector3();
+const cam = { yaw: Math.PI, pitch: 0.10, dist: 6.4, look: new THREE.Vector3(0, 1.5, 0), at: new THREE.Vector3(), portrait: 1, blend: 1, shake: 0, idleLook: 0 };
+const fwd = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(), front = new THREE.Vector3(), tmp = new THREE.Vector3(), lookFrom = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// How far the owl can stray before the camera comes along, in metres from its usual distance: to either side, away from it, toward it, up and down.
+// Within that it only drifts back over him at `ease` a second, beyond it follows at `pull`, and `most` times that far is as far as he ever gets.
+const LEASH = { side: 1.15, away: 1.1, near: 0.6, up: 0.8, down: 0.45, ease: 0.7, pull: 6, most: 2.1, turn: 0.13 };
+
+const diving = (h) => h.swoop?.let && !h.swoop.hit && h.vy < 0;            // the slam is too fast for any slack
+
+/** Moves the point the camera hangs on, cam.at, after the owl. */
+function follow(hero, dt) {
+  const p = hero.position, at = cam.at; if (!cam.init || cam.blend > 0.98 || at.distanceToSquared(p) > 64) return at.copy(p);
+  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), x = p.x - at.x, z = p.z - at.z, size = THREE.MathUtils.clamp(cam.dist / 6.4, 0.4, 1.3);
+  const ease = cam.idleLook < 0.2 || cam.re > 0 ? 3 : LEASH.ease;      // turning the camera by hand is round him
+  const step = (d, far, back = far, slow = ease) => {
+    const lim = (d < 0 ? back : far) * size, over = Math.max(0, Math.abs(d) - lim), left = Math.min(lim * LEASH.most, Math.min(Math.abs(d), lim) * Math.exp(-slow * dt) + over * Math.exp(-LEASH.pull * dt));
+    return d - Math.sign(d) * left;
+  };
+  const wide = Math.min(1, camera.aspect), a = step(x * s + z * c, LEASH.away, LEASH.near), b = step(z * s - x * c, LEASH.side * wide);
+  at.x += a * s - b * c; at.z += a * c + b * s; at.y += diving(hero) ? (p.y - at.y) * (1 - Math.exp(-18 * dt)) : step(p.y - at.y, LEASH.up, LEASH.down, hero.grounded ? 4 : 1.2);
+}
 
 /** Target camera: the boss unless another was picked by hand, and back to him when that one falls. Returns the target while the camera is on one. */
 function lockOn(hero, dt) {
@@ -140,13 +159,15 @@ function updateCamera(dt, hero, t) {
   cam.idleLook = lk.x || lk.y ? 0 : cam.idleLook + dt;
   if (input.pressed('recenter')) cam.re = 0.5;
   const f = foe?.awake && !cam.portrait ? foe.position : null;
+  follow(hero, dt); const at = cam.at;
   if (aimed) {
-    const dx = aimed.pos.x - p.x, dz = aimed.pos.z - p.z, d = Math.hypot(dx, dz), off = Math.asin(Math.min(0.9, 1.07 / Math.max(d + cam.dist, 1)));
-    if (d > 0.9) cam.yaw = wrap(cam.yaw + wrap(Math.atan2(dx, dz) + off * 1.2 - cam.yaw) * (1 - Math.exp(-7 * dt)));      // straight above or below there is no direction to face
-    cam.pitch += (THREE.MathUtils.clamp(0.20 - 0.75 * Math.atan2(aimed.pos.y - p.y - 1.2, Math.max(d, 2.5)), -0.3, 0.95) - cam.pitch) * (1 - Math.exp(-4 * dt)); cam.re = 0;
+    const dx = aimed.pos.x - at.x, dz = aimed.pos.z - at.z, d = Math.hypot(dx, dz), off = Math.asin(Math.min(0.9, 1.07 / Math.max(d + cam.dist, 1)));
+    const e = wrap(Math.atan2(dx, dz) + off * 1.2 - cam.yaw), slack = Math.sign(e) * Math.min(Math.abs(e), LEASH.turn);
+    if (d > 0.9) cam.yaw = wrap(cam.yaw + (e - slack) * (1 - Math.exp(-5 * dt)) + slack * (1 - Math.exp(-LEASH.ease * dt)));      // straight above or below there is no direction to face
+    cam.pitch += (THREE.MathUtils.clamp(0.20 - 0.75 * Math.atan2(aimed.pos.y - at.y - 1.2, Math.max(d, 2.5)), -0.3, 0.95) - cam.pitch) * (1 - Math.exp(-2.5 * dt)); cam.re = 0;
   } else if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap((f ? Math.atan2(f.x - p.x, f.z - p.z) : hero.heading) - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
   else if (moving && cam.idleLook > 1.2 && !cam.portrait) {     // drift in behind when the look stick is at rest
-    const d = wrap(hero.heading - cam.yaw); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + d * (1 - Math.exp(-0.9 * dt)));
+    const d = wrap(hero.heading - cam.yaw), over = Math.sign(d) * Math.max(0, Math.abs(d) - 0.3); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + over * (1 - Math.exp(-0.6 * dt)));
   }
   const slow = cam.blend > 0.02 && cam.blend < 0.98;
   cam.blend += (cam.portrait - cam.blend) * (1 - Math.exp(-3.2 * dt));
@@ -154,8 +175,9 @@ function updateCamera(dt, hero, t) {
   cam.lean = (cam.lean ?? 0) + ((aimed ? 1 : 0) - (cam.lean ?? 0)) * (1 - Math.exp(-5 * dt));
   const cp = Math.cos(cam.pitch), side = (0.32 + 0.75 * cam.lean) * Math.min(1, cam.dist / 4);
   fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
-  cam.y = cam.y === undefined ? p.y : cam.y + (p.y - cam.y) * (1 - Math.exp(-9 * dt));   // soften the vertical so flaps feel weighty
-  tmp.set(p.x - fwd.z * side, cam.y + 1.52, p.z + fwd.x * side);
+  const chest = lookFrom.set(p.x, p.y + 1.3, p.z);
+  tmp.set(at.x - fwd.z * side, at.y + 1.52, at.z + fwd.x * side);
+  const open = world.solids.sight(chest, tmp); if (open < 1) tmp.lerpVectors(chest, tmp, open);      // never on the far side of a wall from him
   want.set(tmp.x - fwd.x * cp * cam.dist, tmp.y + Math.sin(cam.pitch) * cam.dist, tmp.z - fwd.z * cp * cam.dist);
   if (want.y < 0.18) want.y = 0.18;
   // portrait: the framing of the concept painting, still orbitable
@@ -172,10 +194,10 @@ function updateCamera(dt, hero, t) {
   } else if (b >= 0.999) want.copy(front);
   tmp.lerp(front.set(p.x, p.y + py, p.z), b);
   // slide in front of piers, walls and vaults rather than looking through them
-  const clear = Math.max(0.12, world.solids.sight(tmp, want));
+  const clear = Math.max(0.12, Math.min(world.solids.sight(tmp, want), world.solids.sight(chest, want)));
   cam.clear = clear < (cam.clear ?? 1) ? clear : (cam.clear ?? 1) + (clear - (cam.clear ?? 1)) * (1 - Math.exp(-3 * dt));
   if (cam.clear < 0.999) want.sub(tmp).multiplyScalar(cam.clear).add(tmp);
-  const k = 1 - Math.exp(-(slow ? 30 : 14) * dt);
+  const k = 1 - Math.exp(-(slow || diving(hero) ? 30 : 14) * dt);
   camera.position.lerp(want, cam.init ? k : 1); cam.look.lerp(tmp, cam.init ? 1 - Math.exp(-18 * dt) : 1); cam.init = true;
   world.solids.resolve(camera.position, { r: 0.2, h: 0.2 });
   const look = scenes.frame(camera, cam.look), star = scenes.now?.half ?? scenes.now?.star ?? foe;
