@@ -53,7 +53,7 @@ Neither level casts real shadows. The shader works out candlelight, moonlight th
 
 ## The smaller enemies
 
-Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Eight small ones line the nave in two groups. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
+Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Eight small ones line the nave in two groups, and two glass knights wait beyond them. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
 
 | Enemy | Health | What it does |
 | --- | --- | --- |
@@ -61,8 +61,9 @@ Twelve statues stand in the yard in three groups of four, some small and some mi
 | Small gargoyle | 5 | Swipes on the ground (7) and dives from the air (9) |
 | Middle-sized lion | 14 | As the small one, with more reach: bite 12, pounce 15 from up to 8 m |
 | Middle-sized gargoyle | 12 | Swipes (10), dives (13), and spits green fire from the air (9) |
+| Glass knight, two in the cathedral | 11 | The ghost's little brothers. They step out of the last two aisle windows when the rest are down, or once the owl is past them: sword (8), charge (11), three splinters (5 each). Numbers are in `SQUIRE` in `src/ghost.js` |
 
-The big gargoyle cannot be hurt or woken until all eight in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight.
+The big gargoyle cannot be hurt or woken until all of them in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 
