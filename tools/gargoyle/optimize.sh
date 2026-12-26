@@ -12,7 +12,7 @@ pack() {   # size out
 $GT prune "$1" "$W/p.glb" >/dev/null
 $GT dedup "$W/p.glb" "$W/d.glb" >/dev/null
 $GT resample "$W/d.glb" "$W/r.glb" >/dev/null
-pack 4096 "$2/gargoyle.glb" &
-pack 2048 "$2/gargoyle-lite.glb" &
+pack 2048 "$2/gargoyle.glb" &
+pack 1024 "$2/gargoyle-lite.glb" &
 wait
 ls -l "$2"

@@ -22,12 +22,14 @@ const DUST = [0.20, 0.19, 0.22], DUST2 = [0.05, 0.05, 0.06];
 function dress(m, u, wing) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
-    s.fragmentShader = `uniform float stone, flash;\n${s.fragmentShader}`
+    s.fragmentShader = `uniform float stone, flash, fire; uniform vec3 mouth;\n${s.fragmentShader}`
       .replace('#include <map_fragment>', '#include <map_fragment>\n float grey = dot(diffuseColor.rgb, vec3(.333)); diffuseColor.rgb = mix(diffuseColor.rgb, grey * vec3(1.45, 1.50, 1.62) + .03, stone);')
       .replace('#include <opaque_fragment>', `{
         float rim = pow(1. - clamp(dot(normalize(vViewPosition), normal), 0., 1.), 2.6), side = smoothstep(-.7, .7, normal.x);
         outgoingLight += rim * (diffuseColor.rgb + .03) * mix(vec3(.45, 1.05, 1.6), vec3(1.6, .80, .50), side) * mix(1.15, .5, stone);
         ${wing ? 'outgoingLight += diffuseColor.rgb * mix(vec3(.30, .62, .72), vec3(.75, .42, .34), side) * .55 * (1. - stone);' : ''}
+        vec3 toMouth = mouth + vViewPosition; float lit = clamp(dot(normalize(toMouth), normal) * .6 + .4, 0., 1.) / (1. + 9. * dot(toMouth, toMouth));      // the glow of his throat, without a real light
+        outgoingLight += fire * lit * (diffuseColor.rgb + .02) * vec3(.3, 3.6, 2.0);
         outgoingLight += flash * (diffuseColor.rgb * 2. + .05) * vec3(1.2, 1.05, .95);
       }
       #include <opaque_fragment>`);
@@ -39,12 +41,13 @@ export class Gargoyle {
 
   constructor(gltf, stone) {
     this.root = gltf.scene; this.root.scale.setScalar(FOE.scale); this.group = new THREE.Group(); this.group.add(this.root);
-    this.u = { stone: { value: 1 }, flash: { value: 0 } }; this.bones = {};
+    this.u = { stone: { value: 1 }, flash: { value: 0 }, fire: { value: 0 }, mouth: { value: new THREE.Vector3() } }; this.bones = {};
+    this.meshes = []; this.view = new THREE.Frustum(); this.ball = new THREE.Sphere(new THREE.Vector3(), 3.8);
     this.root.traverse((o) => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isMesh) return;
-      o.frustumCulled = false; const m = o.material;
-      for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8;
+      o.frustumCulled = false; this.meshes.push(o); const m = o.material;
+      for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 4;
       if (m.name === 'GargoyleGlow') {
         this.glow = m; m.userData.base = m.emissiveIntensity;
         m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = totalEmissiveRadiance * pow(clamp(dot(normalize(vViewPosition), normal), 0., 1.), 1.8) + diffuseColor.rgb * .04;\n#include <opaque_fragment>'); };
@@ -55,9 +58,8 @@ export class Gargoyle {
     for (const c of gltf.animations) { const a = this.mixer.clipAction(c); a.play(); a.paused = true; a.setEffectiveWeight(0); this.act[c.name] = a; this.dur[c.name] = c.duration; this.w[c.name] = 0; this.clock[c.name] = 0; }
     // what the owl's attacks aim at and hit
     this.target = { foe: true, pos: new THREE.Vector3(), size: 0.85, hp: FOE.hp, dead: 0, awake: false, onHurt: (d, kind) => this.hurt(d, kind) };
-    this.light = new THREE.PointLight(KINDS.bile.light, 0, 5, 1.8); this.group.add(this.light);
     this._v = Array.from({ length: 5 }, () => new THREE.Vector3()); this._q = Array.from({ length: 3 }, () => new THREE.Quaternion());
-    this.t = 0; this.shots = []; this._plinth(stone); this._rubble(); this.reset();
+    this._m = new THREE.Matrix4(); this.t = 0; this.shots = []; this._plinth(stone); this._rubble(); this.reset();
   }
 
   get position() { return this.root.position; }
@@ -179,7 +181,15 @@ export class Gargoyle {
     }
     const v = this.vel; this.pitch = damp(this.pitch, this.state === 'dive' ? clamp(Math.atan2(-v.y, Math.hypot(v.x, v.z)) * 0.8, -0.3, 1) : this.state === 'fly' ? 0.05 * (v.x * Math.sin(this.heading) + v.z * Math.cos(this.heading)) : 0, 7, dt);
     this.root.rotation.set(this.pitch, this.heading, 0, 'YXZ');
-    this._pose(dt, hero, air); this._shots(dt, hero, fx, solids); this._bits(dt);
+    this._pose(dt, hero, air); this._cull(camera, flat); this._shots(dt, hero, fx, solids); this._bits(dt);
+  }
+
+  /** Skip drawing him when he is off screen, and his shadow when he is too far off for it to land in view. */
+  _cull(camera, dist) {
+    this.ball.center.copy(this.target.pos); this.view.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.at('mouth_socket', this.u.mouth.value).applyMatrix4(camera.matrixWorldInverse);
+    const near = dist < 7, seen = near || this.view.intersectsSphere(this.ball);
+    for (const m of this.meshes) { m.visible = seen; if (m.material !== this.glow) m.castShadow = near; }
   }
 
   _stalk(wait) { this.think = wait; this.near = null; this._go('stalk', 'Idle', 0.22); }
@@ -236,7 +246,7 @@ export class Gargoyle {
 
   // ---------------------------------------------------------------- pose
   _pose(dt, hero, air) {
-    if (this.state === 'gone') { this.light.intensity = 0; return; }
+    if (this.state === 'gone' || (this.state === 'statue' && this.st > 0.5)) return;                  // a statue holds its pose for free
     const k = this.fade > 0 ? Math.min(1, dt / this.fade) : 1; this.fade = Math.max(0, this.fade - dt); let sum = 0;
     for (const n in this.w) {
       this.w[n] += ((n === this.clip ? 1 : 0) - this.w[n]) * k; if (this.w[n] < 1e-3) this.w[n] = 0; sum += this.w[n];
@@ -256,6 +266,6 @@ export class Gargoyle {
     }
     this.at('chest', this.target.pos).lerp(this.at('spine', this._v[0]), 0.25);
     const life = 1 - this.u.stone.value, wind = this.state === 'aim' || (this.state === 'slam' && !this.done) || (this.state === 'swipe' && !this.done) ? 1 : 0; this.flare = damp(this.flare ?? 0, wind, 10, dt);
-    const g = life * (1 + 0.12 * Math.sin(this.t * 9) + 1.0 * this.flare); this.glow.emissiveIntensity = this.glow.userData.base * 0.5 * g; this.light.intensity = 0.7 * g; this.at('mouth_socket', this.light.position);
+    const g = life * (1 + 0.12 * Math.sin(this.t * 9) + 1.0 * this.flare); this.glow.emissiveIntensity = this.glow.userData.base * 0.7 * g; this.u.fire.value = g;
   }
 }

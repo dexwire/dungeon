@@ -251,17 +251,17 @@ def wing():
         k = 1 + .10 * np.cos(a * 2)[None] + knots * noise(np.stack([np.cos(a)[None] * np.ones((n, 1)), np.sin(a)[None] * np.ones((n, 1)), t[:, None] * n * .25 * np.ones(m)], -1), 1.0, 3)
         P = c[:, None] + (r[:, None] * k)[..., None] * (np.cos(a)[None, :, None] * Fr[:, None, :, 1] + np.sin(a)[None, :, None] * Fr[:, None, :, 2])
         q = loft(P, 'hide', V(0, 0, 0)); q.col = np.repeat(lerp(col[0], col[1], t[:, None]), m, 0); q.w = {b: np.repeat(w, m) for b, w in wts(t).items()}; q.aux[:, 1] = np.repeat(t, m); out.append(q)
-    A, B, C = WING; n = 46
+    A, B, C = WING; n = 26
     arm = catmull(np.array([A + V(-.10, -.06, -.12), A, lerp(A, B, .5) + V(-.02, .02, .03), B, lerp(B, C, .5) + V(-.02, .03, 0), C]), n); t = np.linspace(0, 1, n)
     r = np.interp(t, (0, .2, .38, .52, .60, .68, .85, .95, 1), (.17, .155, .135, .085, .100, .100, .070, .075, .055))
-    limb(arm, r, lambda t: {'chest': smooth(.22, .08, t), 'whum': smooth(.08, .22, t) * smooth(.64, .56, t), 'wfore': smooth(.56, .64, t)}, 20, (HIDE, HIDE * .95), .10)
+    limb(arm, r, lambda t: {'chest': smooth(.22, .08, t), 'whum': smooth(.08, .22, t) * smooth(.64, .56, t), 'wfore': smooth(.56, .64, t)}, 12, (HIDE, HIDE * .95), .10)
     out.append(spike(C + V(.0, -.02, .02), V(.10, -.35, 1), V(-.2, -1, 0), .22, .036, 'wfore', DARK * 1.2, TIP, n=16, m=10, curve=1.0)); out.append(spike(B + V(-.02, .05, -.03), V(-.2, 1, -.5), V(0, 0, 1), .14, .03, 'whum', n=10, m=8))
     fw = lambda i: (lambda t: {f'wf{i}a': smooth(.60, .42, t), f'wf{i}b': smooth(.42, .60, t)})
     for i in range(4):
-        t = np.linspace(0, 1, 30); joint = 1 + .32 * np.exp(-((t - .5) / .035) ** 2) + .25 * np.exp(-(t / .05) ** 2)
-        limb(wing_finger(i, t), (lerp(.036, .008, t ** .8) - .002 * i) * joint, fw(i), 10, (HIDE * .85, OCHRE * .8), .05)
+        t = np.linspace(0, 1, 17); joint = 1 + .32 * np.exp(-((t - .5) / .035) ** 2) + .25 * np.exp(-(t / .05) ** 2)
+        limb(wing_finger(i, t), (lerp(.036, .008, t ** .8) - .002 * i) * joint, fw(i), 7, (HIDE * .85, OCHRE * .8), .05)
         d = norm(WTIP[i] - wing_finger(i, .93)); out.append(spike(WTIP[i], d, V(0, 0, -1), .10, .011, f'wf{i}b', DARK, TIP, n=8, m=7))
-    NT, NS = 34, 26; t, s = np.meshgrid(np.linspace(0, 1, NT), np.linspace(0, 1, NS), indexing='ij')
+    NT, NS = 20, 16; t, s = np.meshgrid(np.linspace(0, 1, NT), np.linspace(0, 1, NS), indexing='ij')
 
     def panel(fa, fb, wa, wb, top, scallop, billow, seed):
         rag = noise(np.stack([s * 9, s * 0 + seed, s * 0], -1), 1.0, seed) * .040 + np.abs(noise(np.stack([s * 23, s * 0, s * 0 + seed], -1), 1.0, 5)) * .035

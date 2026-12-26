@@ -80,7 +80,7 @@ python build.py ../../work ../../work/raw.glb                # add --reuse to re
 
 ## The gargoyle model
 
-`assets/gargoyle.glb` (4K) and `assets/gargoyle-lite.glb` (2K) are made by `tools/gargoyle`, which borrows helpers from `tools/owl`: `bones.py` (skeleton), `body.py` (sculpt, horns, claws, wings), `clips.py` (poses and moves), `model.py` (materials), `build.py` (bake and export).
+`assets/gargoyle.glb` (2K, about 50,000 triangles) and `assets/gargoyle-lite.glb` (1K) are made by `tools/gargoyle`, which borrows helpers from `tools/owl`: `bones.py` (skeleton), `body.py` (sculpt, horns, claws, wings), `clips.py` (poses and moves), `model.py` (materials), `build.py` (bake and export).
 
 ```sh
 cd tools/gargoyle
