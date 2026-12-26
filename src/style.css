@@ -26,6 +26,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #foe.on { opacity: 1; }
 #foe span { display: block; margin-bottom: 5px; color: #b9f5d6; font-weight: 650; }
 #foe b { background: linear-gradient(#8dffc9, #1f9a6a); }
+#foe.glass span { color: #dccbff; }
+#foe.glass b { background: linear-gradient(90deg, #4f7dff, #a45cff 45%, #ff4d6d 75%, #ffb347); }
 #left { position: fixed; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 34px)); transform: translateX(-50%); color: #cfe9d8; font-weight: 650; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }
 #left.on { opacity: 1; }
 #hurt, #fade { position: fixed; inset: 0; pointer-events: none; opacity: 0; }

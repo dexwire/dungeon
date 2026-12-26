@@ -41,14 +41,14 @@ export function litStone(shared, textures, { key, light, shade, ground = null })
   m.customProgramCacheKey = () => `${key}-${ground ? 'floor' : 'wall'}`; return m;
 }
 
-/** Stained glass. panes: [{ geo, F: wall frame, region of the picture, d: how deep it sits, glow }]. */
-export function glassMesh(panes, shared) {
+/** Stained glass. panes: [{ geo, F: wall frame, region of the picture, d: how deep it sits, glow }]. rose: a uniform that dims or lifts the rose windows alone. */
+export function glassMesh(panes, shared, rose = { value: 1 }) {
   const list = panes.map(({ geo, F, region: [a, b, c, e], d, glow }) => {
     const g = geo, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, a + uv.getX(i) * (c - a), b + uv.getY(i) * (e - b)); g.translate(0, 0, d).applyMatrix4(F); g.setAttribute('glow', new THREE.Float32BufferAttribute(new Array(uv.count).fill(glow), 1)); return g;
   });
-  return new THREE.Mesh(mergeGeometries(list), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { panes: shared.panes, flash: shared.flash },
+  return new THREE.Mesh(mergeGeometries(list), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { panes: shared.panes, flash: shared.flash, rose },
     vertexShader: 'attribute float glow; varying vec2 u; varying float g, far; void main(){ u=uv; g=glow; vec4 m=viewMatrix*vec4(position,1.); far=length(m.xyz); gl_Position=projectionMatrix*m; }',
-    fragmentShader: 'uniform sampler2D panes; uniform float flash; varying vec2 u; varying float g, far; void main(){ vec3 c=texture2D(panes,u).rgb; c=c*g*(1.9+flash*4.)+c*c*flash*2.; gl_FragColor=vec4(mix(vec3(.030,.036,.070),c,exp(-far*.008)),1.); }' }));
+    fragmentShader: 'uniform sampler2D panes; uniform float flash, rose; varying vec2 u; varying float g, far; void main(){ vec3 c=texture2D(panes,u).rgb; c=c*g*(1.9+flash*4.)+c*c*flash*2.; if(u.x>.5) c*=rose; gl_FragColor=vec4(mix(vec3(.030,.036,.070),c,exp(-far*.008)),1.); }' }));
 }
 
 /** Swaying banners. spots: [x, z, side the wall is on, top], top being the height of the rod. */
@@ -69,13 +69,13 @@ export function flameMesh(flames, shared, px) {
   m.renderOrder = 3; m.frustumCulled = false; return m;
 }
 
-/** Shafts of light hanging in the dust. beams: [{ a, b: ends of the opening, dir: towards the light, len, c: colour }]. */
-export function beamMesh(beams, shared) {
+/** Shafts of light hanging in the dust. beams: [{ a, b: ends of the opening, dir: towards the light, len, c: colour }]. level: a uniform for how bright they are. */
+export function beamMesh(beams, shared, level = { value: 1 }) {
   const pos = [], uv = [], col = [], idx = [];
   for (const { a, b, dir, len, c } of beams) { const n = pos.length / 3; for (const [p, u] of [[a, 0], [b, 1]]) for (const v of [0, 1]) { pos.push(p.x - dir.x * len * v, p.y - dir.y * len * v, p.z - dir.z * len * v); uv.push(u, v); col.push(...c); } idx.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { time: shared.time, flash: shared.flash },
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { time: shared.time, flash: shared.flash, level },
     vertexShader: 'attribute vec3 color; varying vec3 c, w; varying vec2 u; void main(){ c=color; u=uv; w=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
-    fragmentShader: 'varying vec3 c, w; varying vec2 u; uniform float time, flash; void main(){ vec3 n=normalize(cross(dFdx(w),dFdy(w))), v=w-cameraPosition; float d=length(v), face=abs(dot(n,v/d)); float s=.72+.28*sin(u.x*23.+sin(u.x*51.)*1.3+time*.08); float a=pow(sin(u.x*3.14159),1.4)*s*mix(1.,.12,u.y)*smoothstep(0.,.03,u.y)*smoothstep(.05,.6,face)*smoothstep(1.5,9.,d)*smoothstep(1.,.8,u.y); gl_FragColor=vec4(c*a*(.16+flash*.5),1.); }' }));
+    fragmentShader: 'varying vec3 c, w; varying vec2 u; uniform float time, flash, level; void main(){ vec3 n=normalize(cross(dFdx(w),dFdy(w))), v=w-cameraPosition; float d=length(v), face=abs(dot(n,v/d)); float s=.72+.28*sin(u.x*23.+sin(u.x*51.)*1.3+time*.08); float a=pow(sin(u.x*3.14159),1.4)*s*mix(1.,.12,u.y)*smoothstep(0.,.03,u.y)*smoothstep(.05,.6,face)*smoothstep(1.5,9.,d)*smoothstep(1.,.8,u.y); gl_FragColor=vec4(c*a*level*(.16+flash*.5),1.); }' }));
   m.renderOrder = 2; m.frustumCulled = false; return m;
 }

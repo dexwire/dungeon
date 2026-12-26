@@ -98,6 +98,8 @@ export class Guards {
 
   /** Everyone back on their plinths. */
   reset() { for (const g of this.list) g.reset(); this.quiet = 99; }
+  /** All of them beaten already, for starting further on. */
+  clear() { for (const g of this.list) { g.target.dead = 1e9; g.root.visible = false; g._go('gone', null); } }
   /** After the owl falls: whoever still stood goes back to stone, and those already beaten stay beaten. */
   retry() { for (const g of this.list) if (g.target.dead <= 0) g.reset(); this.quiet = 99; }
 

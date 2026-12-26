@@ -89,7 +89,8 @@ export class World {
     const stone = stoneTextures();
     const uvScale = (t, s) => { const c = t.clone(); c.repeat.set(s, s); c.needsUpdate = true; return c; };
     this.stone = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
-    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, panes: { value: glassTexture() }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
+    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
+    this.panes = shared.panes; this.rose = shared.rose;                  // rose: how brightly the yard's great window shines
     // where the fight takes place, for whoever puts the enemies in
     this.ceiling = 22; this.starts = { yard: [0, -106], hall: [0, 0] };
     const pair = (kind, x, z, team, mid = false) => [-x, x].map((X) => ({ kind, mid, team, at: [X, z] }));
