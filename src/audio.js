@@ -124,6 +124,7 @@ export class Audio {
     }
     if (s === 'swipe' && f.st >= 0.30 * dur(f.clip) && (fresh || w.st < 0.30 * dur(f.clip))) say('swipe');
     if (s === 'wake' && let_go && !as.wake) say('roar', { wet: 0.6 });
+    if (s === 'pounce' && let_go) this.play('swipe', p, { gain: 1.1, rate: 0.85 });      // leaves the ground
     if (s === 'slam' && let_go) say('slam', { wet: 0.5 });
     if (f.awake) {
       if (s === 'stalk' && f.speed > 0.4 && passed(w.walk, walk, FOE_STEP)) say('stomp', { gap: 0.2 });
@@ -152,11 +153,6 @@ export class Audio {
       if (!this._new(b)) continue;
       if (!b.big) this.play(HIT[b.kind], b.p, { gain: 0.7 + 0.25 * b.r, rate: 1.2 - 0.12 * b.r });
       else if (b.kind === 'both' && !b.pure) this.play('purple', b.p, { wet: 0.6 });      // the smash, launch, lightning call and slam bring their own
-    }
-    for (const t of fx.targets) {
-      if (t.foe) continue;
-      if (t.dead > 0) { if (!(t.wasDead > 0)) this.play('shatter', t.pos); } else if (t.hit > (t.wasHit ?? 0)) this.play('chime', t.pos);
-      t.wasDead = t.dead; t.wasHit = t.dead > 0 ? 1 : t.hit;      // a shard that grows back starts out hit
     }
   }
 
