@@ -12,8 +12,8 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Back up, then turn round if held | Left stick, away from where he faces | S |
 | Look | Right stick | Drag |
 | Jump. Hold to fly up, let go to hover, double-tap to drop | A | Space |
-| Blast off, on the ground: fire and lightning straight down, and up he goes. Hold for purple and more height | Y | T |
-| Glide on or off, in the air | Y | T |
+| Blast off, on the ground: fire and lightning straight down, and up he goes. Hold for purple and more height | B | E |
+| Glide on or off, in the air (on the ground it holds the run) | L3 | T |
 | Dash, eight directions with the stick | X | Q |
 | Swoop into a purple ground smash (in the air) | B | E |
 | Fire sweep: a quarter ring rolls out ahead | LB | 1 |
@@ -22,6 +22,8 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Homing fire. Hold to charge | LT | F |
 | Homing lightning. Hold to charge | RT | G |
 | Portrait camera | View | C |
+| Camera on the target, or back to normal. The gargoyle is the target unless you pick another | Y | V |
+| Pick another target, with the camera on one | Flick the right stick | Tab, or swipe |
 | Camera behind, or onto the gargoyle in a fight | R3 | R |
 | Zoom | D-pad up / down | Wheel |
 | Show or hide help | Menu | H |

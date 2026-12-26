@@ -63,10 +63,10 @@ addEventListener('resize', resize); resize();
 
 // ---------------------------------------------------------------- hints follow whichever device was used last
 const HINTS = {
-  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Ground: blast off, hold for purple. Air: glide'], ['X', 'Dash with the stick'], ['B', 'Swoop smash, in the air'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
-  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Ground: blast off, hold for purple. Air: glide'], ['□', 'Dash with the stick'], ['○', 'Swoop smash, in the air'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
-  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Ground: blast off, hold for purple. Air: glide'], ['Y', 'Dash with the stick'], ['A', 'Swoop smash, in the air'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
-  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['T', 'Ground: blast off, hold for purple. Air: glide'], ['Q', 'Dash'], ['E', 'Swoop smash, in the air'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
+  xbox: [['LS', 'Move'], ['RS', 'Look'], ['A', 'Jump, hold to fly up, double-tap to drop'], ['Y', 'Camera on target, flick right stick to switch'], ['X', 'Dash with the stick'], ['B', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['LT', 'Homing fire, hold to charge'], ['RT', 'Homing lightning, hold to charge'], ['LB', 'Fire sweep'], ['RB', 'Call lightning'], ['LB + RB', 'Both: purple blast'], ['View', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Menu', 'Hide help']],
+  ps: [['L', 'Move'], ['R', 'Look'], ['✕', 'Jump, hold to fly up, double-tap to drop'], ['△', 'Camera on target, flick right stick to switch'], ['□', 'Dash with the stick'], ['○', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L3', 'Glide'], ['L2', 'Homing fire, hold to charge'], ['R2', 'Homing lightning, hold to charge'], ['L1', 'Fire sweep'], ['R1', 'Call lightning'], ['L1 + R1', 'Both: purple blast'], ['Create', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['Options', 'Hide help']],
+  nintendo: [['L stick', 'Move'], ['R stick', 'Look'], ['B', 'Jump, hold to fly up, double-tap to drop'], ['X', 'Camera on target, flick right stick to switch'], ['Y', 'Dash with the stick'], ['A', 'Ground: blast off, hold for purple. Air: swoop smash'], ['L stick click', 'Glide'], ['ZL', 'Homing fire, hold to charge'], ['ZR', 'Homing lightning, hold to charge'], ['L', 'Fire sweep'], ['R', 'Call lightning'], ['L + R', 'Both: purple blast'], ['−', 'Portrait'], ['D-pad ◀ ▶', 'Volume'], ['+', 'Hide help']],
+  keyboard: [['WASD', 'Move'], ['Mouse drag', 'Look'], ['Space', 'Jump, hold to fly up, double-tap to drop'], ['Q', 'Dash'], ['E', 'Ground: blast off, hold for purple. Air: swoop smash'], ['T', 'Glide'], ['V', 'Camera on target'], ['Tab', 'Switch target'], ['F', 'Homing fire, hold to charge'], ['G', 'Homing lightning, hold to charge'], ['1', 'Fire sweep'], ['2', 'Call lightning'], ['3', 'Both: purple blast'], ['C', 'Portrait'], ['M', 'Sound on or off'], ['H', 'Hide help']],
 };
 const hints = $('#hints');
 function showHints(device, name = '') {
@@ -90,26 +90,45 @@ const cam = { yaw: Math.PI, pitch: 0.10, dist: 6.4, look: new THREE.Vector3(0, 1
 const fwd = new THREE.Vector3(), dir = new THREE.Vector3(), want = new THREE.Vector3(), front = new THREE.Vector3(), tmp = new THREE.Vector3();
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+/** Target camera: the boss unless another was picked by hand, and back to him when that one falls. Returns the target while the camera is on one. */
+function lockOn(hero) {
+  if (!cam.focus || cam.portrait) return (fx.focus = null);
+  if (!(fx.focus?.dead <= 0)) { fx.focus = null; cam.manual = false; }
+  if (!cam.manual) fx.focus = fx.autoTarget(hero.position);
+  const way = input.flick ?? (input.pressed('nextTarget') ? { x: 1, y: 0 } : null), next = way && fx.focus ? fx.nextTarget(camera, way) : null;
+  if (next) { fx.focus = next; cam.manual = true; input.rumble(0.05, 0.3, 60); }
+  return fx.focus;
+}
+
 function updateCamera(dt, hero, t) {
   const p = hero.root.position, lk = input.look, moving = hero.speed > 0.05;
   if (input.pressed('portrait')) cam.portrait = cam.portrait ? 0 : 1;
+  if (input.pressed('focus')) {
+    if (cam.portrait) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; cam.focus = true; } else cam.focus = !cam.focus;
+    cam.manual = false; input.rumble(0.05, 0.35, 70);
+  }
+  const aimed = lockOn(hero);
   if (cam.portrait && Math.hypot(input.move.x, input.move.y) > 0.1) { cam.portrait = 0; if (cam.blend > 0.9) { cam.yaw = hero.heading; cam.pitch = 0.16; } }
-  if (!cam.portrait || Math.abs(lk.x) + Math.abs(lk.y) > 0) {
+  if (!aimed && (!cam.portrait || Math.abs(lk.x) + Math.abs(lk.y) > 0)) {
     cam.yaw = wrap(cam.yaw - lk.x); cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.y, -0.32, 1.15);
   }
   cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + input.zoom), 2, 13);
   cam.idleLook = lk.x || lk.y ? 0 : cam.idleLook + dt;
   if (input.pressed('recenter')) cam.re = 0.5;
-  const f = foe?.awake && !cam.portrait ? foe.position : null, toFoe = f ? Math.atan2(f.x - p.x, f.z - p.z) : 0, lost = f ? wrap(toFoe - cam.yaw) : 0;
-  if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap((f ? toFoe : hero.heading) - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
-  else if (f && cam.idleLook > 0.9) { if (Math.abs(lost) > 0.35) cam.yaw = wrap(cam.yaw + (lost - Math.sign(lost) * 0.35) * (1 - Math.exp(-1.8 * dt))); cam.pitch += ((f.y - p.y > 0.6 ? 0 : 0.16) - cam.pitch) * (1 - Math.exp(-1.2 * dt)); }      // keep the enemy in view when the look stick is at rest
+  const f = foe?.awake && !cam.portrait ? foe.position : null;
+  if (aimed) {
+    const dx = aimed.pos.x - p.x, dz = aimed.pos.z - p.z, d = Math.hypot(dx, dz), off = Math.asin(Math.min(0.9, 1.07 / Math.max(d + cam.dist, 1)));
+    if (d > 0.9) cam.yaw = wrap(cam.yaw + wrap(Math.atan2(dx, dz) + off * 1.2 - cam.yaw) * (1 - Math.exp(-7 * dt)));      // straight above or below there is no direction to face
+    cam.pitch += (THREE.MathUtils.clamp(0.20 - 0.75 * Math.atan2(aimed.pos.y - p.y - 1.2, Math.max(d, 2.5)), -0.3, 0.95) - cam.pitch) * (1 - Math.exp(-4 * dt)); cam.re = 0;
+  } else if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap((f ? Math.atan2(f.x - p.x, f.z - p.z) : hero.heading) - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
   else if (moving && cam.idleLook > 1.2 && !cam.portrait) {     // drift in behind when the look stick is at rest
     const d = wrap(hero.heading - cam.yaw); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + d * (1 - Math.exp(-0.9 * dt)));
   }
   const slow = cam.blend > 0.02 && cam.blend < 0.98;
   cam.blend += (cam.portrait - cam.blend) * (1 - Math.exp(-3.2 * dt));
-  // orbit
-  const cp = Math.cos(cam.pitch), side = 0.32 * Math.min(1, cam.dist / 4);
+  // orbit; on a target he stands further to one side, so he does not hide it
+  cam.lean = (cam.lean ?? 0) + ((aimed ? 1 : 0) - (cam.lean ?? 0)) * (1 - Math.exp(-5 * dt));
+  const cp = Math.cos(cam.pitch), side = (0.32 + 0.75 * cam.lean) * Math.min(1, cam.dist / 4);
   fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
   cam.y = cam.y === undefined ? p.y : cam.y + (p.y - cam.y) * (1 - Math.exp(-9 * dt));   // soften the vertical so flaps feel weighty
   tmp.set(p.x - fwd.z * side, cam.y + 1.52, p.z + fwd.x * side);
@@ -160,7 +179,7 @@ function updateHud(hero) {
 }
 function step(hero, dt) {
   time += dt;
-  input.update(dt);
+  input.airborne = !hero.grounded; input.update(dt);
   if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
   $('#wake').hidden = !audio.padWake(input.padDown, dt);
   if (hero.down) { if (hero.down.t > 3) { hero.revive(); foe?.reset(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
@@ -178,12 +197,12 @@ function step(hero, dt) {
   fwd.set(Math.sin(yaw), 0, Math.cos(yaw));
   dir.set(fwd.x * input.move.y - fwd.z * input.move.x, 0, fwd.z * input.move.y + fwd.x * input.move.x);
   if (input.pressed('dash') && hero.startDash(dir)) input.rumble(0.55, 0.3, 200);
-  if (input.pressed('swoop') && hero.startSwoop()) input.rumble(0.2, 0.5, 220);
+  if (input.pressed('swoop')) { if (hero.grounded) hero.startLaunch(); else if (hero.startSwoop()) input.rumble(0.2, 0.5, 220); }
   const target = fx.pick(camera, hero.position);
   fx.hideReticle = cam.blend > 0.4;
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }
-  const ctl = { jumpHeld: input.held('jump'), launchHeld: input.held('glide'), target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') } };
+  const ctl = { jumpHeld: input.held('jump'), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') } };
   hero.update(dt, dir, world.solids, ctl);
   updateCamera(dt, hero, time);
   bolts.begin(camera); fx.begin();
