@@ -6,9 +6,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { Input } from './input.js';
 import { World } from './world.js';
-import { Hero } from './hero.js';
+import { Hero, TUNE } from './hero.js';
 import { Lightning } from './lightning.js';
 import { Effects } from './effects.js';
+import { Gargoyle, FOE } from './gargoyle.js';
 
 const q = new URLSearchParams(location.search);
 const $ = (s) => document.querySelector(s);
@@ -29,7 +30,7 @@ renderer.toneMappingExposure = 1.05;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(38, 1, 0.05, 200);
-const world = new World(scene, renderer);
+const world = new World(scene, renderer, low);
 const bolts = new Lightning(scene);
 const fx = new Effects(scene, bolts);
 const input = new Input(canvas);
@@ -91,7 +92,9 @@ function updateCamera(dt, hero, t) {
   cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + input.zoom), 2, 13);
   cam.idleLook = lk.x || lk.y ? 0 : cam.idleLook + dt;
   if (input.pressed('recenter')) cam.re = 0.5;
-  if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap(hero.heading - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
+  const f = foe?.awake && !cam.portrait ? foe.position : null, toFoe = f ? Math.atan2(f.x - p.x, f.z - p.z) : 0, lost = f ? wrap(toFoe - cam.yaw) : 0;
+  if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap((f ? toFoe : hero.heading) - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
+  else if (f && cam.idleLook > 0.9) { if (Math.abs(lost) > 0.35) cam.yaw = wrap(cam.yaw + (lost - Math.sign(lost) * 0.35) * (1 - Math.exp(-1.8 * dt))); cam.pitch += ((f.y - p.y > 0.6 ? 0 : 0.16) - cam.pitch) * (1 - Math.exp(-1.2 * dt)); }      // keep the enemy in view when the look stick is at rest
   else if (moving && cam.idleLook > 1.2 && !cam.portrait) {     // drift in behind when the look stick is at rest
     const d = wrap(hero.heading - cam.yaw); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + d * (1 - Math.exp(-0.9 * dt)));
   }
@@ -131,17 +134,26 @@ function updateCamera(dt, hero, t) {
   cam.shake = Math.max(0, cam.shake - dt * 2.6);
   if (cam.shake && !calm) { const s = cam.shake ** 2 * 0.05; camera.position.x += Math.sin(t * 91) * s; camera.position.y += Math.sin(t * 77) * s; }
   camera.lookAt(cam.look);
-  const f = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
-  if (Math.abs(f - camera.fov) > 0.02) { camera.fov += (f - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
+  const fov = (innerWidth < innerHeight ? 52 : 38) + (6 * THREE.MathUtils.smoothstep(hero.speed, 2, 4.4) + 6 * hero.w.glide + (hero.dash ? 9 : 0)) * (1 - b);
+  if (Math.abs(fov - camera.fov) > 0.02) { camera.fov += (fov - camera.fov) * (1 - Math.exp(-4 * dt)); camera.updateProjectionMatrix(); }
 }
 
 // ---------------------------------------------------------------- main loop
 let time = 0, last = 0, slowFrames = 0;
 const ACTS = ['jump', 'dash', 'swoop', 'fireShot', 'boltShot', 'fireBurst', 'boltBurst', 'bothBurst'];
 const aimPoint = new THREE.Vector3();
+let foe = null;
+// health bars: the owl's, and the gargoyle's while he is awake
+const hud = { hp: $('#hp'), foe: $('#foe'), hurt: $('#hurt'), fade: $('#fade') };
+function updateHud(hero) {
+  hud.hp.hidden = !foe; hud.hp.querySelector('b').style.transform = `scaleX(${hero.hp / TUNE.health})`; hud.hp.classList.toggle('low', hero.hp < 30);
+  hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6); hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : 0;
+  hud.foe.classList.toggle('on', !!foe && (foe.awake || foe.state === 'dead')); if (foe) hud.foe.querySelector('b').style.transform = `scaleX(${foe.target.hp / FOE.hp})`;
+}
 function step(hero, dt) {
   time += dt;
   input.update(dt);
+  if (hero.down) { if (hero.down.t > 3) { hero.revive(); foe?.reset(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
   // both bumpers on the same frame, or within the hero's chord window, make the big blast
@@ -168,6 +180,9 @@ function step(hero, dt) {
   world.update(time, dt, hero.position, bolts, camera);
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
+  if (foe) { foe.update(dt, hero, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } }
+  if (hero.struck) { hero.struck = false; input.rumble(1, 0.7, 260); }
+  updateHud(hero);
   fx.update(dt, camera, world.solids);
   if (hero.smashed) input.rumble(1, 1, 450);
   if (hero.fired) input.rumble(0.25, 0.6, 90);
@@ -186,7 +201,11 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   step(hero, 1 / 60);
   await renderer.compileAsync(scene, camera);
   const debug = q.has('debug');
-  if (debug) window.game = { fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  // the enemy arrives after the hero, so the first screen is not held up
+  const ready = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone).then(async (g) => {
+    await renderer.compileAsync(g.group, camera, scene); scene.add(g.group); fx.targets.push(g.target); world.solids.push(g.solid); foe = g;
+  }).catch((e) => console.error('The gargoyle did not load.', e));
+  if (debug) window.game = { ready, get foe() { return foe; }, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
     step(hero, Math.min(raw, 1 / 20));

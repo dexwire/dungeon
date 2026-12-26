@@ -79,7 +79,7 @@ function roughen(g, amt, f) {
 }
 
 export class World {
-  constructor(scene, renderer) {
+  constructor(scene, renderer, low = false) {
     this.uniforms = { time: { value: 0 }, flash: { value: 0 }, flashDir: { value: new THREE.Vector3(-0.3, 0.4, -0.8).normalize() }, env: { value: 0 } };
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.uniforms, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(90, 48, 24), skyMat); this.sky.renderOrder = -1;
@@ -102,7 +102,7 @@ export class World {
     // broken colonnade
     const rnd = (i, k) => { const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return s - Math.floor(s); };
     const mat = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
-    this.solids = [];
+    this.solids = []; this.stone = mat;
     for (let i = 0; i < 18; i++) {
       const a = i / 18 * Math.PI * 2 + 0.17, R = i % 2 ? 15 : 11, tall = 1.4 + rnd(i, 1) * 6;
       const prof = [[0, 0], [0.95, 0], [0.95, 0.35], [0.78, 0.45], [0.70, 0.6]];
@@ -141,8 +141,8 @@ export class World {
     const L = (c, i, p) => { const l = new THREE.DirectionalLight(c, i); l.userData.off = new THREE.Vector3(...p); scene.add(l, l.target); return l; };
     this.lights = [L(0xffeedd, 2.0, [-2.2, 6, 6]), L(0x4aa4ff, 1.9, [-6, 4, -4.5]), L(0xff9468, 1.7, [6, 3, -4])];
     this.fill = new THREE.DirectionalLight(0xffe9d6, 0.95); scene.add(this.fill, this.fill.target);      // rides with the camera so his back is never a silhouette
-    const k = this.lights[0]; k.castShadow = true; k.shadow.mapSize.set(2048, 2048); k.shadow.bias = -0.0004; k.shadow.normalBias = 0.018; k.shadow.radius = 4;
-    Object.assign(k.shadow.camera, { left: -2.6, right: 2.6, top: 3, bottom: -2.4, near: 0.5, far: 18 });
+    const k = this.lights[0]; k.castShadow = true; k.shadow.mapSize.setScalar(low ? 2048 : 4096); k.shadow.bias = -0.0004; k.shadow.normalBias = 0.018; k.shadow.radius = 4;
+    Object.assign(k.shadow.camera, { left: -5.2, right: 5.2, top: 5.4, bottom: -5, near: 0.5, far: 22 });
     scene.add(new THREE.HemisphereLight(0x5a7da0, 0x4a2f38, 0.55));
     this.next = 2.5; this.strike = null;
   }
@@ -151,7 +151,7 @@ export class World {
   update(t, dt, hero, bolts, camera) {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
     this.uniforms.time.value = t; this.centre.value.copy(hero);
-    for (const l of this.lights) { l.position.copy(hero).add(l.userData.off); l.target.position.copy(hero); l.target.position.y += 1.1; }
+    for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
     if (t > this.next) {
       const a = Math.random() * 6.283, p = new THREE.Vector3(Math.cos(a) * 52, 0, Math.sin(a) * 52);
       this.strike = { t, p, seed: Math.random() * 1e3, life: 0.45 + Math.random() * 0.3 }; this.uniforms.flashDir.value.copy(p).setY(20).normalize(); this.next = t + 2 + Math.random() * 5;
