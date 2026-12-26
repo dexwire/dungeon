@@ -28,8 +28,13 @@ const home = (time, far) => [time, (o, k, g) => {
 const statue = (kind) => (g) => g.guards?.list.filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0], boss = (g) => g.foe;
 
 const LEVELS = {
+  crypt: { name: 'The Crypt', shots: [
+    move(4.4, [0.6, 2.2, -200], [0.6, 3.6, -178], [0, 4.5, -170], [0, 5, -140]),
+    [...move(3.0, [6.5, 1.5, -146.5], [4.2, 2.0, -147.5], [-1.5, 4.4, -131]), (g) => !!g.half],      // the stone lion in his den
+    home(2.2, 2.2),
+  ] },
   yard: { name: 'The Graveyard Court', shots: [
-    move(3.8, [-9.5, 1.3, -70], [-7.5, 5.2, -52], [2, 11, -18.6], [0, 17, -18.6]),
+    move(4.4, [-2.5, 2.2, -80], [-7, 5.2, -57], [0, 15, -20], [0, 17, -18.6]),
     round(2.6, statue('lion'), [0.75, 0.35], [3.6, 3.0], [0.7, 1.0], 0.9),
     home(2.2, 2.2),
   ] },
