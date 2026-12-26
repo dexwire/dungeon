@@ -11,7 +11,7 @@ const KINDS = {
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const STEPS = 5, NEAR = 7;                                              // volume steps; metres from the camera before sounds start to fade
-const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit' };
+const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit', glass: 'glassHit' };
 const OWL_STEP = 0.03, FOE_STEP = 0.02, DOWNBEAT = 0.12;                // where in each loop a foot lands and a wing starts down
 const turn = (x) => ((x % 1) + 1) % 1;
 /** Whether a looping clock went past `at` or half a turn after it (or only `at`, with n = 1). */
@@ -88,10 +88,10 @@ export class Audio {
 
   // ---------------------------------------------------------------- listening to the game
   /** Call once a frame, after everything has moved. */
-  follow(hero, foe, fx, world, camera, guards = []) {
+  follow(hero, foe, fx, world, camera, guards = [], ghost = null) {
     if (!this.ac) return;
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) this._enemy(g, KINDS[g.kind]); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe, guards);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) this._enemy(g, KINDS[g.kind]); if (ghost) this._ghost(ghost); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? ghost, guards);
   }
 
   _owl(h) {
@@ -136,6 +136,22 @@ export class Audio {
     if (hp < w.hp) say('chip', { gap: 0.08 });
     for (const shot of f.shots ?? []) if (this._new(shot)) this.play('spit', shot.p);
     Object.assign(w, { state: s, st: f.st, done: f.done, walk, fly, hp });
+  }
+
+  /** The stained glass ghost: a hollow breath, and thick old panes that knock and crack. */
+  _ghost(g) {
+    const w = this.glass ??= {}, p = g.position, s = g.state, at = (t) => s === w.state && w.st < t && g.st >= t;
+    if (s === 'rise') { if (at(0.7) || s !== w.state) this.play('glassStir', g.target.pos, { gain: 1.6, wet: 0.8, gap: 5 }); if (at(3.7)) this.play('ghostWail', p, { gain: 1.5, wet: 0.9 }); }
+    else if (s !== w.state || g.st < w.st) {
+      if (s === 'aim' || s === 'rose') this.play('ghostWail', p, { gain: 0.8, rate: s === 'aim' ? 1.2 : 0.85, wet: 0.7 }); else if (s === 'volley') this.play('glassStir', p, { rate: 1.5, wet: 0.6 }); else if (s === 'lance') this.play('swipe', p, { gain: 1.8, rate: 0.6, wet: 0.5 });
+      else if (s === 'hit') { this.play('glassHit', p, { gain: 1.5, rate: 0.75, wet: 0.5 }); this.play('ghostWail', p, { gain: 0.6, rate: 1.35, wet: 0.6 }); } else if (s === 'dead') this.play('ghostWail', p, { gain: 1.4, rate: 0.7, wet: 0.9 });
+    }
+    if (s === 'slash' && g.done && !w.done) this.play('swipe', p, { gain: 1.5, rate: 0.75, wet: 0.45 });
+    if (s === 'dead' && g.done && !w.done) this.play('glassBreak', p, { wet: 0.8 });
+    if (g.target.hp < (w.hp ?? 0) && s !== 'dead') this.play('glassHit', p, { gap: 0.08 });
+    for (const d of g.shots) if (d.free && this._new(d)) this.play('swipe', d.p, { gain: 0.6, rate: 1.5 });
+    for (const b of g.blooms) if (b.fell && this._new(b)) this.play('smash', b.p, { gain: 0.45, rate: 1.25, wet: 0.7 });
+    Object.assign(w, { state: s, st: g.st, done: g.done, hp: g.target.hp });
   }
 
   /** A quiet organ while exploring, running pipes and drums in any fight, and the full organ for the boss. */

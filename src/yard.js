@@ -13,6 +13,7 @@ const MOON = new THREE.Vector3(-0.45, 0.62, -0.64).normalize();
 const EARTH = [0.13, 0.12, 0.13], BARK = [0.17, 0.13, 0.13], GRASS = [0.13, 0.20, 0.15], SLATE = [0.13, 0.14, 0.20];
 
 const LIGHT = /* glsl */`
+  uniform float rose;
   float notch(float u,float h){ return h+1.1*step(.5,fract(u/1.8)); }
   vec3 moon(vec3 p){
     float side=p.z<-84.?-13.:-27.; vec3 q=p+moonDir*max(0.,(side-p.x)/moonDir.x), g=p+moonDir*max(0.,(-85.2-p.z)/moonDir.z);
@@ -25,12 +26,12 @@ const LIGHT = /* glsl */`
     return vec3(1.,.47,.15)*warm+vec3(.55,.22,1.)*lamp(p,n,vec3(0.,4.6,-50.),13.);
   }
   // the rose window throws its colours down into the court
-  vec3 rose(vec3 p){ vec2 q=vec2(p.x,p.y-18.6-p.z-21.)/12.8+.5; return any(greaterThan(abs(q-.5),vec2(.5)))?vec3(0.):textureLod(panes,vec2(.5+q.x*.5,.25+q.y*.75),2.5).rgb; }
+  vec3 roseLight(vec3 p){ vec2 q=vec2(p.x,p.y-18.6-p.z-21.)/12.8+.5; return any(greaterThan(abs(q-.5),vec2(.5)))?vec3(0.):textureLod(panes,vec2(.5+q.x*.5,.25+q.y*.75),2.5).rgb*rose; }
   vec3 night(vec3 p, vec3 n){
     vec3 c=mix(vec3(.105,.095,.150),vec3(.185,.255,.400),n.y*.5+.5); c+=vec3(.10,.05,.10)*exp(-max(0.,p.y)*.2)+vec3(.05,.07,.13)*max(0.,-n.z);
     return c*(1.+flash*2.)+flash*vec3(.10,.20,.36)*(.5+.5*n.y);
   }`;
-const SHADE = 'vec3 lit=night(wp,N)+lamps(wp,N); float facing=dot(N,moonDir); if(facing>0.) lit+=moon(wp)*facing*1.25; lit+=rose(wp)*max(0.,dot(N,vec3(0.,.707,.707)))*2.6;';
+const SHADE = 'vec3 lit=night(wp,N)+lamps(wp,N); float facing=dot(N,moonDir); if(facing>0.) lit+=moon(wp)*facing*1.25; lit+=roseLight(wp)*max(0.,dot(N,vec3(0.,.707,.707)))*2.6;';
 const PAVED = 'float dirt=n2(wp.xz*.6)*.9+n2(wp.xz*2.3)*.4, edge=min(abs(wp.x)-3.3,length(wp.xz-vec2(0.,-50.))-8.2); edge=min(edge,-26.5-wp.z<0.?abs(wp.x)-9.:9.); float paved=smoothstep(.5,-.2,edge+(dirt-.65)*1.9); N=normalize(mix(vec3(0.,1.,0.),N,.25+.75*paved));';
 const FLOOR = /* glsl */`
   float blade=n2(wp.xz*vec2(17.,23.)), green=smoothstep(.45,.75,n2(wp.xz*.23+7.)); vec3 soil=mix(vec3(.060,.050,.055),vec3(.050,.085,.055),green)*(.55+.9*blade); vec3 base=mix(soil,diffuseColor.rgb*(.8+.35*n2(wp.xz*.5)),paved);
@@ -38,7 +39,7 @@ const FLOOR = /* glsl */`
   reflectedLight.indirectDiffuse+=base*lit*1.2*grime;
   // standing water: the rose window, the sky and the lamps upside down
   vec3 V=normalize(wp-cameraPosition), R=reflect(V,normalize(mix(vec3(0.,1.,0.),N,.05*(1.-wet)+.015))); R.y=max(R.y,.02); float fres=.05+.8*pow(1.-max(0.,-V.y),4.); vec3 refl=vec3(.05,.085,.13)*(1.+flash*6.);
-  if(R.z>.05){ vec3 q=wp+R*((-18.6-wp.z)/R.z); vec2 g=vec2(q.x,q.y-21.)/12.8+.5; if(all(lessThan(abs(g-.5),vec2(.5)))) refl+=textureLod(panes,vec2(.5+g.x*.5,.25+g.y*.75),2.).rgb*2.4; else if(abs(q.x)<27.&&q.y<38.) refl*=.4; }
+  if(R.z>.05){ vec3 q=wp+R*((-18.6-wp.z)/R.z); vec2 g=vec2(q.x,q.y-21.)/12.8+.5; if(all(lessThan(abs(g-.5),vec2(.5)))) refl+=textureLod(panes,vec2(.5+g.x*.5,.25+g.y*.75),2.).rgb*2.4*rose; else if(abs(q.x)<27.&&q.y<38.) refl*=.4; }
   float lz=clamp(floor((wp.z+R.z*5.+102.)/12.+.5),0.,6.)*12.-102.; for(int i=0;i<2;i++){ vec3 d=normalize(vec3(i==0?-5.2:5.2,3.1,lz)-wp); refl+=vec3(2.6,1.15,.34)*pow(max(0.,dot(R,d)),220.); }
   refl+=vec3(1.1,.45,2.2)*pow(max(0.,dot(R,normalize(vec3(0.,4.8,-50.)-wp))),90.);
   reflectedLight.directDiffuse+=refl*fres*(wet*.9+.10*paved);`;
@@ -51,7 +52,7 @@ export class Yard {
     this._walls(k); this._front(k); this._court(k); this._graves(k); for (const m of k.build(wall(cut))) this.group.add(m);
     const g = new THREE.PlaneGeometry(60, 97).rotateX(-Math.PI / 2).translate(0, 0, -65.5), p = g.attributes.position; for (let i = 0; i < p.count; i++) g.attributes.uv.setXY(i, p.getX(i) / 6, -p.getZ(i) / 6);
     const floor = new THREE.Mesh(g, litStone(this.shared, flags, { key: 'yard', light: LIGHT, shade: PAVED + SHADE, ground: FLOOR })); floor.material.color.setRGB(2.2, 2.2, 2.4); floor.receiveShadow = true;
-    const S = Y.lane - 0.12; this.group.add(floor, glassMesh(this.panes, this.shared), flameMesh(this.flames, this.shared, this.px), ...bannerMesh([-96, -90].flatMap((z) => [[-S, z, -1, 9.2], [S, z, 1, 9.2]]), wall), this._mist(), beamMesh([-4, -1.4, 1.4, 4].map((x, i) => ({ a: v3(x - 1.6, 21, -19), b: v3(x + 1.6, 22, -19), dir: v3(0, 0.707, 0.707), len: 27, c: i % 2 ? [0.34, 0.20, 0.62] : [0.20, 0.26, 0.66] })), this.shared));
+    const S = Y.lane - 0.12; this.group.add(floor, glassMesh(this.panes, this.shared, this.shared.rose), flameMesh(this.flames, this.shared, this.px), ...bannerMesh([-96, -90].flatMap((z) => [[-S, z, -1, 9.2], [S, z, 1, 9.2]]), wall), this._mist(), beamMesh([-4, -1.4, 1.4, 4].map((x, i) => ({ a: v3(x - 1.6, 21, -19), b: v3(x + 1.6, 22, -19), dir: v3(0, 0.707, 0.707), len: 27, c: i % 2 ? [0.34, 0.20, 0.62] : [0.20, 0.26, 0.66] })), this.shared, this.shared.rose));
     this.group.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this._collide();
   }
 

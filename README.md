@@ -35,9 +35,9 @@ Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radiu
 
 ## The two levels
 
-Both are built by code when the game starts; there are no model files for them. The game begins in the yard: a walled lane from the castle gate, then a graveyard court about 60 m long, up to the front of the cathedral. Once the yard's twelve guardians are beaten the doors swing open, and they shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.
+Both are built by code when the game starts; there are no model files for them. The game begins in the yard: a walled lane from the castle gate, then a graveyard court about 60 m long, up to the front of the cathedral. Once the yard's twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors swing open, and they shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.
 
-The cathedral is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits. Add `?level=cathedral` to the address to start there.
+The cathedral is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits. Add `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
 
 | File | Does |
 |---|---|
@@ -65,6 +65,19 @@ Twelve statues stand in the yard in three groups of four, some small and some mi
 The big gargoyle cannot be hurt or woken until all eight in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+
+## The stained glass ghost
+
+The yard's half-boss: a floating knight of coloured panes. When the twelve guardians are down and the owl is in the court, the camera turns to the great window and he steps out of it, leaving it dark. Any jump or attack button cuts his entrance short. If the owl falls he waits before the doors, whole again, and the entrance is not repeated. He follows the owl into the air.
+
+| His move | Answer |
+|---|---|
+| Sword cuts, up to three in a row | Dash, or step back |
+| Charge with the sword, along the line of light on the ground | Dash sideways once the line stops turning |
+| Six splinters of glass, one after another | Dash, or keep moving |
+| A rose of light under the owl, then a shaft from the sky | Leave the circle; flying up does not help |
+
+Below half health he throws more splinters, calls three roses instead of one, and recovers faster. When he breaks, his colours go back to the window. He is built by code when the game starts, so there is no model file; his numbers are in `GHOST` in `src/ghost.js`.
 
 ## The gargoyle
 
