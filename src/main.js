@@ -119,8 +119,8 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 // How far the owl can stray before the camera comes along, in metres from its usual distance: to either side, away from it, toward it, up and down.
 // Within that it only drifts back over him at `ease` a second, beyond it follows at `pull`, and `most` times that far is as far as he ever gets.
 const LEASH = { side: 1.15, away: 1.1, near: 0.6, up: 0.8, down: 0.45, ease: 0.7, pull: 6, most: 2.1 };
-// The target camera turns after the enemy like a weight on a spring: how stiff it is, how small a drift it lets go, its top speed, and how much of the view (0..1) the enemy may use before the camera looks after it whatever else it is doing.
-const LOCK = { stiff: 7, slack: 0.05, top: 4.5, view: 0.7 };
+// The target camera turns after the enemy like a weight on a spring: how stiff it is, how small a drift it lets go, its top speed, and how much of the view (0..1) the enemy may use before the camera looks after it whatever else it is doing; `low` is that for the lower half, which the ability display covers.
+const LOCK = { stiff: 7, slack: 0.05, top: 4.5, view: 0.7, low: 0.28 };
 
 const diving = (h) => h.swoop?.let && !h.swoop.hit && h.vy < 0;            // the slam is too fast for any slack
 
@@ -155,7 +155,7 @@ function glance(target, p, dt) {
   if (target) {
     camera.updateMatrixWorld(); const angles = (x, y, z) => { seen.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); return [Math.atan2(seen.x, -seen.z), Math.atan2(seen.y, Math.hypot(seen.x, seen.z))]; };
     const at = angles(target.pos.x, target.pos.y, target.pos.z), owl = angles(p.x, p.y + 1, p.z);
-    ['x', 'y'].forEach((k, i) => { const lim = (i ? half : wide), over = Math.sign(at[i]) * Math.max(0, Math.abs(at[i]) - lim * LOCK.view); goal[k] = THREE.MathUtils.clamp(over, Math.min(0, owl[i] - lim * 0.8), Math.max(0, owl[i] + lim * 0.8)); });
+    ['x', 'y'].forEach((k, i) => { const lim = (i ? half : wide), over = Math.sign(at[i]) * Math.max(0, Math.abs(at[i]) - lim * (i && at[i] < 0 ? LOCK.low : LOCK.view)); goal[k] = THREE.MathUtils.clamp(over, Math.min(0, owl[i] - lim * 0.8), Math.max(0, owl[i] + lim * 0.8)); });
   }
   for (const k of ['x', 'y']) glancing[k] += (goal[k] - glancing[k]) * (1 - Math.exp(-9 * dt));
   if (Math.abs(glancing.x) + Math.abs(glancing.y) > 1e-4) { camera.rotateOnWorldAxis(camera.up, -glancing.x); camera.rotateX(glancing.y); }
@@ -178,7 +178,7 @@ function updateCamera(dt, hero, t) {
   cam.idleLook = lk.x || lk.y ? 0 : cam.idleLook + dt;
   if (input.pressed('recenter')) cam.re = 0.5;
   const f = foe?.awake && !cam.portrait ? foe.position : null;
-  follow(hero, dt); const at = cam.at; let far = 0;
+  follow(hero, dt); const at = cam.at; let far = 0, steep = 0, over = 0;
   if (aimed) {
     const dx = aimed.pos.x - at.x, dz = aimed.pos.z - at.z, d = Math.hypot(dx, dz), off = Math.asin(Math.min(0.9, 1.07 / Math.max(d + cam.dist, 1)));
     const goal = Math.atan2(dx, dz) + off * 1.2, e = wrap(goal - cam.yaw), same = cam.on === aimed, near = THREE.MathUtils.smoothstep(d, 0.7, 2.3);      // straight above or below there is no direction to face
@@ -187,22 +187,27 @@ function updateCamera(dt, hero, t) {
     const pull = Math.sign(e) * Math.max(0, Math.abs(e) - LOCK.slack), pace = cam.lead + pull * LOCK.stiff * near;
     cam.spin += (THREE.MathUtils.clamp(pace, -LOCK.top, LOCK.top) - cam.spin) * (1 - Math.exp(-14 * dt)); cam.yaw = wrap(cam.yaw + cam.spin * dt);
     const rise = aimed.pos.y - at.y - 1.2; far = 0.55 * THREE.MathUtils.smoothstep(rise / (d + cam.dist), 0.2, 0.8);      // stands back to fit in one that is high up
-    cam.pitch += (THREE.MathUtils.clamp(0.20 - 0.75 * Math.atan2(rise, Math.max(d, 2.5)), -0.3, 0.95) - cam.pitch) * (1 - Math.exp(-4 * dt)); cam.re = 0;
+    over = THREE.MathUtils.clamp(0.4 - Math.atan2(rise, Math.max(d, 1)), 0, 1.05); const under = THREE.MathUtils.smoothstep(-rise, 1.5, 4.5); steep = under * THREE.MathUtils.smoothstep(-rise / Math.max(d, 0.1), 0.6, 1.8);      // flying above it: the camera looks down past the owl, who moves further aside
+    cam.pitch += (THREE.MathUtils.clamp(0.20 - (0.75 + 0.2 * under) * Math.atan2(rise, Math.max(d, 2.5 - 1.7 * under)), -0.3, 1.32) - cam.pitch) * (1 - Math.exp(-4 * dt)); cam.re = 0;
   } else if (cam.re > 0) { cam.re -= dt; cam.yaw = wrap(cam.yaw + wrap((f ? Math.atan2(f.x - p.x, f.z - p.z) : hero.heading) - cam.yaw) * (1 - Math.exp(-9 * dt))); cam.pitch += (0.16 - cam.pitch) * (1 - Math.exp(-9 * dt)); }
   else if (moving && cam.idleLook > 1.2 && !cam.portrait) {     // drift in behind when the look stick is at rest
     const d = wrap(hero.heading - cam.yaw), over = Math.sign(d) * Math.max(0, Math.abs(d) - 0.3); if (Math.abs(d) < 2.4) cam.yaw = wrap(cam.yaw + over * (1 - Math.exp(-0.6 * dt)));
   }
-  if (!aimed) cam.on = null; cam.far = (cam.far ?? 0) + (far - (cam.far ?? 0)) * (1 - Math.exp(-3 * dt)); const dist = cam.dist * (1 + cam.far);
+  if (!aimed) cam.on = null; cam.steep = (cam.steep ?? 0) + (steep - (cam.steep ?? 0)) * (1 - Math.exp(-4 * dt)); cam.far = (cam.far ?? 0) + (far - (cam.far ?? 0)) * (1 - Math.exp(-3 * dt)); const dist = cam.dist * (1 + cam.far);
   const slow = cam.blend > 0.02 && cam.blend < 0.98;
   cam.blend += (cam.portrait - cam.blend) * (1 - Math.exp(-3.2 * dt));
   // orbit; on a target he stands further to one side, so he does not hide it
   cam.lean = (cam.lean ?? 0) + ((aimed ? 1 : 0) - (cam.lean ?? 0)) * (1 - Math.exp(-5 * dt));
-  const cp = Math.cos(cam.pitch), side = (0.32 + 0.75 * cam.lean) * Math.min(1, cam.dist / 4);
+  const pitch = cam.pitch + Math.max(0, over - cam.pitch) * (cam.tuck ?? 0), cp = Math.cos(pitch), side = (0.32 + 0.75 * cam.lean + 1.3 * cam.steep) * Math.min(1, cam.dist / 4);
   fwd.set(Math.sin(cam.yaw), 0, Math.cos(cam.yaw));
   const chest = lookFrom.set(p.x, p.y + 1.3, p.z);
   tmp.set(at.x - fwd.z * side, at.y + 1.52, at.z + fwd.x * side);
   const open = world.solids.sight(chest, tmp, 0.25, true); if (open < 1) tmp.lerpVectors(chest, tmp, open);      // never on the far side of a wall from him
-  want.set(tmp.x - fwd.x * cp * dist, tmp.y + Math.sin(cam.pitch) * dist, tmp.z - fwd.z * cp * dist);
+  if (aimed) tmp.lerp(chest, 1 - THREE.MathUtils.smoothstep(cam.clear ?? 1, 0.15, 0.6));      // close up there is no room for slack
+  // a wall right behind: go up and look down over him instead of pressing against his back
+  const flat = Math.cos(cam.pitch) * dist, room = aimed ? world.solids.sight(chest, front.set(chest.x - fwd.x * flat, chest.y + Math.sin(cam.pitch) * dist, chest.z - fwd.z * flat), 0.25, true) : 1;
+  cam.tight = room < 0.45 || (cam.tight && room < 0.65); cam.tuck = (cam.tuck ?? 0) + ((cam.tight ? 1 : 0) - (cam.tuck ?? 0)) * (1 - Math.exp(-6 * dt));
+  want.set(tmp.x - fwd.x * cp * dist, tmp.y + Math.sin(pitch) * dist, tmp.z - fwd.z * cp * dist);
   if (want.y < 0.18) want.y = 0.18;
   // portrait: the framing of the concept painting, still orbitable
   if (cam.portrait) { cam.pYaw = (cam.pYaw ?? 0) - lk.x; cam.pPitch = THREE.MathUtils.clamp((cam.pPitch ?? 0) + lk.y, -0.35, 0.9); cam.pDist = THREE.MathUtils.clamp((cam.pDist ?? 1) * (1 + input.zoom), 0.35, 2.2); }
