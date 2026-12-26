@@ -42,11 +42,12 @@ export class Solids extends Array {
     return p.y > this.ceiling(p.x, p.z);
   }
 
-  /** How far a line of sight gets from a to b, 0..1, keeping `pad` away from surfaces. */
-  sight(a, b, pad = 0.25) {
+  /** How far a line of sight gets from a to b, 0..1, keeping `pad` away from surfaces. through: enemies do not block it. */
+  sight(a, b, pad = 0.25, through = false) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; let best = 1;
     const L = dx * dx + dz * dz;
-    if (L > 1e-6) for (const [x, z, r, top = TOP] of this) {
+    if (L > 1e-6) for (const solid of this) {
+      if (through && solid.alive) continue; const [x, z, r, top = TOP] = solid;
       const R = r - BODY + pad, ox = a.x - x, oz = a.z - z, k = ox * dx + oz * dz, c = ox * ox + oz * oz - R * R; if (c <= 0 || k >= 0) continue;
       const q = k * k - L * c; if (q <= 0) continue; const t = (-k - Math.sqrt(q)) / L; if (t < best && a.y + dy * t < top) best = t;
     }
