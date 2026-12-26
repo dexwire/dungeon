@@ -243,7 +243,10 @@ export class Gargoyle {
       const rate = n === 'Walk' ? this.speed / (WALK_SPEED * FOE.scale) : n === 'Fly' ? (this.vel.y > 1.5 ? 1.35 : 1) : 1; if (this.w[n] > 0) this.clock[n] += dt * rate;
     }
     for (const n in this.w) { const a = this.act[n], d = this.dur[n]; a.enabled = true; a.setEffectiveWeight(this.w[n] / sum); a.time = LOOPS.has(n) ? this.clock[n] % d : Math.min(this.clock[n], d - 1e-4); }
-    this.mixer.update(0); this.root.updateMatrixWorld(true);
+    // the mixer skips bones whose value did not change, so last frame's look has to be undone by hand
+    for (const n in this.posed) this.bones[n].quaternion.copy(this.posed[n]);
+    this.mixer.update(0); this.posed ??= { neck: new THREE.Quaternion(), head: new THREE.Quaternion() }; for (const n in this.posed) this.posed[n].copy(this.bones[n].quaternion);
+    this.root.updateMatrixWorld(true);
     // his eyes stay on the owl
     const watch = this.awake && !['wake', 'dive', 'hit', 'fall'].includes(this.state) && !hero.down; this.look = damp(this.look, watch ? 1 : 0, 5, dt);
     if (this.look > 0.02) {
