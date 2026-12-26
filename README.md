@@ -33,29 +33,36 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
 Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
-## The cathedral
+## The two levels
 
-The map is built by code when the game starts; there is no model file. It is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
+Both are built by code when the game starts; there are no model files for them. The game begins in the yard: a walled lane from the castle gate, then a graveyard court about 60 m long, up to the front of the cathedral. Once the yard's twelve guardians are beaten the doors swing open, and they shut behind the owl. If the owl falls, it starts again at the beginning of the level it is in.
+
+The cathedral is about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits. Add `?level=cathedral` to the address to start there.
 
 | File | Does |
 |---|---|
-| `src/cathedral.js` | Layout (`PLAN`), stonework, lighting shader, candles, banners and wall collision |
-| `src/glass.js` | Paints the stained glass and banners |
+| `src/yard.js` | The first level: layout (`YARD`), graves, trees, the cathedral's front, its lighting and collision |
+| `src/cathedral.js` | The second level: layout (`PLAN`), lighting and collision |
+| `src/doors.js` | The doors between them |
+| `src/masonry.js` | Walls, arches, columns and vaults both are put together from |
+| `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
 | `src/solids.js` | What stops the owl, enemies, missiles and the camera |
 | `src/world.js` | Sky, storm, character lights, and the enemy starting spots in `spawns` |
 
-The building casts no real shadows. Its shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
+Neither level casts real shadows. The shader works out candlelight, moonlight through the windows and floor reflections from position alone, which keeps it cheap to draw.
 
-## The small enemies
+## The smaller enemies
 
-Eight statues line the nave in two groups, each with two jade guardian lions and two small gargoyles. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
+Twelve statues stand in the yard in three groups of four, some small and some middle-sized. Eight small ones line the nave in two groups. A group wakes when the owl comes close or hits one of them, and at most two attack at the same time.
 
 | Enemy | Health | What it does |
 | --- | --- | --- |
 | Guardian lion | 6 | Stays on the ground. Gallops in, circles, bites (8), and pounces from up to 7 m (11): dash aside or fly |
 | Small gargoyle | 5 | Swipes on the ground (7) and dives from the air (9) |
+| Middle-sized lion | 14 | As the small one, with more reach: bite 12, pounce 15 from up to 8 m |
+| Middle-sized gargoyle | 12 | Swipes (10), dives (13), and spits green fire from the air (9) |
 
-The big gargoyle cannot be hurt or woken until all eight are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, they all do. Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+The big gargoyle cannot be hurt or woken until all eight in the cathedral are down. If the owl falls, the ones already beaten stay beaten. Once the big one has been beaten and returns to his plinth, so do those eight. Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 
 ## The gargoyle
 
