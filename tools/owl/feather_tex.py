@@ -28,12 +28,12 @@ def tile(name, w, h):
         # overlapping tapered strands
         rs = np.random.RandomState(seed)
         H = np.zeros((h, w)); A = np.zeros((h, w)); C = np.zeros((h, w))
-        n = {'down': 150, 'fuzz': 90, 'bristle': 34}[name]
+        n = {'down': 80, 'fuzz': 46, 'bristle': 24}[name]
         for i in range(n):
             x0 = rs.uniform(-.75, .75); fan = {'down': .5, 'fuzz': .22, 'bristle': .3}[name]
             x1 = x0 * (1 + fan * .4) + rs.normal(0, fan * .35)
             L = rs.uniform(.55, .99) * (1 - .25 * abs(x0))
-            r = {'down': .05, 'fuzz': .055, 'bristle': .05}[name] * rs.uniform(.6, 1.2)
+            r = {'down': .08, 'fuzz': .09, 'bristle': .07}[name] * rs.uniform(.6, 1.2)
             u = np.clip(t / L, 0, 1)
             cx = x0 + (x1 - x0) * u ** 1.4 + .03 * np.sin(u * 5 + i)
             rr = r * (1 - u ** 1.8) * (t < L) + 1e-6
@@ -62,10 +62,10 @@ def tile(name, w, h):
     raw = np.maximum(.030 * (1 - t * .75), .008)
     shaft = np.clip(1 - (s / raw) ** 2, 0, 1) ** .5 * (t < .97)
     A = np.maximum(A, (shaft > 0) * (t < .93))
-    H = 5 * np.sqrt(np.clip(1 - np.clip(np.abs(q), 0, 1) ** 2.2, 0, 1)) + 1.6 * clump + .55 * mid + .33 * fine + 7 * shaft - 5 * smooth(.3, .62, split) * smooth(.2, .9, np.abs(q))
-    C = .74 + .12 * clump + .07 * mid + .045 * fine - .22 * smooth(.3, .65, split) * smooth(.2, .9, np.abs(q))
-    C *= .80 + .2 * smooth(0, .5, t)
-    C += .16 * smooth(.75, 1, np.abs(q)) * smooth(.4, .9, t)          # pale worn rim
+    H = 5 * np.sqrt(np.clip(1 - np.clip(np.abs(q), 0, 1) ** 2.2, 0, 1)) + 1.5 * clump + .18 * mid + .07 * fine + 7 * shaft - 5 * smooth(.3, .62, split) * smooth(.2, .9, np.abs(q))
+    C = .72 + .10 * clump + .028 * mid + .012 * fine - .22 * smooth(.3, .65, split) * smooth(.2, .9, np.abs(q))
+    C *= .62 + .38 * smooth(0, .65, t)          # painted root-to-tip gradient
+    C += .20 * smooth(.62, 1, np.abs(q)) * smooth(.4, .9, t)          # pale worn rim
     if name == 'flight':
         C *= 1 - .22 * smooth(.1, .5, np.sin(t * 40 + 2.2 * a + noise(P(s * 2, t * 3))))   # barring
     C = np.where(shaft > .1, C * .55 + .42 * shaft, C)

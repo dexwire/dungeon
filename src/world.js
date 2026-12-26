@@ -48,7 +48,7 @@ function stoneTextures(size = 1024) {
       const d = Math.max(Math.abs(px - ox), Math.abs(py - oy)) * 0.88 + Math.hypot(px - ox, py - oy) * 0.12;
       if (d < a) { b = a; a = d; who = r(cx + i, cy + j, 3); } else if (d < b) b = d;
     }
-    const g = vn(u, v, 32, 3) * 0.5 + vn(u, v, 90, 4) * 0.3 + vn(u, v, 256, 5) * 0.2;
+    const g = vn(u, v, 20, 3) * 0.8 + vn(u, v, 64, 4) * 0.2;
     const e = Math.min(1, Math.max(0, (b - a - 0.015) / 0.07)), edge = e * e * (3 - 2 * e);
     const k = y * size + x; H[k] = edge * (0.8 + 0.25 * who) + g * 0.38; id[k] = who; grit[k] = g;
     const m = edge * (0.55 + 0.35 * who) * (0.55 + 0.75 * g) + 0.10, moss = Math.max(0, vn(u, v, 7, 6) - 0.52) * 1.6 * (1.2 - edge);
@@ -91,7 +91,7 @@ export class World {
 
     const stone = stoneTextures();
     const uvScale = (t, s) => { const c = t.clone(); c.repeat.set(s, s); c.needsUpdate = true; return c; };
-    const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 96), new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 22), normalMap: uvScale(stone.normalMap, 22), roughnessMap: uvScale(stone.roughnessMap, 22), normalScale: new THREE.Vector2(0.7, 0.7), envMapIntensity: 0.45, color: 0x6d6a78, transparent: true, fog: false }));
+    const ground = new THREE.Mesh(new THREE.CircleGeometry(70, 96), new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 22), normalMap: uvScale(stone.normalMap, 22), roughnessMap: uvScale(stone.roughnessMap, 22), normalScale: new THREE.Vector2(0.45, 0.45), envMapIntensity: 0.45, color: 0x6d6a78, transparent: true, fog: false }));
     // the floor dissolves into the sky's own haze instead of ending at a hard line
     ground.material.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 gp;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngp=position.xy;');
