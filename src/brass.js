@@ -20,12 +20,12 @@ export function forge(names) {
     out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [at, 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
     fill('mid', 3, Float32Array, (i) => { const b = of[Math.floor(i / 3)]; return b.sum.map((x) => x / b.n); }); fill('seed', 3, Float32Array, (i) => of[Math.floor(i / 3)].seed); list.push(out);
   };
-  return { put, metal, glass, merged: () => ({ names, metal: mergeGeometries(metal), glass: mergeGeometries(glass) }) };
+  return { put, metal, glass, merged: () => ({ names, metal: metal.length ? mergeGeometries(metal) : null, glass: mergeGeometries(glass) }) };
 }
 
 /** Hangs a forged body on its bones. */
 export function clad(scene, bones, model) {
-  const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: model.metalness ?? 0.9, roughness: model.roughness ?? 0.34, side: THREE.DoubleSide }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide });
+  const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: model.metalness ?? 0.9, roughness: model.roughness ?? 0.34, side: THREE.DoubleSide, ...(model.map && { map: model.map, alphaTest: 0.5 }) }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide });
   for (const [g, m] of [[model.metal, metal], [model.glass, glass]]) { const s = new THREE.SkinnedMesh(g, m); s.bind(skeleton, new THREE.Matrix4()); scene.add(s); }
 }
 
