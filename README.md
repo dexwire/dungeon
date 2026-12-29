@@ -258,7 +258,7 @@ The glasshouse has its own. They wake one group at a time, and their numbers are
 | In the glasshouse | Health | What it does |
 | --- | --- | --- |
 | Thorn stag | 11 | Sweeps its antlers (9), charges along a line it shows first (14), and throws thorns at an owl on the wing (6 each); all leave Bleeding. One that charges into a wall is stuck there for 2.6 seconds and takes half as much again. Fire does a third more |
-| Great thorn stag | 26 | The same, harder (13, 19 and 7), and rears up to bring thorns out of the ground round it (14) |
+| Great thorn stag | 22 | The same, harder (13, 17 and 7), and rears up to bring thorns out of the ground round it (14) |
 | Moth | 5 | Dives (8 and Poisoned). Any fire draws it: a burning patch, a burning enemy, a lit basket, or the shot being charged in the owl's hand. Fire does more, and one that burns sets light to those beside it |
 | Great moth | 15 | The same (13), and a gust from its wings that takes the owl out of the air |
 
