@@ -103,7 +103,18 @@ Lightning runs across the water. Where the storm is about to strike, a ring glow
 
 Add `?level=walk`, `?level=garth`, `?level=cistern` or `?level=mere` to start there.
 
-After the cloister comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
+After the cloister comes the Foundry, about 280 m of it, where the bells and the statues were cast.
+
+1. The Casting Hall: a long hall with a river of molten bronze down the middle, bridges over it, and the last bells that were made here still hanging from the cranes.
+2. The Moulding Floor: rows of moulds with something in them, the channels that fed them, and a great angel in its scaffold that was never finished.
+3. The Rivers of Bronze: a cavern with hardly any floor, only slabs and iron wheels that turn in the bronze, and ladles overhead that somebody still empties.
+4. The Great Furnace: a short porch, then a round floor in a ring of molten bronze before the mouth of the furnace. The Bellfounder works there, and turns round once the four enemies on the porch are beaten.
+
+The bronze burns: 7 and Burning, again and again for as long as the owl stands in it. Jump it, fly over, or make a way across: lightning sets a round of it hard for a few seconds, and it can be walked on until it glows and sinks. Some of the ladles tip when the owl comes near; a ring on the floor shows where it will fall 1.8 seconds before it does. The numbers are in `SCALD` in `src/foundry/bronze.js`.
+
+Add `?level=casting`, `?level=moulds`, `?level=rivers` or `?level=furnace` to start there.
+
+After the foundry comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
 
 1. The Rope Room: bell ropes that sway out of the owl's way, two galleries with steps up to them, and two lifts that balance each other.
 2. The Clockwork: great wheels that turn and carry whoever stands on them, a pendulum (12) and the tower's clock from behind.
@@ -135,6 +146,10 @@ Add `?level=scopes`, `?level=orrery`, `?level=charts` or `?level=dome` to start 
 | `src/cloister/rooms.js` | Its rooms: layout (`WALK`, `GARTH`, `CISTERN`, `MERE`), lighting and collision |
 | `src/cloister/kit.js` | Arcades, slabs, falling water, lanterns, lilies, reeds, and its own night sky |
 | `src/cloister/water.js` | The water, what is mirrored in it, and the lightning that runs across it. The light version leaves the mirror out |
+| `src/foundry/index.js` | The Foundry as a run: who stands where (`spawns`), names, scenes and sounds |
+| `src/foundry/rooms.js` | Its rooms: layout (`CASTING`, `MOULDS`, `RIVERS`, `FURNACE`), lighting and collision |
+| `src/foundry/kit.js` | Bells, ladles, wheels, moulds, anvils, spouts, and what every room of it has |
+| `src/foundry/bronze.js` | The molten bronze: how it runs, burns, sets when lightning strikes it, and falls from a ladle |
 | `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes and sounds |
 | `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
@@ -200,6 +215,14 @@ The cloister has its own. They wake one group at a time, and their numbers are i
 | Reflection | 8 | A glowing ring in the water until the owl comes near, then climbs out of it in his own shape. Strikes with its wings (9), spits (8), sinks, and once its ring stops under him shoots up 3 m high (11). Lightning does half as much again, fire 70% |
 | Large reflection | 19 | Strikes for 14, spits three times (9 each), and shoots up 4 m high (16) |
 
+The foundry has its own. They wake one group at a time, and their numbers are in `src/foundry/foes.js`.
+
+| In the foundry | Health | What it does |
+| --- | --- | --- |
+| Half-poured statue | 9 | Cuts with a sword (10), throws bronze (8), and runs across the floor as a wave (11), all of them burning. While it is soft, fire does a third of its damage. Lightning sets it hard for 8 seconds: it stands still for a moment, is half as fast, can neither throw nor run, and every blow does 60% more |
+| Large half-poured statue | 21 | Cuts for 15, throws three at a time (9 each), and its wave is wider (15) |
+| Living hammer | 8 | Brings its head down on the ring in front of it (11) and is stuck for a moment, when blows do 40% more. Throws itself at the owl (10), up to 4 m high |
+| Sledgehammer | 20 | A wider blow (17), and a throw that reaches higher (15) |
 The Bell Tower has its own. They wake by distance in all directions, so flying higher wakes the next group.
 
 | Enemy | Health | What it does |
@@ -295,6 +318,20 @@ The boss of the cloister, a marble bird who fights in the air and from the stump
 | Spears of water under the owl, below half health | 14 each | Leave the ring, or fly above 4 m |
 
 She is `src/cloister/heron.js`, with her numbers in `HERON`.
+
+## The Bellfounder
+
+The boss of the foundry, a giant in bronze with a bell for a helm. 100 health, and six plates of armour, shown as marks under his bar. While he wears any, only a third of a blow gets through, but every few blows break a plate off, lightning much sooner than fire. Without the last he reels for 2.6 seconds, then fights on unarmoured for 13. After that he walks to the furnace and casts himself six new plates, one at a time: 9 damage while he does it, or LB + RB, and they burst before they have set. If he finishes, they are red hot for 9 seconds and burn (5) whoever stands next to him, though lightning breaks them faster still. Below half health he is quicker, and there is more of everything. If the owl falls he is back in the middle, whole again.
+
+| Attack | Damage | How to avoid it |
+|---|---|---|
+| Swings the hammer round, then may follow with the next | 17 | Keep 6 m away, or stay behind him |
+| Brings it down on the ring in front of him, and a wave runs out over the floor | 24, wave 13 | Leave the ring and jump the wave. The hammer sticks for a moment |
+| Throws what is in his ladle, three splashes or five | 12 each, burning | Leave the rings |
+| Strikes the floor twice, and the ladles overhead tip, five or eight of them | 13 each, burning | Keep moving, out of the rings |
+| Charges with his shoulder | 20 | Step or dash aside. If he runs to the edge of the floor he is dazed |
+
+He is `src/foundry/founder.js`, with his numbers in `FOUNDER`.
 
 ## The Great Bell
 
