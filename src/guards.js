@@ -28,7 +28,7 @@ const MID = {
   lion: { ...LION, hp: 17, scale: 1.45, ledge: 0.6, plinth: 1.95, size: 0.8, wakeRange: 11, near: 2.1, body: 1.05, tall: 1.6, walk: 1.8, run: 5.4, poise: 4, dust: 0.75,
     swipe: { damage: 14, reach: 2.8, arc: 0.9, from: 2.9 }, pounce: { damage: 17, reach: 1.55, from: [3.4, 8], air: 0.62, high: 4.6 }, roar: { damage: 6, half: 0.48, speed: 15, far: 15, rest: 6 } },
 };
-const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive', 'slash', 'lance', 'volley', 'climb', 'drop', 'roar']);
+const G = 15, FIERCE = new Set(['swipe', 'pounce', 'aim', 'dive', 'slash', 'lance', 'volley', 'climb', 'drop', 'roar', 'well', 'erupt', 'chop', 'lunge']);
 
 const SPITTERS = 2;                                                     // how many more may spit fire from further off
 const ATTACKERS = 3;                                                    // how many may go for the owl at the same time
@@ -101,10 +101,11 @@ export class Guards {
   /** The spiders of a level need no model files, so they can hang there from the first frame. Give them to the constructor as `made`. */
   static hang(world, spots) { return spots.filter((s) => s.kind === 'spider').map((s) => new Spider(world, s.at, s.mid, s.lamp)); }
 
-  /** spots: [{ kind, mid, team, at: [x, z] }]. A team wakes together. face: the point their plinths are turned to. */
+  /** spots: [{ kind, mid, team, at: [x, z] }], and for a kind that is not from here also make(world, spot), which builds it. A team wakes together. face: the point their plinths are turned to. */
   constructor(world, models, spots, face, made = []) {
     this.quiet = 99; this.world = world; this.sealed = false;
-    this.list = spots.map(({ kind, mid, team, at }, i) => {
+    this.list = spots.map((spot, i) => {
+      const { kind, mid, team, at, make } = spot; if (make) { const g = make(world, spot); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; g.maySpit = () => this.list.filter((m) => m.state === 'spit').length < SPITTERS; return g; }
       if (kind === 'glass') return this._glass(at, team, i);
       if (kind === 'spider') { const g = made.shift(); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; g.maySpit = () => this.list.filter((m) => m.state === 'spit').length < SPITTERS; return g; }
       const L = kind === 'lion', src = models[kind], scene = clone(src.scene);

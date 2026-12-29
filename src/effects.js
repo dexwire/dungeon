@@ -10,6 +10,10 @@ export const KINDS = {
   both: { color: PURPLE, light: 0xa24bff, hot: [1.05, 0.32, 1.75], cool: [0.24, 0.01, 0.55], radius: 9, damage: 3 },
   bile: { color: [0.16, 1.5, 0.75], light: 0x46ffa8, hot: [0.16, 1.05, 0.50], cool: [0.01, 0.28, 0.18], radius: 4, damage: 0 },      // the gargoyle's; never hurts his own side
   glass: { color: [0.75, 0.55, 1.5], light: 0xb08cff, hot: [0.80, 0.55, 1.45], cool: [0.10, 0.06, 0.45], radius: 4, damage: 0 },      // the stained glass knight's
+  // in the library: ink, loose pages, and molten gold leaf
+  ink: { color: [0.24, 0.18, 1.15], light: 0x4a3cff, hot: [0.30, 0.22, 1.15], cool: [0.02, 0.01, 0.16], radius: 4, damage: 0 },
+  page: { color: [1.35, 1.05, 0.58], light: 0xffdf9a, hot: [1.30, 1.00, 0.55], cool: [0.30, 0.15, 0.05], radius: 4, damage: 0 },
+  gilt: { color: [2.0, 1.15, 0.22], light: 0xffb83c, hot: [2.0, 1.10, 0.22], cool: [0.70, 0.22, 0.02], radius: 4, damage: 0 },
 };
 const NOISE = `float h(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }

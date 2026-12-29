@@ -1,3 +1,5 @@
+import { LIBRARY } from './library/index.js';
+
 /**
  * The levels after the cathedral, a run of four at a time, in the order they are played. The first four are put together in world.js.
  *
@@ -14,4 +16,4 @@
  * people(world): async, makes who lives there: { crews: { key: Guards }, halves: { key: boss } }. A boss answers to what the ghost and the stone lion do.
  * ending: optional, for the last run: { stand: [x, z] where the owl waits, shots, stay: the words on the menu for staying there }. Without one the sun comes up over the cathedral.
  */
-export const RUNS = [];
+export const RUNS = [LIBRARY];
