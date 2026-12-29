@@ -8,10 +8,10 @@ const N = 256, { clamp, lerp, smoothstep } = THREE.MathUtils;
 /** layer, tiles per metre, metalness, roughness, how deep the relief is */
 const LIST = {
   plain: [0, 3, 0, 0.75, 0.35], steel: [1, 2.2, 0.90, 0.34, 0.45], engraved: [2, 3.4, 0.92, 0.32, 0.9], bronze: [3, 2.6, 0.90, 0.42, 0.75], marble: [4, 1.3, 0, 0.42, 0.55], cloth: [5, 5, 0, 0.92, 0.7], leather: [6, 5, 0, 0.62, 0.9], bark: [7, 2.4, 0, 0.90, 1.2], bone: [8, 3.4, 0, 0.55, 0.6],
-  script: [9, 3.0, 0, 0.90, 0.25], leaves: [10, 4.5, 0, 0.90, 0.9], feather: [11, 4.2, 0, 0.80, 0.8], fur: [12, 3.2, 0, 0.95, 1.0], wet: [13, 1.8, 0, 0.12, 0.7], crust: [14, 1.8, 0.35, 0.75, 1.2], petal: [15, 2.2, 0, 0.60, 0.6], tooled: [16, 2.2, 0, 0.55, 1.0], leaf: [17, 5, 0, 0.62, 0.7], frost: [18, 2.2, 0, 0.28, 0.7],
+  script: [9, 3.0, 0, 0.90, 0.25], leaves: [10, 4.5, 0, 0.90, 0.9], feather: [11, 4.2, 0, 0.80, 0.8], fur: [12, 3.2, 0, 0.95, 1.0], wet: [13, 1.8, 0, 0.12, 0.7], crust: [14, 1.8, 0.35, 0.75, 1.2], petal: [15, 2.2, 0, 0.60, 0.6], tooled: [16, 2.2, 0, 0.55, 1.0], leaf: [17, 5, 0, 0.62, 0.7], frost: [18, 2.2, 0, 0.28, 0.7], vane: [19, 1, 0, 0.62, 0.8], barbs: [19, 1, 0.05, 0.40, 0.7],
   gilt: [2, 4.2, 1.0, 0.30, 0.6], silver: [2, 3.0, 1.0, 0.20, 0.55], iron: [3, 3.2, 0.80, 0.58, 0.9], horn: [8, 4.5, 0, 0.35, 0.8], skin: [6, 7, 0, 0.55, 0.45], porcelain: [0, 2, 0, 0.12, 0.10], glass: [0, 2, 0, 0.10, 0.05],
 };
-export const MATERIALS = LIST, LAYERS = 19;
+export const MATERIALS = LIST, LAYERS = 20;
 /** A colour that knows what it is the colour of. more: other tiles, relief, roughness or metalness than usual. */
 export const as = (name, colour, more = null) => { if (!LIST[name]) throw new Error(`no finish ${name}`); const c = [...colour]; c.finish = name; c.more = more; return c; };
 export const finishOf = (colour, fallback = 'plain') => { const [layer, tiles, metal, rough, bump] = LIST[colour?.finish ?? fallback], m = colour?.more; return { layer, tiles: tiles * (m?.tiles ?? 1), metal: m?.metal ?? metal, rough: m?.rough ?? rough, bump: bump * (m?.bump ?? 1) }; };
@@ -26,8 +26,8 @@ function noise(fx, fy = fx, seed = 0) {
 }
 /** Distance to the nearest of n x n scattered points and to the edge between two of them, both repeating. */
 function cells(n, seed, squash = 1) {
-  const near = new Float32Array(N * N), edge = new Float32Array(N * N), id = new Float32Array(N * N), m = Math.round(n * squash); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-    const u = x / N * n, v = y / N * m, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9, w = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const I = (i + p + n) % n, J = (j + q + m) % m, dx = i + p + 0.15 + 0.7 * hash(I, J, seed) - u, dy = j + q + 0.15 + 0.7 * hash(I, J, seed + 1) - v, d = Math.sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; w = hash(I, J, seed + 2); } else if (d < b) b = d; } const k = y * N + x; near[k] = a; edge[k] = b - a; id[k] = w; } return { near, edge, id };
+  const near = new Float32Array(N * N), edge = new Float32Array(N * N), id = new Float32Array(N * N), m = Math.round(n * squash), px = new Float32Array(n * m), py = new Float32Array(n * m), pw = new Float32Array(n * m); for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const k = j * n + i; px[k] = 0.15 + 0.7 * hash(i, j, seed); py[k] = 0.15 + 0.7 * hash(i, j, seed + 1); pw[k] = hash(i, j, seed + 2); } for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N * n, v = y / N * m, i = Math.floor(u), j = Math.floor(v); let a = 9, b = 9, w = 0; for (let q = -1; q < 2; q++) for (let p = -1; p < 2; p++) { const o = ((j + q + m) % m) * n + (i + p + n) % n, dx = i + p + px[o] - u, dy = j + q + py[o] - v, d = Math.sqrt(dx * dx + dy * dy); if (d < a) { b = a; a = d; w = pw[o]; } else if (d < b) b = d; } const k = y * N + x; near[k] = a; edge[k] = b - a; id[k] = w; } return { near, edge, id };
 }
 /** Lines drawn with a pen, as a height from 0 to 1. draw is called nine times over, so that what leaves on one side comes in on the other. */
 function pen(fn, blur = 1.2) {
@@ -43,7 +43,7 @@ const PICTURES = [
   () => { const a = noise(9), b = noise(128, 6, 1), c = noise(200, 10, 2), s = pen((g) => { for (let i = 0; i < 34; i++) { const x = hash(i, 1, 0) * N, y = hash(i, 2, 0) * N, t = hash(i, 3, 0) * 6.3, l = 14 + 50 * hash(i, 4, 0); g.globalAlpha = 0.3 + 0.7 * hash(i, 5, 0); g.lineWidth = 0.8 + hash(i, 6, 0); g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(t) * l, y + Math.sin(t) * l); g.stroke(); } }, 0.4), d = cells(7, 3); return (k) => { const dent = smoothstep(d.near[k], 0.05, 0.42); return [a[k] * 1.4 + dent * 0.8 + b[k] * 0.12 - s[k] * 0.5, 0.40 + 0.10 * b[k] + 0.08 * a[k] - 0.10 * s[k] + 0.04 * dent, 0.34 + 0.18 * c[k] + 0.18 * a[k] - 0.1 * s[k]]; }; },
   () => { const s = pen(scroll(5), 1.4), a = noise(12), b = noise(110, 110, 3); return (k) => [s[k] * 2.6 + b[k] * 0.22, 0.30 + 0.24 * s[k] + 0.08 * a[k], 0.72 - 0.34 * s[k] + 0.1 * a[k]]; },
   () => { const a = noise(10, 10, 1), b = noise(40, 40, 2), c = noise(120, 120, 3), p = cells(26, 9); return (k) => { const pit = 1 - smoothstep(p.near[k], 0.04, 0.05 + 0.34 * p.id[k] ** 3); return [a[k] * 1.6 + b[k] * 0.9 + c[k] * 0.35 - pit * 1.6, 0.34 + 0.22 * a[k] + 0.10 * b[k] - 0.18 * pit, 0.30 + 0.34 * a[k] + 0.12 * b[k]]; }; },
-  () => { const a = noise(5, 5, 1), b = noise(11, 11, 2), c = noise(27, 27, 3), d = noise(90, 90, 4), p = cells(5, 4); return (k) => { const w = a[k] * 0.55 + b[k] * 0.30 + c[k] * 0.15, v = Math.abs(w - 0.5), vein = Math.exp(-((v / 0.020) ** 2)), v2 = Math.exp(-(((b[k] * 0.6 + c[k] * 0.4 - 0.46) / 0.022) ** 2)), chip = 1 - smoothstep(p.edge[k], 0.0, 0.05 + 0.05 * c[k]), crack = chip * smoothstep(a[k], 0.45, 0.6); return [b[k] * 0.8 + d[k] * 0.22 - crack * 2.2 - vein * 0.25, 0.54 - 0.24 * vein - 0.12 * v2 - 0.26 * crack + 0.10 * (c[k] - 0.5), 0.40 + 0.25 * b[k] + 0.4 * crack]; }; },
+  () => { const a = noise(5, 5, 1), b = noise(11, 11, 2), c = noise(27, 27, 3), d = noise(90, 90, 4), p = cells(5, 4); return (k) => { const w = a[k] * 0.55 + b[k] * 0.30 + c[k] * 0.15, v = Math.abs(w - 0.5), vein = Math.exp(-((v / 0.020) ** 2)), v2 = Math.exp(-(((b[k] * 0.6 + c[k] * 0.4 - 0.46) / 0.022) ** 2)), chip = 1 - smoothstep(p.edge[k], 0.0, 0.018 + 0.03 * c[k]), crack = chip * smoothstep(a[k] * 0.7 + c[k] * 0.3, 0.56, 0.72); return [b[k] * 0.8 + d[k] * 0.22 - crack * 2.2 - vein * 0.25, 0.54 - 0.15 * vein - 0.07 * v2 - 0.24 * crack + 0.10 * (c[k] - 0.5), 0.40 + 0.25 * b[k] + 0.4 * crack]; }; },
   () => { const a = noise(6, 6, 1), b = noise(64, 64, 2); return (k) => { const x = k % N, y = (k / N) | 0, u = Math.sin(x / N * 201.06), v = Math.sin(y / N * 201.06), over = ((x >> 3) + (y >> 3)) % 2 ? Math.abs(u) : Math.abs(v); return [over * 0.9 + a[k] * 1.6 + b[k] * 0.3, 0.38 + 0.14 * over + 0.12 * a[k], 0.55]; }; },
   () => { const c = cells(22, 5), a = noise(8, 8, 3), b = noise(80, 80, 4); return (k) => { const e = smoothstep(c.edge[k], 0, 0.22); return [e * 1.4 + a[k] * 1.2 + b[k] * 0.2, 0.34 + 0.16 * e + 0.12 * a[k], 0.68 - 0.22 * e]; }; },
   () => { const a = noise(26, 3, 1), b = noise(60, 7, 2), c = noise(9, 5, 3), d = noise(90, 90, 5); return (k) => { const r = Math.abs(a[k] * 0.6 + b[k] * 0.25 + c[k] * 0.35 - 0.6) * 3.2, h = Math.min(1, r); return [h * 3.0 + b[k] * 0.8 + d[k] * 0.3, 0.22 + 0.34 * h + 0.10 * c[k], 0.55 + 0.1 * d[k]]; }; },
@@ -59,6 +59,8 @@ const PICTURES = [
   () => { const s = pen((g) => { scroll(4)(g); g.lineWidth = 4; g.strokeRect(6, 6, N - 12, N - 12); }, 1), c = cells(30, 5), a = noise(9, 9, 1); return (k) => { const e = smoothstep(c.edge[k], 0, 0.25); return [e * 0.6 + a[k] - s[k] * 1.8, 0.36 + 0.10 * e + 0.10 * a[k] - 0.16 * s[k], 0.6 - 0.15 * e]; }; },
   () => { const a = noise(8, 8, 1), b = noise(60, 60, 2); return (k) => { const x = (k % N) / N, y = ((k / N) | 0) / N, u = Math.abs(((x * 2) % 1) - 0.5) * 2, vein = Math.exp(-((u / 0.05) ** 2)), side = Math.exp(-((Math.sin((y * 6 + u * 0.7) * 6.2832 / 1) / 0.32) ** 2)) * (1 - u * 0.4); return [-vein * 1.4 - side * 0.7 + a[k] * 0.9 + b[k] * 0.2, 0.40 + 0.12 * vein + 0.08 * side + 0.12 * (a[k] - 0.5), 0.45 + 0.2 * a[k]]; }; },
   () => { const c = cells(6, 3), d = cells(15, 6), a = noise(30, 30, 2); return (k) => { const e = 1 - smoothstep(c.edge[k], 0, 0.06), f = 1 - smoothstep(d.edge[k], 0, 0.07); return [c.id[k] * 1.4 + d.id[k] * 0.7 - e - f * 0.5 + a[k] * 0.2, 0.40 + 0.22 * e + 0.12 * f + 0.08 * c.id[k], 0.35 + 0.3 * f + 0.2 * a[k]]; }; },
+  // one feather: its shaft down the middle, barbs that slant away from it, and here and there a split
+  () => { const a = noise(5, 9, 1), b = noise(24, 60, 2); return (k) => { const x = (k % N) / N, y = ((k / N) | 0) / N, u = Math.abs(x - 0.5) * 2, shaft = Math.exp(-((u / 0.05) ** 2)), t = (y + u * 0.30) % 1, barb = 0.5 + 0.5 * Math.sin(t * 6.2832 * 22), split = Math.exp(-((((t * 3) % 1 - 0.5) / 0.05) ** 2)) * smoothstep(u, 0.35, 0.8) * smoothstep(a[k], 0.45, 0.65); return [barb * 0.55 * (1 - shaft) + shaft * 2.6 - split * 2 + (1 - u) * 1.2 + b[k] * 0.3, 0.36 + 0.10 * barb + 0.12 * shaft - 0.24 * split - 0.10 * smoothstep(u, 0.75, 1) + 0.10 * a[k], 0.5]; }; },
 ];
 let picture = null;
 export function pictures() {
@@ -87,14 +89,14 @@ export function weather(geo, cell = null) {
 
 // ---------------------------------------------------------------- the shader
 // what gathers in the hollows of each layer, and how much
-const GRIME = [[0.3, 0.28, 0.25, 0.25], [0.10, 0.09, 0.08, 0.5], [0.08, 0.05, 0.03, 0.75], [0.10, 0.30, 0.25, 0.7], [0.20, 0.23, 0.18, 0.45], [0.15, 0.12, 0.10, 0.35], [0.10, 0.06, 0.04, 0.5], [0.06, 0.09, 0.03, 0.6], [0.28, 0.18, 0.08, 0.7], [0.30, 0.17, 0.07, 0.5], [0.25, 0.14, 0.06, 0.5], [0.15, 0.13, 0.14, 0.4], [0.1, 0.08, 0.07, 0.4], [0.01, 0.01, 0.03, 0.4], [0.03, 0.02, 0.02, 0.7], [0.12, 0.01, 0.10, 0.45], [0.05, 0.02, 0.01, 0.6], [0.02, 0.05, 0.02, 0.5], [0.08, 0.16, 0.30, 0.4]];
+const GRIME = [[0.3, 0.28, 0.25, 0.25], [0.10, 0.09, 0.08, 0.5], [0.08, 0.05, 0.03, 0.75], [0.10, 0.30, 0.25, 0.7], [0.20, 0.23, 0.18, 0.45], [0.15, 0.12, 0.10, 0.35], [0.10, 0.06, 0.04, 0.5], [0.06, 0.09, 0.03, 0.6], [0.28, 0.18, 0.08, 0.7], [0.30, 0.17, 0.07, 0.5], [0.25, 0.14, 0.06, 0.5], [0.15, 0.13, 0.14, 0.4], [0.1, 0.08, 0.07, 0.4], [0.01, 0.01, 0.03, 0.4], [0.03, 0.02, 0.02, 0.7], [0.12, 0.01, 0.10, 0.45], [0.05, 0.02, 0.01, 0.6], [0.02, 0.05, 0.02, 0.5], [0.08, 0.16, 0.30, 0.4], [0.14, 0.14, 0.17, 0.55]];
 /** Lays the pictures on. Goes over whatever the material does already, and needs the attributes that `forge` and `sculpted` give. */
 export function finish(m) {
   const base = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${key} finish`; const pics = { value: pictures() };
   m.onBeforeCompile = (s) => {
     base(s); s.uniforms.pics = pics;
-    s.vertexShader = `attribute vec4 fin; attribute vec3 wear; flat varying vec4 vFin; varying vec3 vWear, vRest, vRestN; varying mat3 vTurn;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
-      vFin = fin; vWear = wear; vRest = position; vRestN = normal;
+    s.vertexShader = `attribute vec4 fin; attribute vec3 wear, lay, layN; flat varying vec4 vFin; varying vec3 vWear, vRest, vRestN; varying mat3 vTurn;\n${s.vertexShader}`.replace('#include <skinnormal_vertex>', `#include <skinnormal_vertex>
+      vFin = fin; vWear = wear; vRest = lay; vRestN = layN;
       #ifdef USE_SKINNING
         vTurn = normalMatrix * mat3(skinMatrix);
       #else

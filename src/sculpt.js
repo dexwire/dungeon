@@ -15,5 +15,5 @@ export function sculpted(name, names, dye = null) {
     const l = looks[mat[i]]; fin.set([l.layer, l.tiles, l.metal, l.rough], i * 4); wear.set([1, 0, l.bump], i * 3); let b = sums.get(bit[i]); if (!b) sums.set(bit[i], b = { x: 0, y: 0, z: 0, n: 0, s: [Math.random(), Math.random(), Math.random()] }); b.x += P[i * 3]; b.y += P[i * 3 + 1]; b.z += P[i * 3 + 2]; b.n++;
   }
   for (let i = 0; i < n; i++) { const b = sums.get(bit[i]); mid.set([b.x / b.n, b.y / b.n, b.z / b.n], i * 3); seed.set(b.s, i * 3); }
-  for (const [k, a, w] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['skinIndex', S, 4], ['skinWeight', W, 4], ['fin', fin, 4], ['wear', wear, 3], ['mid', mid, 3], ['seed', seed, 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, w)); g.setIndex([...idx]); return g;
+  for (const [k, a, w] of [['position', P, 3], ['normal', N, 3], ['color', C, 3], ['skinIndex', S, 4], ['skinWeight', W, 4], ['fin', fin, 4], ['wear', wear, 3], ['mid', mid, 3], ['seed', seed, 3], ['lay', P.slice(), 3], ['layN', N.slice(), 3]]) g.setAttribute(k, new THREE.BufferAttribute(a, w)); g.setIndex([...idx]); return g;
 }
