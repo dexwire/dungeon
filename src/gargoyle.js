@@ -213,7 +213,7 @@ export class Gargoyle {
       if ((this.wayT -= dt) < 0) { this.wayT = 1.4 + Math.random() * 1.8; this.side *= -1; } const circ = this.side * (3.2 + 0.8 * Math.sin(this.t * 2.3));      // swings from side to side
       const nx = dx / (flat || 1), nz = dz / (flat || 1), go = clamp(gap * 1.4, -4, c.fly); v.x = damp(v.x, nx * go - nz * circ, 2, dt); v.z = damp(v.z, nz * go + nx * circ, 2, dt); v.y = damp(v.y, clamp((high - p.y) * 1.8, -4, 5), 3, dt);
       if (this.st < 0.5) this._dust(fx, p.y < 2 ? 2 : 0);
-      if (this.charge > 0) { this.charge += dt / 0.8; fx.charge('bile', this.at('mouth_socket', this._v[0]).clone(), Math.min(1, this.charge), 0.13); if (this.charge >= 1) { this.charge = 0; this._spit(hero); } }
+      if (this.charge > 0) { this.charge += dt / 0.8; fx.charge(c.fx ?? 'bile', this.at('mouth_socket', this._v[0]).clone(), Math.min(1, this.charge), 0.13); if (this.charge >= 1) { this.charge = 0; this._spit(hero); } }
       else if (alive && this.think < 0 && this.st > 1.1 && flat < 13 && may()) {
         this.think = (1.5 + Math.random()) * this.haste; if (c.spit && Math.random() < 0.45 && this.sorties < 2) { this.sorties++; this.charge = 0.01; } else { this.sorties = 0; this._go('aim', 'Fly'); }
       }
@@ -261,8 +261,8 @@ export class Gargoyle {
 
   /** Fallen, he flies on or slides until a wall or the ground stops him. */
   _coast(dt, solids) {
-    const p = this.position, v = this.vel, x = p.x, z = p.z; if (dt < 1e-4) return; if (p.y > 0) v.y -= 14 * dt; else { const k = Math.exp(-2.2 * dt); v.x *= k; v.z *= k; }
-    p.addScaledVector(v, dt); if (p.y <= 0) { p.y = 0; v.y = 0; } solids.resolve(p, { r: this.c.body * 0.9, h: this.c.tall * 1.35, skip: this.solid });
+    const p = this.position, v = this.vel, x = p.x, z = p.z; if (dt < 1e-4) return; const g = solids.ground(p.x, p.z, p.y); if (p.y > g) v.y -= 14 * dt; else { const k = Math.exp(-2.2 * dt); v.x *= k; v.z *= k; }
+    p.addScaledVector(v, dt); if (p.y <= g) { p.y = g; v.y = 0; } solids.resolve(p, { r: this.c.body * 0.9, h: this.c.tall * 1.35, skip: this.solid });
     const a = (p.x - x) / dt, b = (p.z - z) / dt; if (a * a + b * b < v.x * v.x + v.z * v.z) { v.x = a; v.z = b; }      // whatever a wall took away
   }
 
@@ -324,6 +324,17 @@ export class Gargoyle {
       }
     }
     this.shots = this.shots.filter((s) => !s.dead);
+  }
+
+  /** A roar on its way through the hall. It takes an owl in its path off the wing: dash through it, get out of the cone, or put a pillar in between. */
+  _carry(dt, hero, fx, solids) {
+    const c = this.c.roar, v = this._v[4];
+    for (const s of this.cries) {
+      const was = s.r; s.r += c.speed * dt; v.copy(hero.position); v.y += 1.1; v.sub(s.p); const d = v.length(); if (s.hit || d > s.r + 0.4 || d < was - 0.5 || v.dot(s.dir) < d * Math.cos(c.half)) continue;
+      if (solids.sight(s.p, v.add(s.p)) < 0.97) { s.hit = true; continue; }
+      if (this._strike(hero, fx, c.damage, () => true, s.p)) { s.hit = true; hero.plummet(); }
+    }
+    this.cries = this.cries.filter((s) => s.r < c.far);
   }
 
   _dust(fx, n, at = this.position) {

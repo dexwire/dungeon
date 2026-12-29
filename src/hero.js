@@ -87,7 +87,7 @@ export class Hero {
         this._action(`${c.name}:${g}`, new THREE.AnimationClip(`${c.name}:${g}`, c.duration, tr));
       }
     }
-    const p = this.root.position; p.set(0, 0, 0);
+    const p = this.root.position; p.set(0, 0, 0); this.floor = 0;      // height of whatever is under him
     Object.assign(this, { heading: 0, turn: 0, speed: 0, phase: 0, t: 0, vy: 0, grounded: true, airTime: 0, still: 9, blinkIn: 2, jumpHeld: 0, dashCool: 0, landT: 9, flapT: 9, squash: 0 });
     this.w = { move: 0, run: 0, air: 0, glide: 0, fold: 0, flap: 0, dash: 0 };
     this.ails = new Afflicted(); this.sting = 0; this.cleansed = null;
@@ -160,7 +160,7 @@ export class Hero {
 
   /** Stands up, healed, at [x, z]. */
   revive([x, z]) {
-    this.position.set(x, 0, z); this._fresh(); this.down = null; this.ails.clear(); this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
+    this.position.set(x, 0, z); this.floor = 0; this._fresh(); this.down = null; this.ails.clear(); this.hp = TUNE.health; this.hurtT = 9; this.knock.set(0, 0, 0); this.vy = this.speed = this.heading = this.base = this.baseT = this.backT = 0; this.camYaw = null; this.grounded = true;
   }
 
   // ---------------------------------------------------------------- commands
@@ -281,15 +281,18 @@ export class Hero {
     const climbing = this.flying && this.jumpHeld > 0.06;
     if (!this.grounded) {
       this.airTime += dt;
-      if (sw && !sw.let) this.vy = damp(this.vy, p.y < 1.6 ? 2.5 : 0, 5, dt);
+      if (sw && !sw.let) this.vy = damp(this.vy, p.y - this.floor < 1.6 ? 2.5 : 0, 5, dt);
       else if (this.swoop) this.vy = damp(this.vy, sw.t < 0.16 ? 1.2 : -TUNE.swoopFall, sw.t < 0.16 ? 6 : 7, dt);
       else if (this.gliding) this.vy = damp(this.vy, TUNE.glideSink, 3.2, dt);
       else if (this.flying && this.vy > TUNE.climb + 0.5) this.vy -= TUNE.gravity * dt;                          // still riding the launch
       else if (this.flying) this.vy = damp(this.vy, climbing ? TUNE.climb : 0, climbing ? 3.5 : 5, dt);
       else this.vy -= TUNE.gravity * (this.dash ? 0.35 : charging ? 0.45 : this.vy < 0 ? 0.92 : 1) * dt;
       if (p.y > TUNE.ceiling) this.vy = Math.min(this.vy, 0);
-      this.vy = Math.max(this.vy, this.swoop ? -TUNE.swoopFall : -13); p.y += this.vy * dt;
-      if (p.y <= 0) { p.y = 0; if (this.swoop) { this.swoop.hit = true; this.smashed = sw.power === 1 ? 'both' : 'small'; this.swoop.t = 0; this.speed = 0; } else if (this.vy < -3) { this.landT = 0; this.landed = Math.min(1, -this.vy / 9); } this.vy = 0; this.grounded = true; this.gliding = this.flying = this.felled = false; }
+      this.vy = Math.max(this.vy, this.swoop ? -TUNE.swoopFall : -13); const from = p.y; p.y += this.vy * dt; const floor = solids.ground(p.x, p.z, from);
+      if (p.y <= floor && this.vy <= 0) { p.y = floor; if (this.swoop) { this.swoop.hit = true; this.smashed = sw.power === 1 ? 'both' : 'small'; this.swoop.t = 0; this.speed = 0; } else if (this.vy < -3) { this.landT = 0; this.landed = Math.min(1, -this.vy / 9); } this.vy = 0; this.grounded = true; this.gliding = this.flying = this.felled = false; }
+    }
+    else {                                                              // up and down steps, along with a turning wheel, and off the edge
+      this.heading = wrap(this.heading + solids.carry(p, dt)); const floor = solids.ground(p.x, p.z, p.y); if (floor < p.y - 0.45) { this.grounded = false; this.vy = 0; this.airTime = 0; this.jumpHeld = 0; } else p.y = damp(p.y, floor, 18, dt); if (Math.abs(p.y - floor) < 0.004) p.y = floor;
     }
     // half stick walks, the rest of the travel opens up into a run
     const z = TUNE.walkZone; let want = mag < z ? (mag / z) * WALK : WALK + (mag - z) / (1 - z) * (RUN - WALK);
@@ -305,6 +308,7 @@ export class Hero {
       const d = this.dash, k = d.t / TUNE.dashTime, s = TUNE.dashSpeed * Math.pow(1 - k, 1.6); p.x += d.x * s * dt; p.z += d.z * s * dt; d.t += dt; if (d.t >= TUNE.dashTime) this.dash = null;
     }
     if (solids.resolve(p) && !this.grounded) this.vy = Math.min(this.vy, 0);      // walls, piers, and the vault overhead
+    this.floor = solids.ground(p.x, p.z, p.y);
     const bank = this.turn * (this.gliding ? 0.75 : 0.10 * Math.min(1, Math.abs(this.speed) / RUN)); this.bank = damp(this.bank ?? 0, bank, 5, dt);
     this.pitch = damp(this.pitch, this.flying ? 0.42 * this.speed / TUNE.flySpeed : 0, 4, dt); this.beat = (this.beat + dt / (climbing ? TUNE.climbBeat : TUNE.hoverBeat)) % 1;
     this.root.rotation.set(this.pitch, this.heading, -this.bank, 'YXZ');
@@ -333,7 +337,7 @@ export class Hero {
       burstW = Math.max(0, Math.min(1, b.t / 0.09, (1 - b.t) / 0.16)); if (b.t >= 1) { this.burst = null; burstW = 0; }
     }
     // swoop: dive blends into the landing just before the fist arrives
-    const sw = this.swoop, near = sw?.let && !sw.hit ? clamp(1 - (this.position.y - 0.25) / 1.3, 0, 1) : 0;
+    const sw = this.swoop, near = sw?.let && !sw.hit ? clamp(1 - (this.position.y - this.floor - 0.25) / 1.3, 0, 1) : 0;
     w.dive = sw?.let && !sw.hit ? damp(w.dive ?? 0, 1, 14, dt) : 0; const smashW = sw?.hit ? Math.min(1, (D.Smash - sw.t) / 0.15) : near, smashT = sw?.hit ? sw.t : 0;
     w.raise = damp(w.raise ?? 0, sw && !sw.let ? 1 : 0, 12, dt);      // charging a swoop: the fist goes up
     const airT = (this.flying ? 0.55 + 0.18 * Math.sin(this.beat * 6.283 + 0.6) : clamp(0.5 - this.vy / 9, 0, 1)) * D.Air;
@@ -448,22 +452,22 @@ export class Hero {
     }
     const fwd = v[4].set(Math.sin(this.heading), 0, Math.cos(this.heading)).clone();
     if (charge && b.kind === 'both') { this.at('cast_socket_L', v[0]).add(this.at('cast_socket_R', v[1])).multiplyScalar(0.5).addScaledVector(fwd, 0.05); fx.charge('both', v[0], charge, 0.17 + 0.15 * power, left); for (const sd of 'LR') bolts.bolt(this.at(`hand_${sd}`, v[1]), v[0], { color: sd === 'L' ? FIRE : BLUE, width: 0.009, jag: 0.25, depth: 4, seed: tick * 1.3, power: 1 + charge, forks: 2 }); }
-    if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(0.12); fx.quake(p.clone(), v[1].set(-Math.cos(this.heading), 0, Math.sin(this.heading)), sw.power); }
+    if (this.smashed) { const p = this.at('middle1_R', v[0]).setY(this.floor + 0.12); fx.quake(p.clone(), v[1].set(-Math.cos(this.heading), 0, Math.sin(this.heading)), sw.power); }
     if (sw && !sw.hit) {
       const f = this.at('hand_R', v[0]).clone(), k = sw.let ? Math.min(1, 0.4 + sw.t * 2.5) : 0.35 + 0.65 * sw.power, size = 0.10 + 0.07 * sw.power, full = sw.power === 1;
       fx.charge(this.launchKind('R'), f, k, size); if (!full) fx.charge('fire', this.at('hand_L', v[1]), k, size);
       for (const n of ['p1_L', 'p1_R', 's3_L', 's3_R']) bolts.bolt(this.at(n, v[1]), n.endsWith('L') && !full ? this.at('hand_L', v[2]) : f, { color: full ? PURPLE : n.endsWith('L') ? FIRE : BLUE, width: 0.006, jag: 0.2, depth: 5, seed: tick + n.charCodeAt(1) + (n[3] === 'L' ? 9 : 0), power: 0.9 * k, forks: 1 });
     }
-    if (sw?.hit && sw.t < 0.8) for (let i = 0; i < 4; i++) { const a = tick * 1.9 + i * 1.571, f = this.at('middle1_R', v[0]); f.y = 0.05; bolts.bolt(f, v[1].set(f.x + Math.cos(a) * 1.6, 0.03, f.z + Math.sin(a) * 1.6), { color: sw.power === 1 ? PURPLE : i % 2 ? FIRE : BLUE, width: 0.008, jag: 0.2, depth: 5, seed: tick + i * 9, power: 1 - sw.t, forks: 2 }); }
-    const front = v[5].copy(this.position).addScaledVector(fwd, TUNE.boltAhead).setY(0).clone(), T = ctl.target;
-    if (T && Math.hypot(T.x - this.position.x, T.z - this.position.z) < TUNE.boltReach) front.set(T.x, 0, T.z);
+    if (sw?.hit && sw.t < 0.8) for (let i = 0; i < 4; i++) { const a = tick * 1.9 + i * 1.571, f = this.at('middle1_R', v[0]); f.y = this.floor + 0.05; bolts.bolt(f, v[1].set(f.x + Math.cos(a) * 1.6, this.floor + 0.03, f.z + Math.sin(a) * 1.6), { color: sw.power === 1 ? PURPLE : i % 2 ? FIRE : BLUE, width: 0.008, jag: 0.2, depth: 5, seed: tick + i * 9, power: 1 - sw.t, forks: 2 }); }
+    const front = v[5].copy(this.position).addScaledVector(fwd, TUNE.boltAhead).setY(this.floor).clone(), T = ctl.target;
+    if (T && Math.hypot(T.x - this.position.x, T.z - this.position.z) < TUNE.boltReach) front.set(T.x, fx.ground(T.x, T.z, T.y), T.z);
     if (charge && b.kind === 'bolt') fx.omen(this.at('cast_socket_R', v[0]), front, charge, power);
     const la = this.launch;
-    if (this.launched) fx.geyser(...['L', 'R'].map((s) => { const q = this.at(`cast_socket_${s}`, new THREE.Vector3()); return q.setY(0.15); }), la.power);
+    if (this.launched) fx.geyser(...['L', 'R'].map((s) => { const q = this.at(`cast_socket_${s}`, new THREE.Vector3()); return q.setY(this.floor + 0.15); }), la.power);
     if (la?.fired && la.t < 0.66) for (const s of 'LR') {      // jets under the hands push him up
       const q = this.at(`cast_socket_${s}`, v[0]), kind = this.launchKind(s), K = KINDS[kind], k = 1 - (la.t - LAUNCH[1]) / 0.28;
       for (let i = 0; i < 5; i++) fx.sparks.add(q.x, q.y - i * 0.06, q.z, (Math.random() - 0.5) * 1.4, -7 - Math.random() * 6, (Math.random() - 0.5) * 1.4, 0.18 + Math.random() * 0.25, kind === 'bolt' ? 0.08 : 0.16, K.hot, K.cool, { drag: 1 });
-      if (kind !== 'fire') for (let i = 0; i < 2; i++) bolts.bolt(q, v[1].set(q.x + Math.sin(tick * 2.3 + i * 3) * 0.5, Math.max(0.03, q.y - 3.2), q.z + Math.cos(tick * 1.7 + i * 2) * 0.5), { color: K.color, width: 0.010, jag: 0.16, depth: 5, seed: tick + i * 21, power: k, forks: 2 });
+      if (kind !== 'fire') for (let i = 0; i < 2; i++) bolts.bolt(q, v[1].set(q.x + Math.sin(tick * 2.3 + i * 3) * 0.5, Math.max(this.floor + 0.03, q.y - 3.2), q.z + Math.cos(tick * 1.7 + i * 2) * 0.5), { color: K.color, width: 0.010, jag: 0.16, depth: 5, seed: tick + i * 21, power: k, forks: 2 });
     }
     if (this.burstFired === 'both') fx.explode('both', this.at('chest', v[0]).addScaledVector(fwd, 0.45), KINDS.both.radius + 4 * power, true, KINDS.both.damage + Math.round(5 * power), false, { grand: true, side: left });
     else if (this.burstFired === 'fire') { const t = ctl.target, p = this.at('chest', v[0]).clone(); fx.wave(p, t ? Math.atan2(t.x - p.x, t.z - p.z) : this.heading, this.position.y, t, power); }
@@ -476,8 +480,8 @@ export class Hero {
     if (tint) bolts.bolt(chest, this.at('forearm_L', v[3]), { color: tint, width: 0.0045, jag: 0.17, depth: 5, seed: slow + 40, power: 0.9, forks: 2, sag: v[5].copy(fwd).multiplyScalar(0.16) });
     // talons bite sparks out of the stone
     for (const sd of ['L', 'R']) {
-      const f = this.at(`toes_${sd}`, v[1]); if (f.y > 0.12 || tick % 6 > 3) continue;
-      for (let i = 0; i < 2; i++) { const a = tick * 2.4 + i * 2.6; bolts.bolt(f, v[2].set(f.x + Math.cos(a) * 0.26, 0.012, f.z + Math.sin(a) * 0.26), { color: PURPLE, width: 0.0032, jag: 0.26, depth: 4, seed: tick + i * 17 + (sd === 'L' ? 3 : 8), power: 0.8, forks: 1 }); }
+      const f = this.at(`toes_${sd}`, v[1]); if (f.y > this.floor + 0.12 || tick % 6 > 3) continue;
+      for (let i = 0; i < 2; i++) { const a = tick * 2.4 + i * 2.6; bolts.bolt(f, v[2].set(f.x + Math.cos(a) * 0.26, this.floor + 0.012, f.z + Math.sin(a) * 0.26), { color: PURPLE, width: 0.0032, jag: 0.26, depth: 4, seed: tick + i * 17 + (sd === 'L' ? 3 : 8), power: 0.8, forks: 1 }); }
     }
     // wing-beats and dashes shed sparks from the primaries
     if (this.dash || this.flapT < 0.25) for (const sd of 'LR') for (const f of ['p2', 'p7', 's4']) { const q = this.at(`${f}_${sd}`, v[1]); fx.sparks.add(q.x, q.y, q.z, (Math.random() - 0.5) * 2, -1 - Math.random() * 2, (Math.random() - 0.5) * 2, 0.5, 0.05, sd === 'L' ? KINDS.fire.hot : KINDS.bolt.hot, KINDS.both.cool); }
