@@ -349,7 +349,7 @@ function startAt(level) {
   const u = new URL(location.href); if (level === 'gallery') u.searchParams.delete('level'); else u.searchParams.set('level', level === 'hall' ? 'cathedral' : level);
   try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u);
 }
-/** The list of levels: first the nine places, then the four levels of the one chosen. All are open from the start. */
+/** The list of levels: first the eight places, then the four levels of the one chosen. All are open from the start. */
 const PLACES = [{ name: 'The Cathedral', levels: FIRST }, ...RUNS];
 function levelMenu(hero, back, place = begun ? PLACES.findIndex((p) => p.levels.includes(world.level)) : 0) {
   const kind = begun ? 'main' : 'title', way = { label: 'Back', act: back };
