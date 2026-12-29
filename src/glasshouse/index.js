@@ -1,6 +1,7 @@
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
-import { move, home, round, statue } from '../shots.js';
+import { move, home } from '../shots.js';
+import { trail } from '../story.js';
 import { Guards } from '../guards.js';
 import { Orangery, Palms, Briars, Rosarium, glassCeiling, ORANGERY, PALMS, BRIARS, ROSARIUM } from './rooms.js';
 import { stagAt as stag, mothAt } from './foes.js';
@@ -19,10 +20,10 @@ export const GLASSHOUSE = {
   levels: ['orangery', 'palms', 'briars', 'rosarium'],
   // the first of each room is the glass with the moon on it, the second whoever is waiting there
   scenes: {
-    orangery: { name: 'The Orangery', shots: [move(3.4, [0.6, 7.6, 10], [0, 3.0, 13], [0, 4, 40], [0, 2.4, 52]), round(2.6, statue('stag'), [0.9, 0.2], [4.0, 3.0], [1.3, 1.6], 1.4), home(1.6, 1.9)] },
-    palms: { name: 'The Palm House', shots: [move(3.6, [-6, 1.2, P + 5], [-4, 8.2, P + 14], [0, 6, P + 30], [0, 6, P + 42]), round(2.8, statue('moth'), [S + 0.7, S + 0.1], [3.4, 2.4], [0.7, 0.2], 0.1), home(1.6, 1.9)] },
-    briars: { name: 'The Briar House', shots: [move(3.6, [0, 1.2, B + 5], [0, 5.6, B + 10], [0, 1.6, B + 13], [0, 1.4, B + 40]), round(2.6, statue('moth'), [S - 0.8, S], [3.2, 2.4], [0.6, 0.1], 0.1), home(1.6, 1.9)] },
-    rosarium: { name: 'The Rosarium', shots: [move(3.6, [0, 2.0, R + 6], [0, 3.4, C.z - 15], [0, 10, C.z + 20], [0, 3, C.z + 4]), home(1.5, 1.8)] },
+    orangery: { name: 'The Orangery', shots: [move(3.6, [0.6, 7.6, 10], [0, 3.0, 13], [0, 4, 40], [0, 2.4, 52]), trail(4.4), home(1.6, 1.9)] },
+    palms: { name: 'The Palm House', shots: [move(3.8, [-6, 1.2, P + 5], [-4, 8.2, P + 14], [0, 6, P + 30], [0, 6, P + 42]), move(3.0, [1.5, 1.4, P + 8], [1, 2.6, P + 11], [0, 7, P + 30], [0, 10.5, P + 34]), home(1.6, 1.9)] },
+    briars: { name: 'The Briar House', shots: [move(3.8, [0, 1.2, B + 5], [0, 5.6, B + 10], [0, 1.6, B + 13], [0, 1.4, B + 40]), move(3.0, [-2.6, 1.0, B + 8.6], [-1.2, 1.2, B + 8.6], [1.5, 1.2, B + 13], [2.5, 1.3, B + 13]), home(1.6, 1.9)] },
+    rosarium: { name: 'The Rosarium', shots: [move(4.0, [0, 2.0, R + 6], [0, 3.4, C.z - 15], [0, 10, C.z + 20], [0, 5, C.z + 14]), move(2.8, [-9, 1.3, C.z - 9], [-7, 1.6, C.z - 7], [0, 1.6, C.z + 4], [0, 2.4, C.z + 4]), home(1.5, 1.8)] },
   },
   bosses: { rosarium: { name: 'The Night Rose', hp: ROSE.hp, title: [3.2, 2.8], from: C.z - C.r + 5, pips: (b) => b.left } }, notes: {},
   // the stags creak and rustle, the moths are mostly wings

@@ -4,7 +4,8 @@ import { Tower, middle } from './tower.js';
 import { Bat } from './bats.js';
 import { Saint } from './saints.js';
 import { GreatBell, GREATBELL } from './greatbell.js';
-import { move, home, statue, round } from './shots.js';
+import { move, home } from './shots.js';
+import { trail } from './story.js';
 
 /** The bell tower: the rooms are in tower.js, who lives there in bats.js, saints.js and greatbell.js. See runs.js for what the game expects here. */
 const KEYS = ['ropes', 'clock', 'bells', 'belfry'];
@@ -24,10 +25,10 @@ export const TOWER_RUN = {
   name: 'The Bell Tower',
   levels: KEYS,
   scenes: {
-    ropes: { name: 'The Rope Room', shots: [move(4.4, [-4.5, 1.2, -11], [-8.5, 7, -8.5], [2, 9, 4], [3, 14, 6]), round(2.6, statue('bat'), [0.7, 0.2], [4.6, 3.6], [-0.9, -0.3], -0.4), home(2.2, 2.2)] },
-    clock: { name: 'The Clockwork', shots: [move(4.4, [8.5, 2.2, 50], [4, 9.5, 51], [-3, 8, 66], [0, 13, 74]), round(2.8, statue('saint'), [0.8, 0.35], [4.2, 3.2], [0.8, 1.5], 1.2), home(2.2, 2.2)] },
-    bells: { name: 'The Swinging Bells', shots: [move(5.2, [-1, 1.5, 109], [9, 12, 110], [-5, 9, 121], [-3, 13, 123]), home(2.4, 2.4)] },
-    belfry: { name: 'The Belfry', shots: [move(4.0, [13, 5, 167], [6, 3, 168.5], [-9, 7, 192], [-3, 9, 184]), move(3.0, [5.5, 1.6, 173.5], [4.2, 1.2, 174.5], [0, 10, 180]), home(2.2, 2.2)] },
+    ropes: { name: 'The Rope Room', shots: [move(4.2, [-4.5, 1.2, -11], [-8.5, 7, -8.5], [2, 9, 4], [3, 14, 6]), trail(4.4), home(2.2, 2.2)] },
+    clock: { name: 'The Clockwork', shots: [move(4.2, [8.5, 2.2, 50], [4, 9.5, 51], [-3, 8, 66], [0, 13, 74]), move(3.2, [5, 10.5, 60], [2.5, 12, 64], [0, 13.2, 74]), home(2.2, 2.2)] },
+    bells: { name: 'The Swinging Bells', shots: [move(4.6, [-1, 1.5, 109], [9, 12, 110], [-5, 9, 121], [-3, 13, 123]), move(3.0, [-2, 1.4, 112], [-1, 1.4, 114], [-6, 10, 121], [-5, 14, 121]), home(2.4, 2.4)] },
+    belfry: { name: 'The Belfry', shots: [move(4.0, [13, 5, 167], [6, 3, 168.5], [-14, 6, 192], [-10, 7, 194]), move(3.4, [-3, 1.6, 183], [0, 2.8, 185], [6, 4.0, 215], [2, 4.6, 215]), home(2.2, 2.2)] },
   },
   bosses: { belfry: { name: 'The Great Bell', hp: GREATBELL.hp, title: [3.9, 2.6], from: -1e9 } },
   notes: { ropes: 'The hatch above is open', clock: 'The hatch above is open', bells: 'The hatch above is open' },

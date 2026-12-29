@@ -150,10 +150,10 @@ export class World {
   enter(level) { this.level = level; this.start = this.starts[level]; const names = Object.keys(this.levels); for (const l of names.slice(0, names.indexOf(level))) this.exits[l].shutBehind(); this._show(); }
   /** The way out of the level the owl is in; the last of a run has none. */
   get doors() { return this.exits[this.level]; }
-  /** Only what can be seen from here is drawn: this level, and whatever lies beyond a pair of doors that is not fully shut. */
+  /** Only what can be seen from here is drawn: this level (or the one in `view`, when a scene looks into another), and whatever lies beyond a pair of doors that is not fully shut. */
   _show() {
-    const names = Object.keys(this.levels), ajar = (l) => !!this.exits[l] && !this.exits[l].apart && (this.exits[l].ajar || this.exits[l].want > 0);
-    names.forEach((l, i) => { const at = names.indexOf(this.level); this.levels[l].group.visible = i === at || (i === at + 1 && ajar(this.level)) || (i === at - 1 && ajar(l)); });
+    const names = Object.keys(this.levels), here = this.view ?? this.level, ajar = (l) => !!this.exits[l] && !this.exits[l].apart && (this.exits[l].ajar || this.exits[l].want > 0);
+    names.forEach((l, i) => { const at = names.indexOf(here); this.levels[l].group.visible = i === at || (i === at + 1 && ajar(here)) || (i === at - 1 && ajar(l)); });
     for (const [l, d] of Object.entries(this.exits)) d.show(this.levels[l].group.visible || this.levels[names[names.indexOf(l) + 1]].group.visible);
   }
 
@@ -165,7 +165,7 @@ export class World {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
     this.sky.position.copy(camera.position); for (const l of Object.values(this.levels)) l.px.value = this.px.value; for (const d of Object.values(this.exits)) d.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
-    this.mid = this.run.mids[this.level];
+    this.mid = this.run.mids[this.view ?? this.level];
     const sun = this.uniforms.dawn; sun.value = sun.value < this.day ? Math.min(this.day, sun.value + dt / 4.5) : Math.max(this.day, sun.value - dt / 2);
     if (this.day) this.next = t + 3;                                       // the storm is over
     if (t > this.next) {
