@@ -14,6 +14,7 @@ const spawns = {
   shrine: [wax(-3.6, 212, S, 1), wax(3.6, 212, S, 1), hound(-1.8, 214.6, S, 1), hound(1.8, 214.6, S, 1)],
 };
 export const OSSUARY = {
+  name: 'The Ossuary',
   levels: ['charnel', 'warren', 'chapel', 'shrine'],
   // the first of each room is the owl's light going out into it, the second whoever is waiting there
   scenes: {

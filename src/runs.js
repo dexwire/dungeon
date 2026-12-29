@@ -13,6 +13,7 @@ import { MIRRORS } from './mirrors/index.js';
  * A run is only built when the owl gets there, behind a dark screen, and has the world to itself: its own solids, and coordinates that may overlap those of the others.
  * Its last level has no doors: once that level's boss is beaten the game goes on to the next run, or to the ending after the last one. A run is an object of:
  *
+ * name: what the list of levels on the menu calls it.
  * levels: the keys of its levels in the order they are played, and what ?level= in the address calls them.
  * scenes: { key: { name, shots } }, the scene as each level begins, as in LEVELS in scenes.js; the moves are in shots.js.
  * bosses: { key: { name, hp, title, scene, from, glass, pips } } for the levels that end with one: his name and full health on the bar, when his name shows in his entrance and what it says then,

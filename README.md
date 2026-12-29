@@ -36,7 +36,7 @@ The circle on the target takes on the look of the attack in hand: flame, lightni
 
 ## Menus and tutorial
 
-The game opens on a main menu with Play and Tutorial. The pause button (also on screen, top right) stops the game and offers Resume, Restart checkpoint and Menu. A checkpoint is the start of a level: the owl goes back there with full health, and enemies already beaten stay beaten. The main menu then has Continue, Tutorial and New game, which starts over from the first level. All of it works with a controller (left stick or D-pad, A, B), keyboard, mouse or touch.
+The game opens on a main menu with Play, Levels and Tutorial. Levels lists the nine places in the order they are played, then the four levels of the one chosen, with the name of any boss; all of them are open from the start. Choosing one loads the page afresh at that level. The pause button (also on screen, top right) stops the game and offers Resume, Restart checkpoint and Menu. A checkpoint is the start of a level: the owl goes back there with full health, and enemies already beaten stay beaten. The main menu then has Continue, Levels, Tutorial and New game, which starts over from the first level. All of it works with a controller (left stick or D-pad, A, B), keyboard, mouse or touch.
 
 The tutorial is eleven short lessons with the real controls, on straw dummies near the start of the level the owl is in. Opened in the middle of a game, it puts the owl back exactly where he was. Pausing in it offers to skip a lesson or leave.
 

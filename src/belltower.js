@@ -21,6 +21,7 @@ const ROOMS = {
 const SPAWNS = Object.fromEntries(KEYS.map((k, i) => [k, ROOMS[k].map((s) => ({ ...s, at: [s.at[0], s.at[1] + middle(i)], pen: s.pen && [s.pen[0], s.pen[1], s.pen[2] + middle(i), s.pen[3] + middle(i)], look: [0, middle(i) - 9] }))]));
 
 export const TOWER_RUN = {
+  name: 'The Bell Tower',
   levels: KEYS,
   scenes: {
     ropes: { name: 'The Rope Room', shots: [move(4.4, [-4.5, 1.2, -11], [-8.5, 7, -8.5], [2, 9, 4], [3, 14, 6]), round(2.6, statue('bat'), [0.7, 0.2], [4.6, 3.6], [-0.9, -0.3], -0.4), home(2.2, 2.2)] },

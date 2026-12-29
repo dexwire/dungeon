@@ -14,6 +14,7 @@ const spawns = {
   mere: [echo(-3.4, 219.6, 1), echo(3.4, 219.6, 1), naiad(-5.6, 223.6, S, 1), naiad(5.6, 223.6, S, 1)],
  };
 export const CLOISTER = {
+  name: 'The Drowned Cloister',
   levels: ['walk', 'garth', 'cistern', 'mere'],
   // the first of each room is the water with the moon in it, the second whoever is waiting there
   scenes: {

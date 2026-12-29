@@ -20,6 +20,7 @@ const spawns = {
 let dome = null;
 
 export const OBSERVATORY = {
+  name: 'The Frozen Observatory',
   levels: ['scopes', 'orrery', 'charts', 'dome'],
   scenes: {
     scopes: { name: 'The Hall of Telescopes', shots: [move(4.2, [-5.4, 1.4, 12], [-3.6, 5.4, 26], [3, 4.4, 34], [1, 3, 46]), round(2.8, statue('hound'), [0.85, 0.35], [3.8, 3.0], [0.6, 1.0], 0.8), home(1.8, 2.0)] },

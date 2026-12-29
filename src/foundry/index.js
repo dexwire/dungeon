@@ -14,6 +14,7 @@ const spawns = {
   furnace: [cast(-5.4, 224.4, S, 1), cast(5.4, 224.4, S, 1), hammer(-2.4, 226.4, S, 1), hammer(2.4, 226.4, S, 1)],
 };
 export const FOUNDRY = {
+  name: 'The Foundry',
   levels: ['casting', 'moulds', 'rivers', 'furnace'],
   // the first of each room is the bronze in it, the second whoever is waiting there
   scenes: {

@@ -17,7 +17,7 @@ import { AILS } from './ailments.js';
 import { Ghost, GHOST } from './ghost.js';
 import { StoneLion, GREAT } from './stonelion.js';
 import { YARD } from './yard.js';
-import { Scenes } from './scenes.js';
+import { Scenes, about } from './scenes.js';
 import { RUNS } from './runs.js';
 import { Kills } from './kills.js';
 import { Audio } from './audio.js';
@@ -344,11 +344,26 @@ function pause(hero) {
   if (lessons.on) menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Skip this lesson', act: () => { lessons.skip(); resume(); } }, { label: 'Leave the tutorial', act: () => leaveLessons(hero) }] });
   else menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Restart checkpoint', act: () => { scenes.cut(); restart(hero); resume(); } }, { label: 'Menu', act: () => mainMenu(hero) }] });
 }
-function mainMenu(hero, note, won = false) {
+/** Loads the page afresh at a level, and goes straight in: everything beaten and opened lives in the page. */
+function startAt(level) {
+  const u = new URL(location.href); if (level === 'gallery') u.searchParams.delete('level'); else u.searchParams.set('level', level === 'hall' ? 'cathedral' : level);
+  try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u);
+}
+/** The list of levels: first the nine places, then the four levels of the one chosen. All are open from the start. */
+const PLACES = [{ name: 'The Cathedral', levels: FIRST }, ...RUNS];
+function levelMenu(hero, back, place = begun ? PLACES.findIndex((p) => p.levels.includes(world.level)) : 0) {
+  const kind = begun ? 'main' : 'title', way = { label: 'Back', act: back };
+  menu.show({ kind, title: 'Levels', back, dense: true, at: place, items: [...PLACES.map((p, i) => ({ label: p.name, tag: `${about(p.levels[0]).number} to ${about(p.levels.at(-1)).number}`, act: () => rooms(p, i) })), way] });
+  function rooms(p, i) {
+    const out = () => levelMenu(hero, back, i), sure = begun ? 'Leave this run and start here?' : undefined;
+    menu.show({ kind, title: p.name, back: out, dense: true, at: begun ? Math.max(0, p.levels.indexOf(world.level)) : 0, items: [...p.levels.map((l) => { const { number, name, boss } = about(l); return { label: `${number}. ${name}`, tag: boss, sure, act: () => startAt(l) }; }), { label: 'Back', act: out }] });
+  }
+}
+function mainMenu(hero, note, won = false, at = '') {
   const play = () => { audio.cue('bell', { wet: 1.2, vary: 0 }); begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
-  // everything beaten and opened lives in the page, so a new game loads it afresh
-  const anew = () => { const u = new URL(location.href); u.searchParams.delete('level'); try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u); };
-  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items: won ? [{ label: 'New game', act: anew }, { label: world.run.module?.ending?.stay ?? 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
+  const anew = () => startAt('gallery'), pick = { label: 'Levels', act: () => levelMenu(hero, () => mainMenu(hero, note, won, 'Levels')) };
+  const items = won ? [{ label: 'New game', act: anew }, pick, { label: world.run.module?.ending?.stay ?? 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, pick, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, pick, lesson];
+  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items, at: Math.max(0, items.findIndex((it) => it.label === at)) });
 }
 function leaveLessons(hero, note) { lessons.end(); play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, note); }      // one breath of the real game, so the picture behind the menu is of it
 
