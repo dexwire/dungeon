@@ -14,7 +14,7 @@ const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).tra
 const BASE = { boss: false, ledge: 0, tint: [1, 1, 1], dead: '0.70, 0.62, 0.50', gait: {}, dodge: 0.3, hop: 2.2, end: 0.3, gone: 14, dive: null, spit: null, swipe: null, slam: null };
 
 /** What the three have in common: awake or asleep they are never stone, and their eyes glow with `flare`. */
-class Reader extends Brass {
+export class Reader extends Brass {
   constructor(gltf, c, world, spot, durations) { super(gltf, { ...BASE, ...c, home: spot.at, yaw: spot.yaw }, world); this.group.name = this.kind = c.kind; Object.assign(this.dur, durations); this.make?.(); this.ready = true; this.reset(); }
   _plinth() { this.homeYaw = this.c.yaw ?? Math.PI; this.solid = [...this.c.home, 0, -1]; }
   reset() { if (!this.ready) return; super.reset(); this.u.stone.value = 0; this.flare = 0; this.lids = 0; this.twitch = 0; this._dt = 0; }

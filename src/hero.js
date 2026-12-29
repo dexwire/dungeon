@@ -63,7 +63,7 @@ export class Hero {
   }
 
   constructor(gltf) {
-    this.root = gltf.scene; this.bones = {};
+    this.root = gltf.scene; this.clips = gltf.animations; this.bones = {};
     this.root.traverse((o) => {
       if (o.isBone) this.bones[o.name] = o;
       if (!o.isMesh) return;

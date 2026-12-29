@@ -24,7 +24,8 @@ const CEILINGS = [[ORRERY.south - 1.6, bayed(SCOPES)], [CHARTS.south - 1.6, (x, 
 /** Underside of the roof above a point. */
 export const ceiling = (x, z) => CEILINGS.find(([end]) => z < end)[1](x, z);
 
-class Room {
+/** What every room has; those of the hall of mirrors are built on it too. */
+export class Room {
   constructor(kit, solids, P, next, key, moonDir = MOON) {
     this.P = P; this.key = key; this.next = next; this.solids = solids; this.px = { value: 1 }; this.group = new THREE.Group(); kit.scene.add(this.group); this.cut = kit.cut; this.flags = kit.flags; this.lamps = []; this.dim = { value: 0 };
     this.shared = { ...kit.shared, moonDir: { value: moonDir }, lamp: { value: this.lamps }, dim: this.dim }; this.panes = []; this.beams = []; this.flames = []; this.lenses = []; this.ices = []; this.snow = []; this.moving = []; this.extra = [];
@@ -82,7 +83,7 @@ class Room {
 /** Drifts, softly lit through, with a glint here and there. */
 const powder = (shared, light) => new THREE.ShaderMaterial({ uniforms: { lamp: shared.lamp, dim: shared.dim, time: shared.time, flash: shared.flash, dawn: shared.dawn, moonDir: shared.moonDir }, vertexShader: 'varying vec3 wp,n; void main(){ wp=position; n=normal; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
   fragmentShader: `varying vec3 wp,n; uniform float time,flash,dawn; uniform vec3 moonDir; ${NOISE} float flick(float s){ return .9+.1*sin(time*7.+s*9.)*sin(time*3.1+s*5.); } ${light} void main(){ vec3 N=normalize(normalize(n)+.35*vec3(n2(wp.xz*5.)-.5,0.,n2(wp.xz*5.+9.)-.5)+.25*vec3(n2(wp.xz*19.)-.5,0.,n2(wp.xz*19.+9.)-.5)); vec3 l=(gloom(wp,N)*1.5+lamps(wp,N)*.85)*(1.-.86*dim)+moon(wp)*max(0.,dot(N,moonDir))*(1.-dim); float g=step(.985,h2(floor(wp.xz*38.)))*step(.5,fract(h2(floor(wp.xz*38.)+3.)+dot(cameraPosition,vec3(.7,.3,.9)))); gl_FragColor=vec4(vec3(.70,.84,1.02)*l*1.15+g*l*2.,1.); }` });
-const shiny = (list, material) => { const f = new Foundry(() => 0); f.zones.set(0, []); const out = list.map((g) => { const q = g.index ? g.toNonIndexed() : g; return q; }); const pos = [], nor = [], uv = []; for (const g of out) { pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array); uv.push(g.attributes.uv.array); } const join = (l) => { const a = new Float32Array(l.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of l) { a.set(x, o); o += x.length; } return a; }, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(join(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(join(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(join(uv), 2)); return new THREE.Mesh(g, material); };
+export const shiny = (list, material) => { const f = new Foundry(() => 0); f.zones.set(0, []); const out = list.map((g) => { const q = g.index ? g.toNonIndexed() : g; return q; }); const pos = [], nor = [], uv = []; for (const g of out) { pos.push(g.attributes.position.array); nor.push(g.attributes.normal.array); uv.push(g.attributes.uv.array); } const join = (l) => { const a = new Float32Array(l.reduce((s, x) => s + x.length, 0)); let o = 0; for (const x of l) { a.set(x, o); o += x.length; } return a; }, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(join(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(join(nor), 3)); g.setAttribute('uv', new THREE.BufferAttribute(join(uv), 2)); return new THREE.Mesh(g, material); };
 
 // ---------------------------------------------------------------- floors
 /** Black ice over old flags, cracked white, with hoarfrost in patches and lines of brass let in below. line: GLSL that may raise `line` to 1 where there is brass. */

@@ -295,7 +295,8 @@ export class Effects {
     for (const m of [...this.balls, ...this.rings, ...this.waveMeshes, ...this.zoneMeshes]) m.visible = false;
   }
 
-  begin() { this.frameBalls = []; this.kick = 0; }
+  /** guests: more things that shine this frame, from elsewhere, as [position, colour, strength]. */
+  begin() { this.frameBalls = []; this.guests = []; this.kick = 0; }
 
   update(dt, camera, solids) {
     this.t += dt; const tick = Math.floor(this.t * 20); this.puffs.update(dt); this.cries.update(dt);
@@ -353,7 +354,7 @@ export class Effects {
     this._held?.forEach((b) => { b.visible = false; });
     this._held = this.frameBalls.map(([kind, p, r, k, side]) => { const b = this._ball(); if (b) { this._dress(b, kind, r, k, 0, side); b.position.copy(p); } return b; }).filter(Boolean);
     // three real lights go to whatever is brightest
-    const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.zones.map((z) => [new THREE.Vector3(z.p.x, 0.8, z.p.z), K2(z.pure ? 'both' : 'fire'), 12 * z.k]), ...this.blasts.flatMap((b) => { const k = (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2); return b.side ? [['fire', 1.5], ['bolt', -1.5]].map(([n, d]) => [b.p.clone().addScaledVector(b.side, d), K2(n), k * 0.7]) : [[b.p, K2(b.kind), k]]; }), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power])].sort((a, b) => b[2] - a[2]);
+    const src = [...this.waves.map((w) => [new THREE.Vector3(w.p.x + Math.sin(w.heading) * w.r * 0.8, w.p.y, w.p.z + Math.cos(w.heading) * w.r * 0.8), K2('fire'), 26 * (1 - w.t / w.life)]), ...this.zones.map((z) => [new THREE.Vector3(z.p.x, 0.8, z.p.z), K2(z.pure ? 'both' : 'fire'), 12 * z.k]), ...this.blasts.flatMap((b) => { const k = (b.big ? 34 : 14) * Math.pow(1 - b.t / b.life, 2); return b.side ? [['fire', 1.5], ['bolt', -1.5]].map(([n, d]) => [b.p.clone().addScaledVector(b.side, d), K2(n), k * 0.7]) : [[b.p, K2(b.kind), k]]; }), ...this.frameBalls.map(([k, p, r]) => [p, K2(k), 1.2 + r * 9]), ...this.shots.map((s) => [s.p, K2(s.kind), 5 + 9 * s.power]), ...(this.guests ?? [])].sort((a, b) => b[2] - a[2]);
     this.lights.forEach((l, i) => { const s = src[i]; l.intensity = s ? s[2] : 0; if (s) { l.position.copy(s[0]); l.position.y += 0.15; l.color.set(s[1]); } });
     this.sparks.update(dt);
     const aim = this.locked?.dead <= 0 && !this.hideReticle ? this.locked : null; this.reticle.update(dt, this.t, aim, aim === this.focus, camera);
