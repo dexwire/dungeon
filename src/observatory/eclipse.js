@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { Brass, forge, rig, wedge } from '../brass.js';
+import { Brass, forge, rig } from '../brass.js';
+import { as } from '../finish.js';
+import { sculpted } from '../sculpt.js';
 import { KINDS } from '../effects.js';
-import { sweep, v3 } from '../masonry.js';
+import { v3 } from '../masonry.js';
 import { ice, icicle, NOISE } from './kit.js';
 import { ringMaterial } from './beasts.js';
 import { DOME } from './rooms.js';
@@ -24,34 +26,20 @@ const NUMBERS = { boss: true, hp: ECLIPSE.each, pace: 1, scale: 1.25, size: 1.35
 const TREE = { chest: [null, 0, 0, 0], rays: ['chest', 0, 0, -0.12], rays2: ['chest', 0, 0, -0.2], head: ['chest', 0, 0, 0], jaw: ['head', 0, -0.28, 0.35], mouth_socket: ['head', 0, -0.42, 0.95] };
 
 // ---------------------------------------------------------------- two faces
-const GOLD = [0.90, 0.56, 0.16], DEEP = [0.55, 0.26, 0.07], RED = [0.48, 0.15, 0.06], PALE = [0.62, 0.68, 0.78], WHITE = [0.80, 0.85, 0.94], SLATE = [0.24, 0.28, 0.38];
-/** A baroque mask on the front of a ball of radius 1: brows, eyes, nose, cheeks and lips. eye: the colour that burns in it. stern: how far the brows come down. */
-function face(put, metal, glass, main, dark, eye, stern) {
-  const on = (x, y, r = 1) => v3(x, y, Math.sqrt(Math.max(0.02, r * r - x * x - y * y)) * 0.72), M = (g, c, b = 'head', cut) => put(metal, g, c, b, cut);
-  M(new THREE.SphereGeometry(1, 40, 28).scale(1, 1, 0.72), main, 'head', wedge(6, 0.7));
-  for (const s of [-1, 1]) {
-    M(sweep([on(s * 0.10, 0.20 - stern * 0.10), on(s * 0.24, 0.32), on(s * 0.46, 0.36 + stern * 0.05), on(s * 0.66, 0.24)].map((p) => p.addScaledVector(p.clone().normalize(), 0.04)), 0.062, UP, 8), dark); M(new THREE.SphereGeometry(0.20, 16, 12).scale(1.15, 0.72, 0.42).translate(...on(s * 0.36, 0.13).toArray()), dark); put(glass, new THREE.SphereGeometry(0.145, 14, 10).scale(1.15, 0.52, 0.5).rotateZ(s * 0.22 * stern).translate(s * 0.36, 0.12, on(0.36, 0.13).z + 0.06), eye, 'head');
-    for (const [y, q] of [[0.045, 1], [-0.05, -1]]) M(sweep([-0.21, -0.1, 0, 0.1, 0.21].map((x) => { const p = on(s * 0.36 + x, 0.13 + q * 0.085 * Math.sqrt(Math.max(0, 1 - (x / 0.21) ** 2)) + y * 0.2); p.z += 0.05; return p; }), 0.026, UP, 6), main); M(new THREE.SphereGeometry(0.27, 16, 12).scale(1, 0.86, 0.42).translate(...on(s * 0.50, -0.18).toArray()), main); M(sweep([on(s * 0.17, -0.12), on(s * 0.32, -0.26), on(s * 0.42, -0.44)].map((p) => p.multiplyScalar(1.02)), 0.022, UP, 6), dark);
-    M(sweep([on(0, -0.375), on(s * 0.12, -0.345), on(s * 0.24, -0.38), on(s * 0.31, -0.36)].map((p) => p.multiplyScalar(1.04)), 0.045, UP, 7), dark); M(new THREE.SphereGeometry(0.075, 10, 8).translate(s * 0.095, -0.13, 0.80), main);
-  }
-  M(new THREE.CylinderGeometry(0.045, 0.125, 0.46, 9).rotateX(-0.20).translate(0, 0.06, 0.755), main); M(new THREE.SphereGeometry(0.125, 12, 9).translate(0, -0.125, 0.80), main); put(glass, new THREE.SphereGeometry(0.24, 16, 10).scale(1.05, 0.62, 0.35).translate(0, -0.45, 0.60), eye, 'head');
-  M(sweep([-1, -0.5, 0, 0.5, 1].map((k) => v3(k * 0.27, -0.17 + 0.07 * k * k, 0.33 - 0.07 * k * k)), 0.055, UP, 7), dark, 'jaw'); M(new THREE.SphereGeometry(0.24, 16, 12).scale(1.15, 0.62, 0.55).translate(0, -0.30, 0.15), main, 'jaw');
-}
-function sun() {
-  const { put, metal, glass, merged } = forge(Object.keys(TREE)); face(put, metal, glass, GOLD, DEEP, [2.6, 1.15, 0.20], 1); put(metal, new THREE.TorusGeometry(1.0, 0.09, 10, 64).translate(0, 0, -0.04), DEEP, 'chest', wedge(8)); put(metal, new THREE.TorusGeometry(1.14, 0.045, 8, 64).translate(0, 0, -0.08), GOLD, 'chest', wedge(8)); for (let i = 0; i < 32; i++) put(glass, new THREE.SphereGeometry(0.032, 6, 5).translate(Math.sin(i / 32 * TAU) * 1.07, Math.cos(i / 32 * TAU) * 1.07, 0.03), [2.2, 0.9, 0.2], 'chest');
-  for (let i = 0; i < 12; i++) {                                         // straight rays and rays like flames, on two rings that turn against each other
-    const a = i / 12 * TAU, spin = (g) => g.rotateZ(-a), ray = new THREE.ConeGeometry(0.155, 0.92, 4).scale(1, 1, 0.42).translate(0, 1.58, 0); put(metal, spin(ray), GOLD, 'rays'); put(glass, spin(new THREE.ConeGeometry(0.035, 0.72, 4).translate(0, 1.52, 0.055)), [1.8, 0.62, 0.10], 'rays');
-    const n = 9, pos = [], idx = []; for (let j = 0; j <= n; j++) { const k = j / n, w = 0.145 * (1 - k) ** 0.8, x = 0.13 * Math.sin(k * 7.2) * (0.3 + k), y = 1.10 + 0.86 * k; pos.push(x - w, y, 0, x, y, 0.06 * (1 - k), x + w, y, 0, x, y, -0.06 * (1 - k)); if (j < n) for (let q = 0; q < 4; q++) { const o = j * 4 + q, u = j * 4 + (q + 1) % 4; idx.push(o, u, o + 4, u, u + 4, o + 4); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); put(metal, g.rotateZ(-a - TAU / 24), i % 2 ? RED : DEEP, 'rays2');
-  }
-  put(metal, new THREE.TorusGeometry(1.24, 0.05, 8, 48), DEEP, 'rays2', wedge(6)); return Object.assign(merged(), { roughness: 0.30, metalness: 0.92 });
-}
-function moon() {
-  const { put, metal, glass, merged } = forge(Object.keys(TREE)); face(put, metal, glass, PALE, SLATE, [0.42, 1.15, 2.4], 0.4); for (const [x, y, r] of [[-0.62, 0.52, 0.13], [0.15, 0.72, 0.17], [0.72, -0.42, 0.10], [-0.50, -0.66, 0.12], [0.55, 0.62, 0.08], [-0.82, 0.05, 0.08]]) put(metal, new THREE.TorusGeometry(r, r * 0.22, 6, 20).lookAt(v3(x, y, 0.6)).translate(x * 0.98, y * 0.98, Math.sqrt(Math.max(0, 1 - x * x - y * y)) * 0.72), SLATE, 'head');      // craters
-  // the crescent it sits in, horned like a bull, set with stars
-  const S = new THREE.Shape(); const n = 40; for (let i = 0; i <= n; i++) { const a = lerp(-2.55, 2.55, i / n); S[i ? 'lineTo' : 'moveTo'](Math.sin(a) * 1.72, -Math.cos(a) * 1.72); } for (let i = 0; i <= n; i++) { const a = lerp(2.55, -2.55, i / n), k = Math.abs(a) / 2.55, r = lerp(1.12, 1.71, k ** 2.6); S.lineTo(Math.sin(a) * r, -Math.cos(a) * r); }
-  put(metal, new THREE.ExtrudeGeometry(S, { depth: 0.14, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 4 }).translate(0, 0, -0.07), WHITE, 'rays', wedge(9)); for (let i = 0; i < 13; i++) { const a = lerp(-1.75, 1.75, i / 12), g = new THREE.OctahedronGeometry(i % 3 ? 0.045 : 0.085).translate(Math.sin(a) * 1.45, -Math.cos(a) * 1.45, 0.12); put(glass, g, [0.55, 1.2, 2.2], 'rays'); }
-  put(metal, new THREE.TorusGeometry(1.03, 0.05, 8, 64), SLATE, 'chest', wedge(8));
-  put(metal, new THREE.TorusGeometry(1.95, 0.022, 6, 72), WHITE, 'rays2', wedge(10)); for (let i = 0; i < 8; i++) put(metal, new THREE.SphereGeometry(i % 2 ? 0.05 : 0.09, 10, 8).translate(Math.sin(i / 8 * TAU) * 1.95, Math.cos(i / 8 * TAU) * 1.95, 0), i % 2 ? WHITE : PALE, 'rays2'); return Object.assign(merged(), { roughness: 0.26, metalness: 0.88 });
+// the metal is carved, see tools/foes/observatory.py; what is put on here is what burns in it: eyes, throat and settings
+const OF = {
+  sun: { eye: [2.6, 1.15, 0.20], stern: 1, iron: { roughness: 0.32, metalness: 0.92 } },
+  moon: { eye: [0.42, 1.15, 2.4], stern: 0.35, iron: { roughness: 0.28, metalness: 0.88 } },
+};
+function mask(kind) {
+  const names = Object.keys(TREE), { put, metal, glass, merged } = forge(names), { eye, stern, iron } = OF[kind], day = kind === 'sun', z = Math.sqrt(1 - 0.36 ** 2 - 0.13 ** 2) * 0.72, G = (g, c, bone) => put(glass, g, c, bone);
+  for (const s of [-1, 1]) { G(new THREE.SphereGeometry(1, 20, 14).scale(0.155, 0.085, 0.075).rotateZ(s * 0.12 * stern).rotateY(s * 0.30).translate(s * 0.36, 0.13, z - 0.045), eye, 'head'); put(metal, new THREE.SphereGeometry(0.042, 12, 9).scale(1, 1.15, 0.5).translate(s * 0.345, 0.128, z + 0.030), as('horn', [0.05, 0.03, 0.03]), 'head'); }
+  G(new THREE.SphereGeometry(1, 16, 10).scale(0.25, 0.15, 0.09).translate(0, -0.46, 0.47), eye, 'head');
+  if (day) {
+    for (let i = 0; i < 32; i++) if (!(i % 2)) G(new THREE.SphereGeometry(0.024, 7, 5).translate(Math.sin(i / 32 * TAU) * 1.085, Math.cos(i / 32 * TAU) * 1.085, 0.062), [2.2, 0.9, 0.2], 'chest');
+    for (let i = 0; i < 12; i++) G(new THREE.ConeGeometry(0.026, 0.64, 4).translate(0, 1.50, 0.036).rotateZ(-i / 12 * TAU), [1.8, 0.62, 0.10], 'rays');
+  } else for (let i = 0; i < 13; i++) { const a = lerp(-1.75, 1.75, i / 12); G(new THREE.OctahedronGeometry(i % 3 ? 0.040 : 0.074).translate(Math.sin(a) * 1.45, -Math.cos(a) * 1.45, 0.115), [0.55, 1.2, 2.2], 'rays'); }
+  return { ...merged(), ...iron, sculpt: sculpted(kind, names) };
 }
 /** Fire or cold light that stands round a ball, always facing the camera. */
 const halo = (cold) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, k: { value: 0 }, size: { value: 4 }, ring: { value: 0 } }, vertexShader: 'uniform float size; varying vec2 q; varying float near; void main(){ q=position.xy; vec4 m=modelViewMatrix*vec4(0.,0.,0.,1.); m.xy+=q*size; m.z-=.3; near=smoothstep(2.,8.,-m.z); gl_Position=projectionMatrix*m; }',
@@ -65,7 +53,7 @@ const glow = (c) => new THREE.ShaderMaterial({ transparent: true, depthWrite: fa
 // ---------------------------------------------------------------- either of them
 class Orb extends Brass {
   constructor(world, kind, pair) {
-    super(rig(kind === 'sun' ? sun() : moon(), TREE), { ...NUMBERS, fx: kind === 'sun' ? 'sun' : 'frost', ail: 'burn', home: [kind === 'sun' ? -3.4 : 3.4, C.z + 1] }, world); this.kind = this.group.name = kind; this.pair = pair; this.e = ECLIPSE; this.day = kind === 'sun'; this.halo = halo(!this.day); this.group.add(this.halo); this.ball.radius = 4; this.shots = []; this.vel = v3(0, 0, 0); this.goal = v3(0, 0, 0); this.aimAt = v3(0, 0, 0);
+    super(rig(mask(kind), TREE), { ...NUMBERS, fx: kind === 'sun' ? 'sun' : 'frost', ail: 'burn', home: [kind === 'sun' ? -3.4 : 3.4, C.z + 1] }, world); this.kind = this.group.name = kind; this.pair = pair; this.e = ECLIPSE; this.day = kind === 'sun'; this.halo = halo(!this.day); this.group.add(this.halo); this.ball.radius = 4; this.shots = []; this.vel = v3(0, 0, 0); this.goal = v3(0, 0, 0); this.aimAt = v3(0, 0, 0);
     this.lane = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), glow(`vec2 u=q.xz; float x=abs(u.x), e=smoothstep(.84,.94,x)*smoothstep(1.,.97,x)+.14+.55*smoothstep(.12,.0,abs(fract(u.y*5.+k*4.-x*.35)-.5)-.02)*step(x,.8); gl_FragColor=vec4(${this.day ? 'vec3(2.2,.85,.14)' : 'vec3(.45,1.,2.)'}*e*(.25+.75*k)*(1.-pow(abs(u.y),8.)),1.);`)); this.lane.visible = false; this.lane.renderOrder = 3; this.lane.frustumCulled = false; this.group.add(this.lane);
     if (this.day) { this.ray = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 20, 1, true).translate(0, 0.5, 0), glow('float f=n2(vec2(atan(q.x,q.z)*3.,q.y*14.-t*9.)); gl_FragColor=vec4(mix(vec3(2.4,.8,.12),vec3(3.,2.1,.9),f)*k*(.5+f),1.);')); this.ray.visible = false; this.ray.renderOrder = 4; this.ray.frustumCulled = false; this.spot = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), ringMaterial([2.2, 0.85, 0.14])); this.spot.visible = false; this.spot.frustumCulled = false; this.group.add(this.ray, this.spot); } else {
       const g = crescent(), m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.1, 1.9, 3.0) }); this.blades = Array.from({ length: 5 }, () => { const b = new THREE.Mesh(g, m); b.visible = false; b.scale.setScalar(0.85); this.group.add(b); return { b, on: false }; });
