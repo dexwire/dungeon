@@ -92,7 +92,18 @@ After the cathedral comes the Forbidden Library, about 310 m of it in four rooms
 
 Add `?level=reading`, `?level=stacks`, `?level=scriptorium` or `?level=vault` to start there.
 
-After the library comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
+After the library comes the Drowned Cloister, about 280 m of it, flooded to the ankle and lit by the moon.
+
+1. The Drowned Walk: a covered way with holes in its vault, and slabs of it lying in the water to step across on.
+2. The Moonlit Garth: a square court with a fountain in the middle and a covered walk all round.
+3. The Cistern: a forest of columns under the court, lit through three wells.
+4. The Heron's Pool: a short hall, then a round pool open to the sky, with stumps of columns standing in it. The Moon Heron stands on the tallest, and wakes once the four enemies in the hall are beaten.
+
+Lightning runs across the water. Where the storm is about to strike, a ring glows on the surface for 1.6 seconds; the strike (12) then spreads through all the water near it and hurts enemies standing in it too. A dry slab, a jump or wings keep the owl out of it. His own lightning does the same for him: whatever it hits in the water, 60% of it runs on to every enemy who is wading nearby. The numbers are in `STORM` in `src/cloister/water.js`.
+
+Add `?level=walk`, `?level=garth`, `?level=cistern` or `?level=mere` to start there.
+
+After the cloister comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
 
 1. The Rope Room: bell ropes that sway out of the owl's way, two galleries with steps up to them, and two lifts that balance each other.
 2. The Clockwork: great wheels that turn and carry whoever stands on them, a pendulum (12) and the tower's clock from behind.
@@ -120,6 +131,10 @@ Add `?level=scopes`, `?level=orrery`, `?level=charts` or `?level=dome` to start 
 | `src/library/index.js` | The Forbidden Library as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/library/rooms.js` | Its rooms: layout (`READING`, `STACKS`, `SCRIPT`, `VAULT`), furniture, lighting and collision |
 | `src/library/kit.js` | Books, shelves, floating candles, drifting pages and the writing on them |
+| `src/cloister/index.js` | The Drowned Cloister as a run: who stands where (`spawns`), names, scenes and sounds |
+| `src/cloister/rooms.js` | Its rooms: layout (`WALK`, `GARTH`, `CISTERN`, `MERE`), lighting and collision |
+| `src/cloister/kit.js` | Arcades, slabs, falling water, lanterns, lilies, reeds, and its own night sky |
+| `src/cloister/water.js` | The water, what is mirrored in it, and the lightning that runs across it. The light version leaves the mirror out |
 | `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes and sounds |
 | `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
@@ -175,6 +190,15 @@ The library has its own. Books and ink go up in smoke, armour falls to pieces. T
 | Large ink creature | 19 | Claws 13, three balls of ink (9 each), and bursts 4 m high (17) |
 | Suit of armour | 12 | Reads at a desk. Sweeps (11), chops (14), lunges from up to 8 m (13), and throws its book at an owl further off or in the air (9) |
 | Captain | 26 | Sweeps 16, chops 20 with a burst of gold where the sword lands, lunges 17 |
+
+The cloister has its own. They wake one group at a time, and their numbers are in `src/cloister/foes.js`.
+
+| In the cloister | Health | What it does |
+| --- | --- | --- |
+| Fountain statue | 9 | Throws water from its urn (8), sweeps a jet of it from side to side (5 at a time), and empties it on the floor round itself (10). Breaks to pieces |
+| Large fountain statue | 21 | Three throws of 9, a longer jet (7), and a wider burst (15) |
+| Reflection | 8 | A glowing ring in the water until the owl comes near, then climbs out of it in his own shape. Strikes with its wings (9), spits (8), sinks, and once its ring stops under him shoots up 3 m high (11). Lightning does half as much again, fire 70% |
+| Large reflection | 19 | Strikes for 14, spits three times (9 each), and shoots up 4 m high (16) |
 
 The Bell Tower has its own. They wake by distance in all directions, so flying higher wakes the next group.
 
@@ -256,6 +280,21 @@ The boss of the library, a drawing in gold leaf with no thickness at all: he sli
 | Goes flat, slides over the floor as a drawing, and shoots up under the owl | 18 | Keep moving, and leave the ring |
 
 He is `src/library/dragon.js`, with his numbers in `DRAGON`.
+
+## The Moon Heron
+
+The boss of the cloister, a marble bird who fights in the air and from the stumps of the columns, and never comes down by herself. 140 health. Enough damage in a row, or LB + RB, brings her down into the water for about 5 seconds, where every blow counts for half as much again. Below half health she is quicker and has one more attack. If the owl falls she is back on her column, whole again.
+
+| Attack | Damage | How to avoid it |
+|---|---|---|
+| Draws a line of light through the owl and dives along it | 18, bleeding | Dash as she stops following him. With a column behind him her beak sticks in it for 3.4 seconds |
+| Seven quills in a fan, twice below half health | 7 each, bleeding | Dash between them |
+| Two blades of moonlight off her wings, then three | 13 each | They slant: jump, or stay under the high end |
+| Beats a storm down into the pool | 16 | Be out of the water when the glow reaches the edge |
+| Pecks from a stump, up to 5 m | 10, bleeding | Keep away, or behind her |
+| Spears of water under the owl, below half health | 14 each | Leave the ring, or fly above 4 m |
+
+She is `src/cloister/heron.js`, with her numbers in `HERON`.
 
 ## The Great Bell
 

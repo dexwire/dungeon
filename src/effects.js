@@ -14,6 +14,7 @@ export const KINDS = {
   ink: { color: [0.24, 0.18, 1.15], light: 0x4a3cff, hot: [0.30, 0.22, 1.15], cool: [0.02, 0.01, 0.16], radius: 4, damage: 0 },
   page: { color: [1.35, 1.05, 0.58], light: 0xffdf9a, hot: [1.30, 1.00, 0.55], cool: [0.30, 0.15, 0.05], radius: 4, damage: 0 },
   gilt: { color: [2.0, 1.15, 0.22], light: 0xffb83c, hot: [2.0, 1.10, 0.22], cool: [0.70, 0.22, 0.02], radius: 4, damage: 0 },
+  water: { color: [0.22, 0.75, 1.10], light: 0x7fd8ff, hot: [0.40, 0.80, 1.00], cool: [0.03, 0.16, 0.26], radius: 4, damage: 0 },      // in the cloister
   // in the observatory: starlight, the sun's own fire, and the cold of the moon
   star: { color: [0.85, 1.20, 2.0], light: 0x9fc4ff, hot: [1.05, 1.35, 2.1], cool: [0.05, 0.12, 0.55], radius: 4, damage: 0 },
   sun: { color: [2.3, 1.10, 0.25], light: 0xffa43c, hot: [2.4, 1.25, 0.30], cool: [0.85, 0.16, 0.01], radius: 4, damage: 0 },

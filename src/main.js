@@ -315,7 +315,7 @@ async function travel(hero, run, level = run.levels[0]) {
     for (const c of Object.values(crews)) for (const e of c.list) scene.remove(e.group); for (const e of [...Object.values(halves), foe, ...(reserve?.list ?? []), ...hung]) if (e) scene.remove(e.group);
     for (const o of [crews, halves]) for (const k of Object.keys(o)) delete o[k]; foe = reserve = guards = null; hung = []; roster.length = 0; fx.ails.on.clear(); fx.focus = fx.locked = null;
     const built = { module: run, ...run.build(world, world.kit) }; world.swap(built); for (const l of Object.values(built.levels)) await warm.ready(l.group);
-    const people = await run.people(world); for (const [k, c] of Object.entries(people.crews)) { for (const e of c.list) await join(e, hero); crews[k] = c; } for (const [k, h] of Object.entries(people.halves)) { if (h) await join(h, hero); halves[k] = h; }
+    const people = await run.people(world, hero); for (const [k, c] of Object.entries(people.crews)) { for (const e of c.list) await join(e, hero); crews[k] = c; } for (const [k, h] of Object.entries(people.halves)) { if (h) await join(h, hero); halves[k] = h; }
     arrive(hero, level); hero.revive(world.start);
   } catch (e) { console.error('The next levels did not load.', e); $('#load').classList.remove('done'); fail('The next levels did not load. Check the connection and refresh the page.'); return; }
   moving = null;
