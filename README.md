@@ -83,7 +83,16 @@ All are built by code when the game starts; there are no model files for them. E
 3. The yard, about 95 m long and indoors: a vaulted lane, then a graveyard court under a great vault of stone and leaded glass, up to the front of the cathedral. Once its twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors open.
 4. The cathedral, about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
 
-After the cathedral comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
+After the cathedral comes the Forbidden Library, about 310 m of it in four rooms with doors between them.
+
+1. The Reading Hall: two storeys of shelves, a long carpet, and desks where suits of armour sit and read.
+2. The Stacks: free-standing shelves as tall as houses with alleys between them. One has come down across the middle: walk under it or fly over.
+3. The Scriptorium: slanting desks, sheets hung up to dry, and a well of ink that has overflowed.
+4. The Chamber of the Manuscript: a short hall, then a dome where a giant book stands open. The Illuminated Dragon is drawn on its right-hand page, and comes off it once the five guardians in the hall are beaten.
+
+Add `?level=reading`, `?level=stacks`, `?level=scriptorium` or `?level=vault` to start there.
+
+After the library comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
 
 1. The Rope Room: bell ropes that sway out of the owl's way, two galleries with steps up to them, and two lifts that balance each other.
 2. The Clockwork: great wheels that turn and carry whoever stands on them, a pendulum (12) and the tower's clock from behind.
@@ -99,6 +108,9 @@ Add `?level=ropes`, `?level=clock`, `?level=bells` or `?level=belfry` to start t
 | `src/yard.js` | The third level: layout (`YARD`), its roof, graves, trees, the cathedral's front, its lighting and collision |
 | `src/cathedral.js` | The fourth level: layout (`PLAN`), lighting and collision |
 | `src/runs.js` | The levels after the cathedral, four to a run, each run built only when the owl gets there. The game ends after the last of them |
+| `src/library/index.js` | The Forbidden Library as a run: who stands where (`spawns`), names, scenes and sounds |
+| `src/library/rooms.js` | Its rooms: layout (`READING`, `STACKS`, `SCRIPT`, `VAULT`), furniture, lighting and collision |
+| `src/library/kit.js` | Books, shelves, floating candles, drifting pages and the writing on them |
 | `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes, sounds and the ending |
 | `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
@@ -140,6 +152,17 @@ The ten chandelier spiders of the first level hang from the vault until the owl 
 They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and have no animation clips: each leg places its own foot. At most two spit at the same time, and tables and columns stop the fire. When one dies its candles go out, and the hall grows darker.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+
+The library has its own. Books and ink go up in smoke, armour falls to pieces. Their numbers are in `src/library/foes.js`.
+
+| In the library | Health | What it does |
+| --- | --- | --- |
+| Book | 5 | Asleep on a pile of others. Flaps about, opens wide and dives to bite (9) |
+| Large folio | 14 | As the small one, with a bigger bite (15). Throws three of its own pages (7 each, and bleeding) |
+| Ink creature | 8 | A blot on a page on the floor until the owl comes near. Rakes with its claws (9), spits ink (8, and poison), and sinks into the floor: once the pool stops under the owl it bursts upwards, 3 m high (11) |
+| Large ink creature | 19 | Claws 13, three balls of ink (9 each), and bursts 4 m high (17) |
+| Suit of armour | 12 | Reads at a desk. Sweeps (11), chops (14), lunges from up to 8 m (13), and throws its book at an owl further off or in the air (9) |
+| Captain | 26 | Sweeps 16, chops 20 with a burst of gold where the sword lands, lunges 17 |
 
 The Bell Tower has its own. They wake by distance in all directions, so flying higher wakes the next group.
 
@@ -198,6 +221,19 @@ He sits on a plinth below the apse windows as a statue, and wakes when the small
 Glass knights join him while the fight lasts. The first steps out of an apse window after 8 seconds, then one every 14, coming faster each time, up to three at once. Beating one keeps the next away for at least 8 seconds, so you can leave them and let them add up, or clear them and have him to yourself for a while. When he falls they break too. The timing is in `RESERVE` in `src/reserve.js`.
 
 Enough damage in a row makes him flinch, or knocks him out of the sky. Below half health he is quicker, swipes up to three times running and spits three balls of fire at once. At zero health he goes up in smoke, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
+
+## The Illuminated Dragon
+
+The boss of the library, a drawing in gold leaf with no thickness at all: he slides off the page of the great manuscript, and his body follows wherever his head has been. 95 health. Five loose pages hang on him as armour, shown as marks under his bar, and while he has any only 35% of a blow gets through. Fire, burning and purple (at 70%) burn them away one by one. Without them he drops to the floor for 6.5 seconds, open to everything, then goes back into the book for three new ones. If the owl falls he is back on his page, whole again.
+
+| Attack | Damage | How to avoid it |
+|---|---|---|
+| Swoop, down a lane of light on the floor. Twice below half health | 17, bleeding | Leave the lane, or fly over 3 m |
+| Molten gold, three balls, five below half health | 11 each, burning | Dash |
+| Letters of gold written on the floor, five, then eight below half health | 15 each, burning | Leave the ring before it closes |
+| Goes flat, slides over the floor as a drawing, and shoots up under the owl | 18 | Keep moving, and leave the ring |
+
+He is `src/library/dragon.js`, with his numbers in `DRAGON`.
 
 ## The Great Bell
 

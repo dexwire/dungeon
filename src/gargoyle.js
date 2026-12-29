@@ -320,7 +320,7 @@ export class Gargoyle {
       s.p.addScaledVector(s.v, dt); fx.frameBalls.push([kind, s.p.clone(), 0.24, 1]);
       for (let i = 0; i < 3; i++) fx.sparks.add(s.p.x + rand(0.08), s.p.y + rand(0.08), s.p.z + rand(0.08), rand(0.8), rand(0.8), rand(0.8), 0.3 + Math.random() * 0.4, 0.17, K.hot, K.cool, { rise: 1.2, grow: 0.5 });
       if (near < 0.75 || s.p.y < 0.08 || s.age > 3.5 || solids.hits(s.p)) {
-        s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode(kind, s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p, kind === 'fire' ? 'burn' : 'poison');
+        s.dead = true; s.p.y = Math.max(0.1, s.p.y); fx.explode(kind, s.p, this.c.spit.radius, false, 0); this._strike(hero, fx, this.c.spit.damage, () => near < this.c.spit.radius, s.p, this.c.ail ?? (kind === 'fire' ? 'burn' : 'poison'));
       }
     }
     this.shots = this.shots.filter((s) => !s.dead);
