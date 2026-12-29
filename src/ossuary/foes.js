@@ -20,7 +20,7 @@ const dweller = (Up) => class extends Up {
   _dark(gather) { Object.assign(this.u, { seen: { value: v3(0.2, 0.2, 0.2) }, char: { value: 0 }, near: { value: gather }, now: { value: 0 } }); for (const m of this.meshes) if (m.material !== this.glow) shaded(m.material, this.u); }
   _plinth() { this.homeYaw = this.c.yaw ?? Math.PI; this.solid = [...this.c.home, 0, -1]; }
   _doze(dt, { alive, flat }) { const c = this.c; if (!alive || this.sealed) return; if (flat < c.wakeRange) this._go('wake', 'Wake'); else if (flat < c.wakeRange * 2 && (this.stir -= dt) < 0) { this.stir = 1.6 + Math.random() * 3; this.twitch = 1; } }
-  update(dt, ...o) { this.twitch = Math.max(0, (this.twitch ?? 0) - 1.5 * dt); super.update(dt, ...o); this.u.now.value = this.t % 600; DARK.at(this.target.pos, this.u.seen.value).multiplyScalar(0.85); }
+  update(dt, ...o) { this.twitch = Math.max(0, (this.twitch ?? 0) - 1.5 * dt); super.update(dt, ...o); DARK.eye = o[3]; this.u.now.value = this.t % 600; DARK.at(this.target.pos, this.u.seen.value).multiplyScalar(0.85); }
 };
 
 // ================================================================ hounds

@@ -14,7 +14,7 @@ const spawns = {
   scriptorium: [ink(-1.6, 186, 1), ink(2.2, 190, 1), armor(-6.4, 193, N, 1), ink(6.5, 204, 2), armor(6.8, 199, S, 2, true), ink(-6.6, 209, 2), book(4.4, 215, 3, true), ink(0.5, 222, 3, true), armor(-6.4, 226, S, 3), ink(3.4, 230, 4), armor(6.6, 236, S, 4, true), book(-3.4, 236, 4, true)],
   vault: [book(-2.6, 259, 1), book(2.6, 260, 1), armor(-3.6, 266, S, 1, true), armor(3.6, 268, S, 1, true), book(0, 271, 1)],
 };
-/** The Forbidden Library: levels five to eight. See runs.js for what each part is. */
+/** The Forbidden Library: levels nine to twelve. See runs.js for what each part is. */
 export const LIBRARY = {
   levels: ['reading', 'stacks', 'scriptorium', 'vault'],
   scenes: {

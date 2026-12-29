@@ -8,6 +8,8 @@ export const GLOWS = 8, REACH = 30;                                       // how
 export const HUES = { fire: [1.0, 0.50, 0.17], bolt: [0.30, 0.62, 1.25], both: [0.72, 0.30, 1.30] };
 const PALM = { L: [1.5, 3.4, HUES.fire], R: [1.35, 3.2, HUES.bolt] };      // the owl's hands: how bright at rest, how much more with a full charge, and the colour
 
+const damp = (a, b) => a + (b - a) * 0.12;
+
 class Dark {
   constructor() { this.glow = { value: Array.from({ length: GLOWS }, () => new THREE.Vector4(0, -99, 0, 0)) }; this.hue = { value: Array.from({ length: GLOWS }, () => new THREE.Vector3()) }; this.guests = []; this.room = null; this._v = new THREE.Vector3(); this._d = new THREE.Vector3(); }
 
@@ -20,6 +22,8 @@ class Dark {
     ['L', 'R'].forEach((s, i) => { const [rest, more, hue] = PALM[s], full = Math.max(a[s].held || a[s].pending ? a[s].draw : 0, b && (b.kind === 'both' || (b.kind === 'fire') === (s === 'L')) ? 0.3 + 0.7 * b.power : 0, la, sw); hero.at(`cast_socket_${s}`, this._v); G[i].set(this._v.x, Math.max(this._v.y, p.y + 0.5) + 0.25, this._v.z, (rest + more * full) * low * (0.94 + 0.06 * Math.sin(fx.t * (13 + i * 4)) * Math.sin(fx.t * 7.3))); H[i].set(...hue); });
     fx.lights.forEach((l, i) => { G[2 + i].set(l.position.x, l.position.y, l.position.z, Math.min(10, l.intensity * 0.36)); H[2 + i].set(l.color.r, l.color.g, l.color.b); });      // whatever flies, bursts or burns
     const near = this.guests.map((g) => [g[4] / (1 + 0.02 * ((g[0] - p.x) ** 2 + (g[2] - p.z) ** 2)), g]).sort((x, y) => y[0] - x[0]); for (let i = 5; i < GLOWS; i++) { const g = near[i - 5]?.[1]; if (g) { G[i].set(g[0], g[1], g[2], g[4]); H[i].set(...g[3]); } else G[i].w = 0; } this.guests.length = 0;
+    // in a scene the camera is far from the owl's hands, so a lantern goes ahead of it
+    const film = this.eye && document.body.classList.contains('film'); this.film = damp(this.film ?? 0, film ? 1 : 0); if (this.film > 0.02 && this.eye) { this._d.set(0, 0, -1).applyQuaternion(this.eye.quaternion); const e = this.eye.position; G[7].set(e.x + this._d.x * 1.2, Math.max(1.2, e.y + 1.3), e.z + this._d.z * 1.2, this.film * (room.key === 'shrine' ? 7 : 8)); H[7].set(1.0, 0.62, 0.32); }
   }
 
   /** How bright it is at a point, as a colour. */
