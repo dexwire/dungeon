@@ -60,7 +60,7 @@ class Body:
                 if q is not None: w = e @ q; e = e + (w * (1 / flat - 1))[..., None] * q
                 r = a[3] + (b[3] - a[3]) * t; g = np.linalg.norm(e, axis=-1) - r; g = g * (flat if q is not None else 1) if False else g; best = g if best is None else np.minimum(best, g)
             return best * (0.75 if q is not None and flat < 0.6 else 1)
-        m = L[:, 3].max(); return s.shape(bone, f, L[:, :3].min(0) - m, L[:, :3].max(0) + m, **o)
+        m = L[:, 3].max() * max(1, flat); return s.shape(bone, f, L[:, :3].min(0) - m, L[:, :3].max(0) + m, **o)
     def box(s, bone, at, half, rot=None, r=0.01, **o):
         c = V(*at); h = V(*half) - r; R = euler(*rot) if rot else None; b = float(np.linalg.norm(half))
         def f(p):

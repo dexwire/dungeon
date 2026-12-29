@@ -3,6 +3,7 @@ import { Doors } from '../doors.js';
 import { move, home } from '../shots.js';
 import { trail } from '../story.js';
 import { Guards } from '../guards.js';
+import { carved } from '../sculpt.js';
 import { Orangery, Palms, Briars, Rosarium, glassCeiling, ORANGERY, PALMS, BRIARS, ROSARIUM } from './rooms.js';
 import { stagAt as stag, mothAt } from './foes.js';
 import { Rose, ROSE } from './rose.js';
@@ -37,5 +38,5 @@ export const GLASSHOUSE = {
     const doors = (from, F, to) => new Doors(kit.scene, levels[from].wood, solids, { hinge: to.south - 0.7, ahead: [F.north, to.south + 12], behind: [F.south - 4, to.south] });
     return { solids, levels, ceiling: 22, spawns, exits: { orangery: doors('orangery', ORANGERY, PALMS), palms: doors('palms', PALMS, BRIARS), briars: doors('briars', BRIARS, ROSARIUM) }, starts: { orangery: [0, 4], palms: [0, P + 3.4], briars: [0, B + 3.4], rosarium: [0, R + 3.4] }, mids: { orangery: 36, palms: 105, briars: 169, rosarium: 237 } };
   },
-  async people(world, hero) { world.owl = hero; return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { orangery: null, palms: null, briars: null, rosarium: new Rose(world, world.levels.rosarium) } }; },
+  async people(world, hero) { world.owl = hero; await carved('stag', 'rose'); return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { orangery: null, palms: null, briars: null, rosarium: new Rose(world, world.levels.rosarium) } }; },
 };
