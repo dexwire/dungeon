@@ -19,6 +19,18 @@ export function feather(l, w, { bend = 0.06, tip = 0.5, cup = 0.10, ragged = 0, 
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 3)); g.setAttribute('layN', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+/** One leaf, which stands along +y from its stalk with its good side to +z, folded along the rib. bend: how far the tip hangs back, as a share of its length. Wants the finish LEAFY. */
+export function leaf(l, w, { bend = 0.18, fold = 0.35, n = 4 } = {}) {
+  const pos = [], lay = [], idx = []; for (let i = 0; i <= n; i++) { const t = i / n, h = i === n ? 0 : w * Math.sin(Math.PI * Math.min(1, 0.10 + t * 0.92) ** 0.8), z = -bend * l * t * t; for (const u of [-1, 0, 1]) { pos.push(u * h, l * t, z + (u ? fold * h : 0)); lay.push(0.25 + u * 0.24, -t, 0); } if (i) for (const k of [0, 1]) { const a = (i - 1) * 3 + k, b = i * 3 + k; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 3)); g.setAttribute('layN', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+export const LEAFY = { tiles: 0.2 };
+/** A sheet that is as smooth as `at(u, v)` is, u from -1 to 1 and v from 0 to 1, in U by V squares. tone: the colour at a point, for those that are not all of one colour. lay: where on the picture of its material a point lies. */
+export function sheet(at, U, V, { tone = null, lay = null } = {}) {
+  const pos = [], col = [], on = [], idx = []; for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++) { const u = i / U * 2 - 1, v = j / V, p = at(u, v); pos.push(p.x, p.y, p.z); if (tone) col.push(...tone(u, v)); if (lay) on.push(...lay(u, v)); if (i && j) { const a = (j - 1) * (U + 1) + i - 1, b = a + U + 1; idx.push(a, a + 1, b + 1, a, b + 1, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); if (tone) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); if (lay) { g.setAttribute('lay', new THREE.Float32BufferAttribute(on, 3)); g.setAttribute('layN', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 2 ? 1 : 0)), 3)); } g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 /** Gathers the parts of a body, each fixed to one of the bones in `names`, into one piece of metal and one that glows. A colour made with `as` says what a part is made of; `plain` is for those that do not. */
 export function forge(names, plain = 'plain') {
   const metal = [], glass = [];
@@ -26,7 +38,7 @@ export function forge(names, plain = 'plain') {
   const put = (list, geo, colour, bone, cut = () => 0) => {
     const g = geo.index ? geo.toNonIndexed() : geo; if (list === glass) g.computeVertexNormals(); const p = g.attributes.position, at = names.indexOf(bone), n = p.count, out = new THREE.BufferGeometry(), fill = (k, w, type, f) => { const a = new type(n * w); for (let i = 0; i < n; i++) a.set(f(i), i * w); out.setAttribute(k, new THREE.BufferAttribute(a, w)); }, bits = new Map(), of = [];
     for (let i = 0; i < n; i += 3) { const c = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3), key = cut(...c); let b = bits.get(key); if (!b) bits.set(key, b = { sum: [0, 0, 0], n: 0, seed: [Math.random(), Math.random(), Math.random()] }); c.forEach((x, k) => { b.sum[k] += x; }); b.n++; of.push(b); }
-    out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [at, 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
+    out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); if (g.attributes.color) out.setAttribute('color', g.attributes.color); else fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [at, 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
     if (list === metal) { const f = finishOf(colour, plain); fill('fin', 4, Float32Array, () => [f.layer, f.tiles, f.metal, f.rough]); fill('wear', 3, Float32Array, () => [1, 0, f.bump]); for (const [k, own] of [['lay', 'position'], ['layN', 'normal']]) out.setAttribute(k, g.attributes[k] ?? g.attributes[own].clone()); }
     fill('mid', 3, Float32Array, (i) => { const b = of[Math.floor(i / 3)]; return b.sum.map((x) => x / b.n); }); fill('seed', 3, Float32Array, (i) => of[Math.floor(i / 3)].seed); list.push(out);
   };
