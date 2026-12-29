@@ -3,6 +3,7 @@ import { Doors } from '../doors.js';
 import { move, home } from '../shots.js';
 import { trail } from '../story.js';
 import { Guards } from '../guards.js';
+import { carved } from '../sculpt.js';
 import { Casting, Moulds, Rivers, Furnace, foundryCeiling, CASTING, MOULDS, RIVERS, FURNACE } from './rooms.js';
 import { Founder, FOUNDER } from './founder.js';
 import { castAt as cast, hammerAt as hammer } from './foes.js';
@@ -36,5 +37,5 @@ export const FOUNDRY = {
     const doors = (from, P, to) => new Doors(kit.scene, levels[from].wood, solids, { hinge: to.south - 0.7, ahead: [P.north, to.south + 12], behind: [P.south - 4, to.south] });
     return { solids, levels, ceiling: 20, spawns, exits: { casting: doors('casting', CASTING, MOULDS), moulds: doors('moulds', MOULDS, RIVERS), rivers: doors('rivers', RIVERS, FURNACE) }, starts: { casting: [0, 5], moulds: [0, MOULDS.south + 3.4], rivers: [0, RIVERS.south + 3.4], furnace: [0, FURNACE.south + 3.4] }, mids: { casting: 36, moulds: 105, rivers: 175, furnace: 252 } };
   },
-  async people(world) { return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { casting: null, moulds: null, rivers: null, furnace: new Founder(world, world.levels.furnace) } }; },
+  async people(world) { await carved('cast', 'hammer', 'founder'); return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { casting: null, moulds: null, rivers: null, furnace: new Founder(world, world.levels.furnace) } }; },
 };
