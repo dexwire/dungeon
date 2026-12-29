@@ -8,7 +8,7 @@ import { Court, FAR, PLAIN, SMOOTH } from '../cloister/kit.js';
 import { Briar, Cresset } from './briar.js';
 
 /** What the four houses are put together from: painted iron and old glass, whatever has grown up inside it, and the moon coming through both. */
-export const PAINT = [0.62, 0.76, 0.70], RUST = [0.30, 0.17, 0.10], BRICK = [0.46, 0.27, 0.22], CLAY = [0.62, 0.30, 0.18], SOIL = [0.09, 0.065, 0.05], TRUNK = [0.24, 0.17, 0.12], VINE = [0.15, 0.21, 0.09];
+export const PAINT = [0.62, 0.76, 0.70], RUST = [0.30, 0.17, 0.10], BRICK = [0.46, 0.27, 0.22], CLAY = [0.62, 0.30, 0.18], SOIL = [0.09, 0.065, 0.05], TRUNK = [0.50, 0.38, 0.27], VINE = [0.15, 0.21, 0.09];
 export const GREEN = { deep: [0.09, 0.24, 0.12], leaf: [0.17, 0.38, 0.15], palm: [0.15, 0.37, 0.20], lime: [0.32, 0.50, 0.15], blue: [0.12, 0.32, 0.28], dry: [0.42, 0.31, 0.12], wine: [0.30, 0.07, 0.13] };
 const { min, max, abs, hypot, PI, sin, cos } = Math, TAU = PI * 2, SILVER = 'vec3(.66,.90,1.10)', f2 = (x) => x.toFixed(2);
 
