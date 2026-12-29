@@ -1,3 +1,4 @@
+import { carved } from '../sculpt.js';
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
 import { Guards } from '../guards.js';
@@ -55,6 +56,7 @@ export const MIRRORS = {
     return { solids, levels, ceiling: 20, spawns, exits, starts: { promenade: [0, 5], cabinet: [0, CABINET.south + 4], ballroom: [0, BALLROOM.south + 4], glass: [0, GLASS.south + 4] }, mids: { promenade: 36, cabinet: 105, ballroom: B, glass: G } };
   },
   async people(world, hero) {
+    await carved('lord', 'lady', 'grasp');
     const glass = new MirrorOwl(world, hero); for (const k of ['promenade', 'cabinet', 'ballroom']) glass.haunt(world.levels[k]);
     return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { promenade: null, cabinet: null, ballroom: null, glass } };
   },
