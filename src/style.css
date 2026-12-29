@@ -62,6 +62,20 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #foe b { background: linear-gradient(#8dffc9, #1f9a6a); }
 #foe em { display: flex; justify-content: center; gap: 5px; height: 8px; margin-top: 6px; }
 #foe em i { width: 14px; height: 8px; border: 0; border-radius: 1px; background: #f2dfb4; box-shadow: 0 1px 3px #000; }
+/* a boss with two bodies: a bar for each, and what it cannot stand */
+#foe .pair { display: none; gap: 18px; }
+#foe.duo { width: min(560px, 82vw); }
+#foe.duo > :is(span, i, em) { display: none; }
+#foe.duo .pair { display: flex; }
+#foe .pair > div { flex: 1; transition: opacity .8s; }
+#foe .pair .out { opacity: .3; }
+#foe .pair small { display: block; margin-top: 5px; font-size: 12px; font-weight: 600; }
+#foe [data-weak=bolt] span { color: #ffd99a; }
+#foe [data-weak=bolt] b { background: linear-gradient(#ffe08a, #e08a1c); }
+#foe [data-weak=bolt] small { color: #8fc4ff; }
+#foe [data-weak=fire] span { color: #dbe8ff; }
+#foe [data-weak=fire] b { background: linear-gradient(#f2f7ff, #7f9fd8); }
+#foe [data-weak=fire] small { color: #ffab6b; }
 #foe.glass span { color: #dccbff; }
 #foe.glass b { background: linear-gradient(90deg, #4f7dff, #a45cff 45%, #ff4d6d 75%, #ffb347); }
 #left { position: fixed; left: 50%; top: max(44px, calc(env(safe-area-inset-top) + 34px)); transform: translateX(-50%); color: #cfe9d8; font-weight: 650; text-shadow: 0 1px 4px #000; opacity: 0; transition: opacity .6s; pointer-events: none; }

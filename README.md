@@ -97,9 +97,18 @@ After the library comes the Bell Tower, four rooms one above the other. The way 
 1. The Rope Room: bell ropes that sway out of the owl's way, two galleries with steps up to them, and two lifts that balance each other.
 2. The Clockwork: great wheels that turn and carry whoever stands on them, a pendulum (12) and the tower's clock from behind.
 3. The Swinging Bells: three bells that knock an owl out of the air (12) if he is in their way.
-4. The Belfry: open to the sky, where the Great Bell hangs. The game ends here, with the sunrise.
+4. The Belfry: open to the sky, where the Great Bell hangs.
 
-Add `?level=ropes`, `?level=clock`, `?level=bells` or `?level=belfry` to start there. Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
+Add `?level=ropes`, `?level=clock`, `?level=bells` or `?level=belfry` to start there.
+
+On top of the tower is the Frozen Observatory, about 250 m of it in four rooms with doors between them.
+
+1. The Hall of Telescopes: brass telescopes at tall frosted windows, a giant one that has fallen across the way, and long icicles that crack and drop (10) when someone walks beneath.
+2. The Orrery: a round room with a turning model of the planets. They knock down an owl who gets in their way (12), and the low ones sweep the floor. The toothed wheel in the middle carries whoever stands on it.
+3. The Hall of Star Charts: a black glass floor with the sky under it, and a great globe in its rings. Stars fall where a ring closes on the floor (10), until the doors are open.
+4. The Glass Dome: northern lights outside, a great telescope, and four stones to hide behind. The Eclipse hangs under the top of it. The game ends here, with the sunrise.
+
+Add `?level=scopes`, `?level=orrery`, `?level=charts` or `?level=dome` to start there. Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
 
 | File | Does |
 |---|---|
@@ -111,9 +120,12 @@ Add `?level=ropes`, `?level=clock`, `?level=bells` or `?level=belfry` to start t
 | `src/library/index.js` | The Forbidden Library as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/library/rooms.js` | Its rooms: layout (`READING`, `STACKS`, `SCRIPT`, `VAULT`), furniture, lighting and collision |
 | `src/library/kit.js` | Books, shelves, floating candles, drifting pages and the writing on them |
-| `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes, sounds and the ending |
+| `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes and sounds |
 | `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
+| `src/observatory/index.js` | The Frozen Observatory as a run: who stands where (`spawns`), names, scenes, sounds and the ending |
+| `src/observatory/rooms.js` | Its rooms: layout (`SCOPES`, `ORRERY`, `CHARTS`, `DOME`), lighting, collision, and everything in them that moves or falls |
+| `src/observatory/kit.js` | Ice, brass, frosted glass, telescopes, star charts and the night sky |
 | `src/masonry.js` | Walls, arches, columns and vaults they are put together from |
 | `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
 | `src/warm.js` | Gets everything ready to be drawn before it is first seen |
@@ -174,6 +186,16 @@ The Bell Tower has its own. They wake by distance in all directions, so flying h
 | Large clockwork saint | 20 | The same with more reach: 20, 14, 15 and 12 |
 
 They are `src/bats.js` and `src/saints.js`, built from parts and shattered by `src/brass.js`, which the chandelier spiders share.
+
+The Frozen Observatory has constellations. Asleep they are a few dim stars; awake, lines of light join them and the night sky fills in the body. Their numbers are in `src/observatory/beasts.js`.
+
+| In the observatory | Health | What it does |
+| --- | --- | --- |
+| Star hound | 9 | Bites (9), pounces (12), and draws a line on the floor that it then streaks along (12) |
+| Star lion | 20 | The same, larger and with a mane: 14, 17 and 17 |
+| Star bear | 24 | Sweeps with either paw (13), rears up and comes down in a ring (18), and throws stars (8) at an owl who is far off or in the air |
+| Star eagle | 7 | Stoops (10) and looses three feathers (6) |
+| Large star eagle | 18 | The same: 14, and five feathers of 8 |
 
 ## The lions' roar
 
@@ -249,6 +271,19 @@ The boss of the Bell Tower, a giant who hides under its own bell. It hangs in th
 | Calls bronze bats, at two thirds and at one third of its health | They fall with it |
 
 It is `src/greatbell.js`, with its numbers in `GREATBELL`.
+
+## The Eclipse
+
+The boss of the observatory and the last of the game: a brass sun and a silver moon, 52 health each, with a bar each. They come down once the dome's beasts are beaten, and the fight is over when both have fallen.
+
+The sun takes half as much again from lightning and about a third from fire, and does not burn. The moon is the other way round: half as much again from fire and burning, a third from lightning. Purple does its usual damage to both, and both bumpers together knock one to the floor.
+
+- The sun throws fans of fire (9 a ball), draws a beam across the floor (14), and rolls on its rim (16). If it rolls into a wall or a stone it lies dazed.
+- The moon throws crescents that come back (11), raises ice from marked rings (12), and lies flat to mow down a lane (14).
+- Twice, as their health runs down, they meet in the middle and the dome goes dark. A few seconds later a burst of light (28) hits everyone it can see. Get behind one of the four stones, where the floor gleams blue, or break it up with both bumpers, which leaves both of them dazed.
+- One left alone is quicker and does more at a time.
+
+It is `src/observatory/eclipse.js`, with its numbers in `ECLIPSE`.
 
 ## Sound
 
