@@ -36,7 +36,7 @@ The circle on the target takes on the look of the attack in hand: flame, lightni
 
 ## Menus and tutorial
 
-The game opens on a main menu with Play, Levels and Tutorial. Levels lists the nine places in the order they are played, then the four levels of the one chosen, with the name of any boss; all of them are open from the start. Choosing one loads the page afresh at that level. The pause button (also on screen, top right) stops the game and offers Resume, Restart checkpoint and Menu. A checkpoint is the start of a level: the owl goes back there with full health, and enemies already beaten stay beaten. The main menu then has Continue, Levels, Tutorial and New game, which starts over from the first level. All of it works with a controller (left stick or D-pad, A, B), keyboard, mouse or touch.
+The game opens on a main menu with Play, Levels and Tutorial. Levels lists the eight places in the order they are played, then the four levels of the one chosen, with the name of any boss; all of them are open from the start. Choosing one loads the page afresh at that level. The pause button (also on screen, top right) stops the game and offers Resume, Restart checkpoint and Menu. A checkpoint is the start of a level: the owl goes back there with full health, and enemies already beaten stay beaten. The main menu then has Continue, Levels, Tutorial and New game, which starts over from the first level. All of it works with a controller (left stick or D-pad, A, B), keyboard, mouse or touch.
 
 The tutorial is eleven short lessons with the real controls, on straw dummies near the start of the level the owl is in. Opened in the middle of a game, it puts the owl back exactly where he was. Pausing in it offers to skip a lesson or leave.
 
@@ -83,15 +83,7 @@ All are built by code when the game starts; there are no model files for them. E
 3. The yard, about 95 m long and indoors: a vaulted lane, then a graveyard court under a great vault of stone and leaded glass, up to the front of the cathedral. Once its twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors open.
 4. The cathedral, about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
 
-After the cathedral comes the Ossuary, about 260 m of catacombs in four rooms. Nothing in it shines by itself: what can be seen is lit by the owl's own fire and lightning. Candles, bowls and chandeliers catch from any attack that reaches them, burn in its colour and stay lit. Go straight there with `?level=charnel`, `warren`, `chapel` or `shrine`.
-
-- **Bone hounds** (7 health, the two-headed ones 17) fall to pieces when they are beaten, and put themselves together again about 5 seconds later unless the pieces are burnt. A last blow with fire burns them at once.
-- **Candle wraiths** (9 health, the big ones 20) heal and grow when hit with fire, and then hit harder and burst into a ring of flame. Lightning hurts them more and shrinks them.
-- **The Reliquary King** (90 health) wears two of the eight limbs that hang in the walls of his hall: scythe, maul, candles or whip. The marks under his bar are the limbs left. Blows break them off, and while he wears any, less of a blow gets through. When both are gone he charges for a while, then calls for the next two: hit him hard while he does, and they fall and break.
-
-The code is in `src/ossuary/`: `index.js` (who stands where, scenes, sounds), `rooms.js`, `kit.js`, `dark.js` (the light), `foes.js` and `king.js` (his numbers are in `KING`).
-
-After the Ossuary comes the Forbidden Library, about 310 m of it in four rooms with doors between them.
+After the cathedral comes the Forbidden Library, about 310 m of it in four rooms with doors between them.
 
 1. The Reading Hall: two storeys of shelves, a long carpet, and desks where suits of armour sit and read.
 2. The Stacks: free-standing shelves as tall as houses with alleys between them. One has come down across the middle: walk under it or fly over.
