@@ -113,7 +113,7 @@ class Model:
         c = P[F].mean(1); lead = W[F].sum(1).argmax(1); seeds = c[rng.choice(len(c), min(pieces, len(c)), replace=False)]; _, bit = kmeans2(np.column_stack([c, lead * 0.12]), np.column_stack([seeds, lead[[np.argmin(((c - q) ** 2).sum(1)) for q in seeds]] * 0.12]), minit='matrix', iter=8)
         key = np.stack([F.ravel(), np.repeat(bit, 3), np.repeat(np.array([np.bincount(t).argmax() for t in M[F]]), 3)], 1); u, inv = np.unique(key, axis=0, return_inverse=True); I = inv.ravel(); P, N, C, W, mat, bit = P[u[:, 0]], N[u[:, 0]], C[u[:, 0]], W[u[:, 0]], u[:, 2], u[:, 1]
         # in the order they are used, which is what graphics cards like
-        lo, hi = P.min(0), P.max(0); q = np.round((P - lo) / (hi - lo) * 65535).astype('<u2'); top = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, top, 1); w[w < 0.04 * w[:, :1]] = 0; w = np.round(w / w.sum(1, keepdims=True) * 255).astype(int); w[:, 0] += 255 - w.sum(1)
+        lo, hi = P.min(0), P.max(0); q = np.round((P - lo) / (hi - lo) * 65535).astype('<u2'); top = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, top, 1); top, w = [np.pad(x, ((0, 0), (0, 4 - x.shape[1]))) for x in (top, w)]; w[w < 0.04 * w[:, :1]] = 0; w = np.round(w / w.sum(1, keepdims=True) * 255).astype(int); w[:, 0] += 255 - w.sum(1)
         big = len(P) > 65535; blocks = [q.tobytes(), np.round(N * 32767).astype('<i2').tobytes(), I.astype('<u4' if big else '<u2').tobytes(), np.round(np.sqrt(np.clip(C, 0, 4) / 4) * 255).astype('u1').tobytes(), top.astype('u1').tobytes(), w.astype('u1').tobytes(), mat.astype('u1').tobytes(), bit.astype('u1').tobytes()]
         head = json.dumps(dict(v=len(P), i=len(I), big=big, lo=[round(float(x), 5) for x in lo], hi=[round(float(x), 5) for x in hi], mats=s.mats, bones=s.names)).encode(); head += b' ' * (-(len(head) + 4) % 4); os.makedirs(OUT, exist_ok=True); data = struct.pack('<I', len(head)) + head
         for b in blocks: data += b + b'\0' * (-len(b) % 4)
@@ -152,3 +152,43 @@ def hand(b, bone, at, s, size=1.0, curl=0.35, spread=1.0, turn=None, col=None, m
 def ridge(x, sharp=0.6):
     """Folds of cloth, -1 to 1: broad backs and narrow valleys."""
     return 1 - 2 * np.abs(np.sin(x * 0.5)) ** sharp
+
+def profile(q, pts, closed=False):
+    """Distance in a plane from the points (r, y) to a line of points; below 0 inside, if it is closed."""
+    P = np.asarray(pts, np.float32); E = np.roll(P, -1, 0) if closed else P[1:]; A = P if closed else P[:-1]; best = None; sign = np.ones(q.shape[:-1], np.float32)
+    for a, b in zip(A, E):
+        e = b - a; w = q - a; t = np.clip((w @ e) / (e @ e + 1e-12), 0, 1); g = w - t[..., None] * e; d = (g * g).sum(-1); best = d if best is None else np.minimum(best, d)
+        if closed: c1, c2, c3 = q[..., 1] >= a[1], q[..., 1] < b[1], e[0] * w[..., 1] > e[1] * w[..., 0]; sign = np.where((c1 & c2 & c3) | (~c1 & ~c2 & ~c3), -sign, sign)
+    return np.sqrt(best) * sign
+
+def frame(p, at, rot, sc=(1, 1, 1)): q = p - V(*at); q = q @ euler(*rot) if rot else q; return q / V(*sc)
+
+def turned(b, bone, pts, at=(0, 0, 0), rot=None, sc=(1, 1, 1), flutes=None, r=0.0, **o):
+    """Turned on a lathe: a closed outline of (r, y) round the y axis. flutes: (how many, how deep) grooves."""
+    def f(p):
+        q = frame(p, at, rot, sc); R = np.hypot(q[..., 0], q[..., 2]); 
+        if flutes: a = np.arctan2(q[..., 0], q[..., 2]); R = R + flutes[1] * np.abs(np.sin(a * flutes[0] / 2)) ** 1.5
+        return (profile(np.stack([R, q[..., 1]], -1), pts, True) - r) * min(sc)
+    m = max(max(abs(x) for x in P) for P in pts) * max(sc) * 1.05 + r; w = m if rot else max(P[0] for P in pts) * max(sc) * 1.05 + r; ys = [P[1] * sc[1] for P in pts]; lo, hi = (V(-w, -w, -w), V(w, w, w)) if rot else (V(-w, min(ys) - r, -w), V(w, max(ys) + r, w)); return b.shape(bone, f, V(*at) + lo, V(*at) + hi, **o)
+
+def shell(b, bone, pts, t, mid=0.0, half=9.0, at=(0, 0, 0), rot=None, sc=(1, 1, 1), roll=0.0, trim=None, **o):
+    """A plate that has been beaten round: an open outline (r, y), so thick, from mid - half to mid + half round the y axis. roll: how much thicker its edges are."""
+    def f(p, only=False):
+        q = frame(p, at, rot, sc); R = np.hypot(q[..., 0], q[..., 2]); a = np.arctan2(q[..., 0], q[..., 2]) - mid; a = np.abs(np.arctan2(np.sin(a), np.cos(a))); Q = np.stack([R, q[..., 1]], -1); d = profile(Q, pts); side = (a - half) * R; k = min(sc); body = np.maximum(d - t, side)
+        ends = np.minimum(np.hypot(R - pts[0][0], q[..., 1] - pts[0][1]), np.hypot(R - pts[-1][0], q[..., 1] - pts[-1][1])); e = np.maximum(ends - t - roll, side - roll); e = np.minimum(e, np.hypot(d, side) - t - roll) if half < 3.2 else e
+        return (e if only else body) * k
+    m = max(max(abs(x) for x in P) for P in pts) * max(sc) * 1.02 + 2 * (t + roll); L, H = V(*at) - m, V(*at) + m; b.shape(bone, f, L, H, **o)
+    if roll: b.shape(bone, lambda p: f(p, True), L, H, **{**o, **(trim or {})})
+    return b
+
+def dome(b, bone, at, r, rot=None, t=0.01, cut=0.0, roll=0.0, trim=None, **o):
+    """Part of the shell of an egg, open below the height `cut` (1 is its top)."""
+    f = lambda p: (lambda q: np.maximum(np.abs(np.linalg.norm(q, axis=-1) - 1) * min(r) - t, (cut - q[..., 1]) * r[1]))(frame(p, at, rot, r)); m = max(r) + t + roll; b.shape(bone, f, V(*at) - m, V(*at) + m, **o)
+    if roll: s = float(np.sqrt(max(0, 1 - cut * cut))); b.shape(bone, lambda p: (lambda q: np.hypot((np.hypot(q[..., 0], q[..., 2]) - s) * min(r[0], r[2]), (q[..., 1] - cut) * r[1]) - t - roll)(frame(p, at, rot, r)), V(*at) - m, V(*at) + m, **{**o, **(trim or {})})
+    return b
+
+def prism(b, bone, at, n, R, half, axis=1, bevel=0.02, taper=0.0, turn=0.0, **o):
+    """An n-sided block along an axis; R is the distance to its sides."""
+    def f(p):
+        q = p - V(*at); y = q[..., axis]; u, v = [q[..., i] for i in range(3) if i != axis]; a = np.arctan2(u, v) + turn; s = 6.28318 / n; a = np.abs((a + s / 2) % s - s / 2); d = np.hypot(u, v) * np.cos(a) - R - taper * y; e = np.abs(y) - half; return np.minimum(np.maximum(d + bevel, e + bevel), 0) + np.hypot(np.maximum(d + bevel, 0), np.maximum(e + bevel, 0)) - bevel
+    m = (R + abs(taper) * half) / np.cos(3.14159 / n) + 0.01; L = [m] * 3; L[axis] = half + 0.01; return b.shape(bone, f, V(*at) - V(*L), V(*at) + V(*L), **o)
