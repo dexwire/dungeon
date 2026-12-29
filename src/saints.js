@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { Brass, forge, rig, lathe, wedge, level } from './brass.js';
-import { sweep, v3 } from './masonry.js';
-import { gear, hour, TOWER } from './tower.js';
-import { BRONZE, OLD, GREEN, GILT, IRON, EMBER, PEARL } from './bell.js';
+import { Brass, forge, rig } from './brass.js';
+import { v3 } from './masonry.js';
+import { hour, TOWER } from './tower.js';
+import { EMBER } from './bell.js';
+import { as } from './finish.js';
+import { sculpted } from './sculpt.js';
 
 /**
  * Clockwork saints: robed figures of bronze with a clock for a halo, who glide about in ticks. All the clocks in the tower keep the same time, and when they strike, so does every saint that is awake:
@@ -17,7 +19,7 @@ const LARGE = { ...SMALL, hp: 20, scale: 1.4, size: 1.0, wakeRange: 13, near: 3.
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const DURATION = { Wake: 1.6, Hit: 0.5, Land: 0.5, Taunt: 1, Idle: 1, Walk: 1, Fly: 1, Perch: 1, Hop: 0.5, Swipe: 0.8 }, LIFT = 1.15;      // LIFT: seconds before the hour at which the hammers go up
-const FACE = [0.78, 0.66, 0.48], TREE = {
+const BRONZE = as('bronze', [0.36, 0.185, 0.070]), GILT = as('gilt', [0.64, 0.38, 0.12]), IRON = as('iron', [0.065, 0.060, 0.068]), PEARL = [0.62, 0.47, 0.29], TREE = {
   chest: [null, 0, 0, 0], torso: ['chest', 0, 1.18, 0], heart: ['torso', 0, 0.26, 0.17], head: ['torso', 0, 0.78, 0.04], mouth_socket: ['head', 0, 0.0, 0.2], halo: ['head', 0, 0.18, -0.17], hand: ['halo', 0, 0, 0.05], hand2: ['halo', 0, 0, 0.04], key: ['torso', 0, 0.3, -0.3],
   armL: ['torso', 0.36, 0.52, 0], foreL: ['armL', 0, -0.42, 0], armR: ['torso', -0.36, 0.52, 0], foreR: ['armR', 0, -0.42, 0],
 };
@@ -25,34 +27,22 @@ const HALO = 0.52;
 
 /** The dial that is a saint's halo; also what it throws. put(geometry, colour) */
 function halo(put, glow) {
-  put(new THREE.TorusGeometry(HALO, 0.035, 7, 40), GILT); put(new THREE.TorusGeometry(HALO * 0.62, 0.018, 5, 32), BRONZE); glow(new THREE.RingGeometry(HALO * 0.64, HALO * 0.95, 36), PEARL);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28319, big = i % 3 === 0; put(new THREE.BoxGeometry(big ? 0.045 : 0.022, 0.13, 0.03).translate(0, HALO * 0.80, 0.015).rotateZ(a), IRON); put(new THREE.ConeGeometry(big ? 0.05 : 0.032, big ? 0.26 : 0.15, 4).translate(0, HALO + (big ? 0.14 : 0.08), 0).rotateZ(a), GILT); }
+  const bar = (w, h, d, x, y, z, a) => new THREE.BoxGeometry(w, h, d).translate(x, y, z).rotateZ(a); put(new THREE.TorusGeometry(HALO, 0.032, 8, 40), GILT); put(new THREE.TorusGeometry(HALO * 0.93, 0.011, 5, 40), BRONZE); put(new THREE.TorusGeometry(HALO * 0.62, 0.020, 6, 32), BRONZE); put(new THREE.TorusGeometry(HALO * 0.56, 0.009, 5, 32), GILT); glow(new THREE.RingGeometry(HALO * 0.64, HALO * 0.93, 60), PEARL);
+  for (let i = 0; i < 60; i++) put(bar(i % 5 ? 0.007 : 0.014, 0.030, 0.016, 0, HALO * 0.885, 0.006, i / 60 * 6.28319), IRON);
+  // hours, rays between tongues of flame, and beads along the rim
+  for (let i = 0; i < 12; i++) {
+    const a = -i / 12 * 6.28319, big = i % 3 === 0, n = big ? 3 : i % 3; for (let k = 0; k < n; k++) put(bar(0.017, 0.092, 0.020, (k - (n - 1) / 2) * 0.030, HALO * 0.755, 0.009, a), IRON); for (const y of [0.052, -0.052]) put(bar(0.030 * n + 0.018, 0.011, 0.022, 0, HALO * 0.755 + y, 0.009, a), IRON);
+    const l = big ? 0.30 : 0.18, g = new THREE.ConeGeometry(big ? 0.056 : 0.040, l, 5, 5).translate(0, HALO + l / 2 + 0.01, 0), p = g.attributes.position; for (let j = 0; j < p.count; j++) p.setXYZ(j, p.getX(j) + (big ? 0 : 0.022 * Math.sin((p.getY(j) - HALO) * 34)), p.getY(j), p.getZ(j) * 0.45); g.computeVertexNormals(); put(g.rotateZ(a), GILT); if (big) put(new THREE.SphereGeometry(0.034, 12, 9).translate(0, HALO + 0.045, 0.012).rotateZ(a), BRONZE); for (const q of [-0.13, 0.13, 0.262]) put(new THREE.SphereGeometry(0.018, 6, 4).translate(0, HALO, 0.026).rotateZ(a + q), BRONZE);
+  }
 }
 let model = null;
 function build() {
-  const { put, metal, glass, merged } = forge(Object.keys(TREE)), M = (g, c, b, cut) => put(metal, g, c, b, cut);
-  // a skirt cast like a bell, on a drum of little wheels
-  M(lathe([[0.50, 0.06], [0.52, 0.10], [0.47, 0.22], [0.40, 0.42], [0.34, 0.68], [0.29, 0.94], [0.26, 1.16], [0, 1.2]], 20), BRONZE, 'chest', wedge(7, 0.6)); for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28319; M(sweep([[0.50, 0.08], [0.45, 0.24], [0.385, 0.44], [0.325, 0.7], [0.28, 0.96], [0.255, 1.14]].map(([r, y]) => v3(Math.cos(a) * r, y, Math.sin(a) * r)), 0.028, v3(-Math.sin(a), 0, Math.cos(a)), 5), OLD, 'chest', level(0.5)); } for (const [r, y] of [[0.52, 0.09], [0.465, 0.24]]) M(new THREE.TorusGeometry(r, 0.03, 6, 30).rotateX(Math.PI / 2).translate(0, y, 0), GILT, 'chest', wedge(5));
-  for (let i = 0; i < 6; i++) { const a = i / 6 * 6.28319; M(new THREE.CylinderGeometry(0.08, 0.08, 0.05, 10).rotateZ(Math.PI / 2).translate(0.38, 0.08, 0).rotateY(a), IRON, 'chest'); }
-  // a stole down the front with the hours on it
-  M(new THREE.BoxGeometry(0.16, 0.86, 0.02).rotateX(-0.2).translate(0, 0.66, 0.375), GREEN, 'chest', level(0.4)); for (let i = 0; i < 3; i++) M(new THREE.BoxGeometry(0.09, 0.02, 0.03).translate(0, 0.42 + i * 0.22, 0.44 - i * 0.045), GILT, 'chest');
-  // ribs like a cage, and the wheel that beats in it
-  M(lathe([[0, -0.02], [0.25, 0], [0.24, 0.06], [0, 0.08]], 18), OLD, 'torso'); for (let i = 0; i < 9; i++) { const a = (i - 4) * 0.42 + Math.PI; M(sweep([[0.23, 0.04], [0.31, 0.24], [0.30, 0.44], [0.17, 0.60]].map(([r, y]) => v3(Math.sin(a) * r, y, Math.cos(a) * r * 0.82)), 0.036, v3(Math.cos(a), 0, -Math.sin(a)), 5), BRONZE, 'torso', level(0.3)); }
-  M(lathe([[0.32, 0.46], [0.36, 0.52], [0.30, 0.60], [0.13, 0.66], [0.10, 0.76], [0, 0.78]], 18).scale(1.12, 1, 0.8), BRONZE, 'torso', wedge(4)); for (const s of [-1, 1]) M(new THREE.SphereGeometry(0.135, 12, 9).translate(s * 0.37, 0.52, 0), GILT, 'torso'); for (const s of [-1, 1]) M(sweep([v3(s * 0.12, 0.63, 0.13), v3(s * 0.17, 0.44, 0.27), v3(s * 0.12, 0.08, 0.27)], 0.035, v3(1, 0, 0), 5), GREEN, 'torso');
-  put(glass, new THREE.SphereGeometry(0.10, 12, 9).translate(0, 0, -0.08), EMBER, 'heart'); const w = gear(0.17, 0.04, 12, 0); M(w.rim.rotateX(Math.PI / 2), GILT, 'heart'); for (let i = 0; i < 2; i++) M(new THREE.BoxGeometry(0.26, 0.03, 0.03).rotateZ(i * 1.571).translate(0, 0, 0.03), OLD, 'heart');
-  // the winding key in its back
-  M(new THREE.CylinderGeometry(0.03, 0.03, 0.2, 7).rotateX(Math.PI / 2), IRON, 'key'); for (const s of [-1, 1]) M(new THREE.TorusGeometry(0.09, 0.025, 6, 16).translate(s * 0.1, 0, -0.11), GILT, 'key');
-  // a calm face under a hood
-  M(new THREE.SphereGeometry(0.17, 18, 14).scale(0.86, 1.16, 0.95).translate(0, 0.14, 0.03), FACE, 'head', wedge(3, 0.2)); M(new THREE.ConeGeometry(0.026, 0.11, 5).rotateX(-0.25).translate(0, 0.13, 0.20), FACE, 'head'); M(lathe([[0.17, -0.04], [0.225, 0.02], [0.225, 0.18], [0.18, 0.31], [0.08, 0.38], [0, 0.42]], 16).rotateX(-0.22).translate(0, 0, -0.05), OLD, 'head', wedge(3)); M(new THREE.TorusGeometry(0.185, 0.026, 6, 24).scale(0.98, 1.2, 1).rotateX(-0.12).translate(0, 0.155, 0.075), GILT, 'head', wedge(3));
-  for (const s of [-1, 1]) { put(glass, new THREE.SphereGeometry(0.036, 8, 6).scale(1.3, 0.55, 0.6).rotateZ(-s * 0.12).translate(s * 0.062, 0.155, 0.176), EMBER, 'head'); M(new THREE.BoxGeometry(0.085, 0.016, 0.03).rotateZ(-s * 0.18).translate(s * 0.064, 0.195, 0.182), OLD, 'head'); } M(new THREE.BoxGeometry(0.07, 0.013, 0.02).translate(0, 0.055, 0.182), OLD, 'head');
-  halo((g, c) => M(g, c, 'halo', wedgeZ), (g, c) => put(glass, g, c, 'halo', wedgeZ)); M(new THREE.BoxGeometry(0.04, HALO * 0.88, 0.02).translate(0, HALO * 0.40, 0), IRON, 'hand'); M(new THREE.BoxGeometry(0.06, HALO * 0.55, 0.02).translate(0, HALO * 0.24, 0), IRON, 'hand2');
-  // sleeves, a raised hand on the left, a hammer in the right
-  for (const s of ['L', 'R']) {
-    M(lathe([[0, 0.04], [0.095, 0.0], [0.10, -0.12], [0.085, -0.38], [0, -0.42]], 10), BRONZE, `arm${s}`, level(0.25)); M(new THREE.SphereGeometry(0.095, 10, 8), GILT, `fore${s}`); M(lathe([[0.05, -0.02], [0.09, -0.10], [0.15, -0.36], [0.16, -0.40], [0.05, -0.36]], 12), GREEN, `fore${s}`, wedge(4)); M(new THREE.SphereGeometry(0.07, 9, 7).scale(1, 1.2, 0.8).translate(0, -0.44, 0), FACE, `fore${s}`);
-  }
-  for (const [x, l] of [[-0.03, 0.17], [0.02, 0.18], [0.06, 0.09]]) M(new THREE.CapsuleGeometry(0.018, l, 2, 6).translate(x, -0.52 - l / 3, 0), FACE, 'foreL');
-  M(new THREE.CylinderGeometry(0.028, 0.034, 1.25, 8).rotateX(Math.PI / 2).translate(0, -0.45, 0.32), [0.16, 0.08, 0.04], 'foreR', (x, y, z) => Math.floor(z / 0.5)); M(new THREE.CylinderGeometry(0.15, 0.15, 0.46, 12).translate(0, -0.45, 0.92), OLD, 'foreR', level(0.2)); for (const y of [-0.25, -0.65]) M(new THREE.CylinderGeometry(0.175, 0.175, 0.07, 12).translate(0, y, 0.92), GILT, 'foreR');
-  return merged();
+  // robe, yoke, head, arms and hammer are carved (tools/foes/tower.py); the works are put in here
+  const names = Object.keys(TREE), { put, metal, glass, merged } = forge(names), M = (g, c, b, cut) => put(metal, g, c, b, cut);
+  put(glass, new THREE.SphereGeometry(0.10, 16, 12).translate(0, 0, -0.08), EMBER, 'heart'); for (const [r, n, x, y, z, c] of [[0.175, 18, 0, 0, 0, GILT], [0.085, 10, 0.135, 0.165, -0.045, BRONZE], [0.070, 9, -0.150, 0.135, -0.05, BRONZE]]) { const s = new THREE.Shape(), w = Math.PI / n; for (let i = 0; i < n; i++) for (const [d, q] of [[-0.6, 0.86], [-0.3, 1], [0.3, 1], [0.6, 0.86]]) { const a = (i * 2 + d) * w, X = Math.cos(a) * r * q, Y = Math.sin(a) * r * q; i || d > -0.6 ? s.lineTo(X, Y) : s.moveTo(X, Y); } s.closePath(); for (let i = 0; i < 5; i++) { const h = new THREE.Path(); h.absarc(Math.cos(i * 1.2566) * r * 0.52, Math.sin(i * 1.2566) * r * 0.52, r * 0.21, 0, 6.2832, true); s.holes.push(h); } M(new THREE.ExtrudeGeometry(s, { depth: 0.018, bevelEnabled: false, curveSegments: 4 }).translate(x, y, z), c, 'heart'); M(new THREE.CylinderGeometry(r * 0.13, r * 0.20, 0.05, 10).rotateX(Math.PI / 2).translate(x, y, z + 0.02), IRON, 'heart'); }
+  for (const s of [-1, 1]) put(glass, new THREE.SphereGeometry(0.0250, 12, 9).scale(1.1, 0.72, 1).translate(s * 0.0454, 0.1600, 0.1255), EMBER, 'head');
+  halo((g, c) => M(g, c, 'halo', wedgeZ), (g, c) => put(glass, g, c, 'halo', wedgeZ)); for (const [n, l, w] of [['hand', 0.88, 0.022], ['hand2', 0.60, 0.030]]) { const s = new THREE.Shape([[-w * 0.6, -0.06], [w * 0.6, -0.06], [w * 0.35, HALO * l * 0.60], [w * 1.5, HALO * l * 0.72], [0, HALO * l], [-w * 1.5, HALO * l * 0.72], [-w * 0.35, HALO * l * 0.60]].map((p) => new THREE.Vector2(...p))); M(new THREE.ExtrudeGeometry(s, { depth: 0.010, bevelEnabled: true, bevelThickness: 0.004, bevelSize: 0.004, bevelSegments: 1 }), IRON, n); }
+  return { ...merged(), sculpt: sculpted('saint', names) };
 }
 const wedgeZ = (x, y) => Math.floor((Math.atan2(y, x) / 6.2832 + 1) * 6);
 

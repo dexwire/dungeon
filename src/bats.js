@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { Brass, forge, rig, lathe, wedge, along } from './brass.js';
-import { sweep, v3 } from './masonry.js';
-import { bell, hoops, BRONZE, OLD, GREEN, GILT, IRON, EMBER } from './bell.js';
+import { Brass, forge, rig, sheet, wedge, along } from './brass.js';
+import { v3 } from './masonry.js';
+import { EMBER } from './bell.js';
+import { as } from './finish.js';
+import { sculpted } from './sculpt.js';
 
 /**
  * Bronze bats. Asleep they are small bells on a cord, with their wings shut round them; when the owl comes near they ring, unfold and drop into flight.
@@ -15,25 +17,24 @@ const LARGE = { ...SMALL, hp: 15, scale: 1.7, size: 0.85, wakeRange: 11, body: 0
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), rand = (a = 1) => (Math.random() * 2 - 1) * a;
 const DURATION = { Wake: 1.15, Fly: 1, Dive: 1, Land: 0.5, Hit: 0.4, Taunt: 1.5, Perch: 1, Idle: 1, Walk: 1, Hop: 0.5 };
-const R = 0.36, H = 0.66;                                                 // the bell that is its body: from the lip at z = +H/2 back to the crown
+const R = 0.36;                                                           // the bell that is its body, which lies along z with its mouth ahead
 const TREE = { chest: [null, 0, 0, 0], head: ['chest', 0, 0, 0.24], mouth_socket: ['head', 0, -0.05, 0.3], armL: ['chest', 0.24, 0.02, -0.04], handL: ['armL', 0.62, 0, 0], armR: ['chest', -0.24, 0.02, -0.04], handR: ['armR', -0.62, 0, 0], tail0: ['chest', 0, 0, -0.36] };
 
 let model = null;
 function build() {
-  const { put, metal, glass, merged } = forge(Object.keys(TREE)), lay = (g) => g.rotateX(-Math.PI / 2).translate(0, 0, H / 2);      // the bell on its side, mouth ahead
-  put(metal, lay(bell(R, H, 18)), BRONZE, 'chest', (x, y, z) => `${Math.floor((Math.atan2(y, x) / 6.2832 + 1) * 6)} ${Math.round(z / 0.4)}`); for (const g of hoops(R, H, [[0.10, 0.02], [0.36, 0.018], [0.78, 0.02]], 18)) put(metal, lay(g), GILT, 'chest', wedge(3)); put(glass, new THREE.CircleGeometry(R * 0.6, 14).translate(0, 0, 0.12), EMBER, 'chest', wedge(5));
-  for (const i of [0, 1]) put(metal, new THREE.TorusGeometry(0.075, 0.022, 5, 12).rotateY(i * Math.PI / 2 + Math.PI / 4).rotateX(Math.PI / 2).translate(0, 0, -0.06), OLD, 'tail0'); for (const s of [-1, 1]) for (let i = 0; i < 3; i++) put(metal, new THREE.ConeGeometry(0.02, 0.16, 4).rotateX(-Math.PI / 2 + 0.4).translate(s * (0.05 + i * 0.035), -0.1, -0.08), IRON, 'tail0');      // its feet
-  // a snub face with tall ears, on a neck that slides in and out of the mouth of the bell
-  put(metal, new THREE.SphereGeometry(0.19, 14, 11).scale(1.05, 0.95, 1.0).translate(0, 0, 0.1), OLD, 'head', wedge(4, 0.2)); put(metal, new THREE.SphereGeometry(0.1, 10, 8).scale(1.1, 0.8, 1).translate(0, -0.06, 0.25), BRONZE, 'head'); put(metal, new THREE.TorusGeometry(0.05, 0.018, 5, 12).scale(1.2, 1, 1).translate(0, -0.025, 0.335), GILT, 'head');
+  // bell, head and feet are carved (tools/foes/tower.py): here are its wings, and what glows
+  const names = Object.keys(TREE), { put, metal, glass, merged } = forge(names), SKIN = as('bronze', [0.10, 0.26, 0.21], { tiles: 1.6, metal: 0.6 }), BONE = as('bronze', [0.40, 0.21, 0.08]), CLAW = as('iron', [0.075, 0.07, 0.078]); put(glass, new THREE.CircleGeometry(R * 0.6, 20).translate(0, 0, 0.12), EMBER, 'chest', wedge(5));
   for (const s of [-1, 1]) {
-    const ear = lathe([[0.004, 0], [0.085, 0.10], [0.095, 0.20], [0.055, 0.34], [0, 0.46]], 8).scale(1, 1, 0.45).rotateX(-0.25).rotateZ(-s * 0.42).translate(s * 0.10, 0.10, 0.05); put(metal, ear, BRONZE, 'head', (x, y) => Math.floor(y / 0.2)); put(glass, new THREE.SphereGeometry(0.03, 6, 5).scale(1, 3, 0.5).rotateX(-0.25).rotateZ(-s * 0.42).translate(s * 0.17, 0.27, 0.075), [0.75, 0.22, 0.05], 'head');
-    put(glass, new THREE.IcosahedronGeometry(0.052, 1).scale(1.15, 0.8, 0.7).rotateZ(s * 0.35).translate(s * 0.095, 0.045, 0.262), EMBER, 'head'); put(metal, new THREE.ConeGeometry(0.018, 0.09, 5).rotateX(Math.PI).translate(s * 0.045, -0.15, 0.30), [0.8, 0.7, 0.55], 'head');
-    // wings: ribs of bronze with a thin beaten sheet between them, scalloped behind
-    const arm = s > 0 ? 'armL' : 'armR', hand = s > 0 ? 'handL' : 'handR', sheet = (pts, bone, c) => { const g = new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(s * x, z)))).rotateX(Math.PI / 2).toNonIndexed(); g.computeVertexNormals(); put(metal, g, c, bone, (x) => Math.floor(Math.abs(x) / 0.22)); }, rib = (pts, bone, r) => put(metal, sweep(pts.map(([x, y, z]) => v3(s * x, y, z)), r, v3(0, 1, 0.01), 5), GILT, bone, along(0.4));
-    sheet([[0, 0.10], [0.32, 0.17], [0.62, 0.06], [0.60, -0.36], [0.46, -0.27], [0.32, -0.42], [0.16, -0.27], [0, -0.30]], arm, GREEN); rib([[0, 0, 0.08], [0.32, 0.03, 0.17], [0.62, 0, 0.06]], arm, 0.03); rib([[0.62, 0.01, 0.05], [0.47, 0.01, -0.12], [0.32, 0, -0.42]], arm, 0.016);
-    sheet([[0, 0.06], [0.30, 0.13], [0.62, 0.02], [0.92, -0.24], [0.66, -0.26], [0.58, -0.46], [0.36, -0.34], [0.20, -0.50], [-0.02, -0.36]], hand, GREEN); rib([[0, 0, 0.06], [0.30, 0.015, 0.13], [0.62, 0, 0.02], [0.92, 0, -0.24]], hand, 0.024); rib([[0, 0.01, 0.05], [0.34, 0.01, -0.12], [0.58, 0, -0.46]], hand, 0.014); rib([[0, 0.01, 0.05], [0.14, 0.01, -0.2], [0.20, 0, -0.50]], hand, 0.014); put(metal, new THREE.ConeGeometry(0.03, 0.16, 5).rotateX(Math.PI / 2).translate(0, 0.02, 0.14), IRON, hand);
+    put(glass, new THREE.SphereGeometry(0.036, 14, 10).scale(1.1, 0.85, 0.9).translate(s * 0.095, 0.045, 0.228), EMBER, 'head'); put(glass, new THREE.SphereGeometry(0.022, 10, 8).scale(1, 3.4, 0.4).rotateX(-0.25).rotateZ(-s * 0.42).translate(s * 0.163, 0.255, 0.066), [0.75, 0.22, 0.05], 'head');
+    // wings: fingers of bronze with knuckles, and a thin beaten skin between them that sags, is scalloped behind, and a little torn
+    const arm = s > 0 ? 'armL' : 'armR', hand = s > 0 ? 'handL' : 'handR', cut = (x) => Math.floor(Math.abs(x) / 0.22), ease = (x) => x * x * (3 - 2 * x);
+    const bone = (pts, on, r0, r1) => { const c = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => v3(s * x, y, z))), n = pts.length * 4, g = new THREE.TubeGeometry(c, n, 1, 7), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = Math.floor(i / 8) / n, o = c.getPointAt(t), r = lerp(r0, r1, t) * (1 + 0.45 * Math.exp(-(((t - 0.02) / 0.06) ** 2)) + 0.3 * Math.exp(-(((t - 0.5) / 0.05) ** 2))); p.setXYZ(i, o.x + (p.getX(i) - o.x) * r, o.y + (p.getY(i) - o.y) * r, o.z + (p.getZ(i) - o.z) * r); } g.computeVertexNormals(); put(metal, g, BONE, on, along(0.4)); };
+    const skin = (lead, trail, on, folds) => { const at = (k, L) => { const q = clamp(k, 0, 0.9999) * (L.length - 1), i = Math.floor(q), f = q - i, a = L[i], b = L[i + 1]; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f)]; }; put(metal, sheet((u, v) => { const k = (u + 1) / 2, a = at(k, lead), f = (k * folds) % 1, b = at(k, trail), up = 1 - 0.30 * Math.sin(f * Math.PI) ** 0.8, w = v * up; return v3(s * lerp(a[0], b[0], w), -0.055 * Math.sin(f * Math.PI) * Math.sin(Math.min(1, v * 1.1) * Math.PI) - 0.008 + 0.006 * Math.sin(v * 31 + k * 17), lerp(a[1], b[1], w)); }, folds * 8, 10, { tone: (u, v) => { const f = ((u + 1) / 2 * folds) % 1, e = ease(Math.abs(f * 2 - 1)); return SKIN.map((c, i) => lerp(c, BONE[i], 0.25 + 0.5 * e * e) * (0.75 + 0.35 * v)); } }), SKIN, on, cut); };
+    skin([[0, 0.09], [0.16, 0.14], [0.32, 0.165], [0.47, 0.13], [0.62, 0.055]], [[0, -0.36], [0.32, -0.46], [0.62, -0.40]], arm, 2); bone([[0, 0, 0.08], [0.32, 0.03, 0.17], [0.62, 0, 0.06]], arm, 0.036, 0.026); bone([[0.60, 0.004, 0.05], [0.50, 0.0, -0.12], [0.32, 0, -0.45]], arm, 0.018, 0.007);
+    skin([[-0.01, 0.055], [0.10, 0.09], [0.30, 0.125], [0.62, 0.02], [0.90, -0.22]], [[-0.02, -0.40], [0.20, -0.52], [0.58, -0.50], [0.94, -0.26]], hand, 3); bone([[0, 0, 0.06], [0.30, 0.015, 0.13], [0.62, 0, 0.02], [0.94, 0, -0.26]], hand, 0.030, 0.007); bone([[0, 0.006, 0.05], [0.34, 0.006, -0.12], [0.58, 0, -0.50]], hand, 0.018, 0.006); bone([[0, 0.006, 0.05], [0.14, 0.006, -0.2], [0.20, 0, -0.52]], hand, 0.018, 0.006);
+    put(metal, new THREE.SphereGeometry(0.042, 12, 9).translate(0, 0, 0.055), as('gilt', [0.64, 0.38, 0.12]), hand); { const g = new THREE.ConeGeometry(0.024, 0.20, 8, 5).rotateX(Math.PI / 2).translate(0, 0.02, 0.15), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) - 1.6 * (p.getZ(i) - 0.05) ** 2); g.computeVertexNormals(); put(metal, g, CLAW, hand); }
   }
-  return merged();
+  return { ...merged(), sculpt: sculpted('bat', names) };
 }
 
 export class Bat extends Brass {

@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Brass, forge, rig, lathe, wedge, level, along } from './brass.js';
-import { sweep, v3 } from './masonry.js';
+import { Brass, forge, rig, wedge } from './brass.js';
 import { TOWER, middle } from './tower.js';
-import { bell, hoops, BRONZE, OLD, GREEN, GILT, IRON, EMBER } from './bell.js';
+import { EMBER } from './bell.js';
+import { sculpted } from './sculpt.js';
 
 /**
  * The Great Bell: a giant who hides under its own bell. With the bell down on the floor hardly anything gets through to it, so hit it while it stands, and most of all while it is dizzy.
@@ -22,22 +22,10 @@ const DURATION = { Walk: 1, Wake: 1, Hit: 0.6, Land: 0.6, Taunt: 1.5, Idle: 1, F
 const TREE = { chest: [null, 0, 0, 0], shell: ['chest', 0, 0, 0], head: ['chest', 0, 0, 1.15], mouth_socket: ['head', 0, -0.35, 0.75], ...Object.fromEntries([['L', 1], ['R', -1]].flatMap(([s, k]) => [[`arm${s}`, ['chest', k * 1.75, 0, 0.45]], [`fore${s}`, [`arm${s}`, 0, -1.55, 0]], [`leg${s}`, ['chest', k * 0.85, 0, 0]], [`shin${s}`, [`leg${s}`, 0, -THIGH, 0]], [`foot${s}`, [`shin${s}`, 0, -SHIN, 0]]])) };
 
 function build() {
-  const { put, metal, glass, merged } = forge(Object.keys(TREE)), M = (g, c, b, cut) => put(metal, g, c, b, cut);
-  M(bell(R, H, 40), BRONZE, 'shell', wedge(9, 1.1)); for (const [y, t] of [[0.09, 0.02], [0.17, 0.012], [0.33, 0.012], [0.47, 0.012], [0.74, 0.014], [0.80, 0.014]]) for (const g of hoops(R, H, [[y, t]], 40)) M(g, y > 0.7 ? GREEN : GILT, 'shell', wedge(6));
-  // twelve strokes round its waist that light up, saints' faces above them, and old green streaks
-  for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28319, big = i % 3 === 0, at = (g, r, y, lean = 0) => g.rotateX(lean).translate(0, y, r).rotateY(a); put(glass, at(new THREE.BoxGeometry(big ? 0.20 : 0.10, 0.42, 0.06), R * 0.715, H * 0.40, -0.18), EMBER, 'shell'); M(at(new THREE.SphereGeometry(0.17, 10, 8).scale(0.85, 1.15, 0.5), R * 0.665, H * 0.60, -0.05), big ? GILT : OLD, 'shell'); M(at(new THREE.TorusGeometry(0.23, 0.035, 5, 16), R * 0.655, H * 0.61, -0.05), GILT, 'shell'); M(at(new THREE.ConeGeometry(0.17, 0.42, 4).scale(1, 1, 0.4), R * 0.80, H * 0.235, -0.35), GREEN, 'shell'); }
-  // the crown, and what is left of the beam it hung from
-  for (let i = 0; i < 4; i++) M(new THREE.TorusGeometry(0.46, 0.12, 7, 16).rotateY(i * Math.PI / 4).translate(0, H + 0.24, 0), OLD, 'shell'); M(new THREE.BoxGeometry(3.7, 0.62, 0.66).translate(0, H + 0.82, 0), [0.11, 0.055, 0.028], 'shell', along(0.8)); for (const x of [-1.5, -0.6, 0.6, 1.5]) M(new THREE.BoxGeometry(0.16, 0.7, 0.74).translate(x, H + 0.82, 0), IRON, 'shell'); for (const s of [-1, 1]) M(new THREE.CylinderGeometry(0.13, 0.13, 0.6, 8).rotateZ(Math.PI / 2).translate(s * 2.1, H + 0.82, 0), IRON, 'shell'); M(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6).rotateZ(0.3).translate(0.1, H + 1.5, 0), IRON, 'shell');
-  put(glass, new THREE.CircleGeometry(R * 0.5, 24).rotateX(Math.PI / 2).translate(0, H * 0.6, 0), [0.75, 0.20, 0.03], 'shell', wedge(6));
-  // the face that looks out from under the rim: an iron mask with a grille for a mouth
-  M(new THREE.SphereGeometry(0.82, 20, 14).scale(1, 0.92, 0.85), IRON, 'head', wedge(5, 0.6)); M(lathe([[0.80, -0.05], [0.90, 0.05], [0.86, 0.22], [0.60, 0.56], [0, 0.74]], 20).scale(1, 1, 0.9), OLD, 'head', wedge(4)); M(new THREE.CylinderGeometry(0.05, 0.13, 0.46, 4).rotateY(Math.PI / 4).rotateX(-0.12).translate(0, 0.06, 0.72), OLD, 'head'); for (const s of [-1, 1]) { put(glass, new THREE.SphereGeometry(0.17, 12, 9).scale(1.25, 0.62, 0.6).rotateZ(s * 0.28).translate(s * 0.34, 0.12, 0.61), [2.4, 0.95, 0.18], 'head'); M(new THREE.BoxGeometry(0.56, 0.12, 0.24).rotateZ(s * 0.32).rotateY(s * 0.3).translate(s * 0.36, 0.30, 0.66), GILT, 'head'); M(new THREE.TorusGeometry(0.2, 0.05, 6, 16).rotateY(s * 1.2).translate(s * 0.78, 0.02, 0.1), GILT, 'head'); }
-  put(glass, new THREE.BoxGeometry(0.78, 0.30, 0.1).translate(0, -0.40, 0.56), EMBER, 'head'); for (let i = 0; i < 7; i++) M(new THREE.BoxGeometry(0.06, 0.44, 0.08).rotateX(0.2).translate((i - 3) * 0.125, -0.40, 0.66 - Math.abs(i - 3) * 0.02), OLD, 'head'); for (const y of [-0.2, -0.6]) M(sweep([-0.48, -0.2, 0.2, 0.48].map((x) => v3(x, y, 0.70 - x * x * 0.4)), 0.055, v3(0, 1, 0), 6), GILT, 'head');
-  for (const s of ['L', 'R']) {      // arms that end in clappers, and legs like the feet of a great lamp
-    M(new THREE.SphereGeometry(0.42, 14, 10), GILT, `arm${s}`, wedge(3)); M(lathe([[0, 0.1], [0.27, 0], [0.33, -0.4], [0.24, -1.0], [0.2, -1.5], [0, -1.55]], 14), BRONZE, `arm${s}`, level(0.6)); for (const y of [-0.45, -1.05]) M(new THREE.TorusGeometry(y > -0.6 ? 0.34 : 0.25, 0.05, 6, 20).rotateX(Math.PI / 2).translate(0, y, 0), GILT, `arm${s}`); M(new THREE.SphereGeometry(0.29, 12, 9), IRON, `fore${s}`);
-    M(lathe([[0, 0], [0.2, -0.1], [0.3, -0.5], [0.25, -1.1], [0.32, -1.35], [0, -1.4]], 14), OLD, `fore${s}`, level(0.6)); M(new THREE.SphereGeometry(0.62, 18, 13).scale(1, 0.95, 1).translate(0, -1.85, 0), BRONZE, `fore${s}`, wedge(5, 0.6)); M(new THREE.TorusGeometry(0.61, 0.07, 7, 28).rotateX(Math.PI / 2).translate(0, -1.85, 0), GILT, `fore${s}`, wedge(4)); M(new THREE.ConeGeometry(0.16, 0.34, 8).rotateX(Math.PI).translate(0, -2.55, 0), GILT, `fore${s}`);
-    M(new THREE.SphereGeometry(0.42, 14, 10), IRON, `leg${s}`, wedge(3)); M(lathe([[0, 0.05], [0.36, -0.1], [0.40, -0.45], [0.27, -THIGH + 0.1], [0, -THIGH]], 14), BRONZE, `leg${s}`, level(0.5)); M(new THREE.SphereGeometry(0.32, 12, 9), GILT, `shin${s}`); M(lathe([[0, 0], [0.26, -0.1], [0.36, -0.55], [0.24, -1.1], [0.30, -SHIN + 0.05], [0, -SHIN]], 14), OLD, `shin${s}`, level(0.5)); M(lathe([[0, 0.16], [0.30, 0.14], [0.36, 0.0], [0.56, -0.08], [0.60, -0.2], [0, -0.2]], 16).scale(1, 1, 1.2).translate(0, 0.1, 0.1), GREEN, `foot${s}`, wedge(4)); M(new THREE.TorusGeometry(0.58, 0.06, 6, 24).rotateX(Math.PI / 2).scale(1, 1, 1.2).translate(0, -0.04, 0.1), GILT, `foot${s}`);
-  }
-  return Object.assign(merged(), { roughness: 0.5 });
+  // all that is bronze and iron is carved (tools/foes/tower.py): this is what lights up. Twelve strokes round its waist, the inside of the bell, eyes and mouth
+  const names = Object.keys(TREE), { put, glass, merged } = forge(names); for (let i = 0; i < 12; i++) { const big = i % 3 === 0; put(glass, new THREE.CapsuleGeometry(big ? 0.095 : 0.050, 0.36, 5, 10).scale(1, 1, 0.6).rotateX(-0.16).translate(0, H * 0.415, R * 0.700).rotateY(i / 12 * 6.28319), EMBER, 'shell'); } put(glass, new THREE.CircleGeometry(R * 0.5, 32).rotateX(Math.PI / 2).translate(0, H * 0.6, 0), [0.75, 0.20, 0.03], 'shell', wedge(6));
+  for (const s of [-1, 1]) put(glass, new THREE.SphereGeometry(0.135, 16, 12).scale(1.25, 0.62, 0.8).rotateZ(s * 0.28).translate(s * 0.33, 0.105, 0.545), [2.4, 0.95, 0.18], 'head'); put(glass, new THREE.BoxGeometry(0.80, 0.29, 0.06).translate(0, -0.42, 0.565), EMBER, 'head');
+  return Object.assign(merged(), { sculpt: sculpted('greatbell', names), roughness: 0.5 });
 }
 
 export class GreatBell extends Brass {

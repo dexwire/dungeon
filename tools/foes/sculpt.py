@@ -38,7 +38,7 @@ def step(x, a, b): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 *
 
 class Body:
     """One skin. k: how softly its shapes run into each other, unless a shape says otherwise."""
-    def __init__(s, model, res, tris, k, tau): s.m, s.res, s.tris, s.k, s.tau, s.shapes, s.warps, s.paints = model, res, tris, k, tau, [], [], []
+    def __init__(s, model, res, tris, k, tau): s.m, s.res, s.tris, s.k, s.tau, s.shapes, s.warps, s.paints, s.copies = model, res, tris, k, tau, [], [], [], [(np.eye(3), np.zeros(3))]
     def shape(s, bone, sdf, lo, hi, col=None, mat=None, k=None, cut=False, bind=None):
         """sdf takes points relative to the bone. lo, hi: a box round the shape, from the same place. bind: another bone that it moves with."""
         o = s.m.at[bone]; s.shapes.append(dict(bone=bind or bone, o=o, sdf=sdf, lo=np.asarray(lo, float) + o, hi=np.asarray(hi, float) + o, col=np.array(col if col is not None else s.col, np.float32), mat=mat or s.mat, k=s.k if k is None else k, cut=cut)); return s
@@ -72,6 +72,7 @@ class Body:
         def f(p):
             q = p - c; q = q @ M if M is not None else q; return np.hypot(np.hypot(q[..., 0], q[..., 2]) - R, q[..., 1] / flat) - r
         b = R + r * max(1, flat); return s.shape(bone, f, c - b, c + b, **o)
+    def stand(s, *places): s.copies = [(euler(*r), V(*t)) for r, t in places]; return s      # made once and put up in several places: (turn, move), turned about the root of the model
     def warp(s, fn): s.warps.append(fn); return s      # fn(points in the model, distance) -> distance
     def paint(s, fn): s.paints.append(fn); return s    # fn(points, normals, colours) -> colours
     def mesh(s):
@@ -109,7 +110,7 @@ class Model:
         return s.mats.index(x)
     def body(s, res=0.01, tris=6000, k=0.03, tau=0.025): b = Body(s, res, tris, k, tau); s.bodies.append(b); return b
     def save(s, pieces=36):
-        parts = [b.mesh() for b in s.bodies]; o = np.cumsum([0] + [len(p[0]) for p in parts]); P, N, C, M, W = [np.concatenate([p[i] for p in parts]) for i in range(5)]; F = np.concatenate([p[5] + o[i] for i, p in enumerate(parts)]).astype(np.int64)
+        made = [(b, b.mesh()) for b in s.bodies]; parts = [((q[0] @ R.T + t).astype(np.float32), (q[1] @ R.T).astype(np.float32), *q[2:]) for b, q in made for R, t in b.copies]; o = np.cumsum([0] + [len(p[0]) for p in parts]); P, N, C, M, W = [np.concatenate([p[i] for p in parts]) for i in range(5)]; F = np.concatenate([p[5] + o[i] for i, p in enumerate(parts)]).astype(np.int64)
         c = P[F].mean(1); lead = W[F].sum(1).argmax(1); seeds = c[rng.choice(len(c), min(pieces, len(c)), replace=False)]; _, bit = kmeans2(np.column_stack([c, lead * 0.12]), np.column_stack([seeds, lead[[np.argmin(((c - q) ** 2).sum(1)) for q in seeds]] * 0.12]), minit='matrix', iter=8)
         key = np.stack([F.ravel(), np.repeat(bit, 3), np.repeat(np.array([np.bincount(t).argmax() for t in M[F]]), 3)], 1); u, inv = np.unique(key, axis=0, return_inverse=True); I = inv.ravel(); P, N, C, W, mat, bit = P[u[:, 0]], N[u[:, 0]], C[u[:, 0]], W[u[:, 0]], u[:, 2], u[:, 1]
         # in the order they are used, which is what graphics cards like

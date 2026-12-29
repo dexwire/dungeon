@@ -1,5 +1,6 @@
 import { Solids } from './solids.js';
 import { Guards } from './guards.js';
+import { carved } from './sculpt.js';
 import { Tower, middle } from './tower.js';
 import { Bat } from './bats.js';
 import { Saint } from './saints.js';
@@ -44,6 +45,7 @@ export const TOWER_RUN = {
     return { solids, levels: by((i) => tower.rooms[i]), exits: Object.fromEntries(KEYS.slice(0, 3).map((k, i) => [k, tower.open[i]])), starts: by((i) => [0, middle(i) - 9]), mids: by(middle), ceiling: 17.5, spawns: SPAWNS };
   },
   async people(world) {
+    await carved('bat', 'saint', 'greatbell');
     const crews = Object.fromEntries(KEYS.map((k) => [k, new Guards(world, {}, SPAWNS[k], world.starts[k])]));
     return { crews, halves: { ropes: null, clock: null, bells: null, belfry: new GreatBell(world, crews.belfry.list.filter((e) => e.wild)) } };
   },
