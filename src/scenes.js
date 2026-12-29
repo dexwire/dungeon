@@ -1,31 +1,18 @@
 import * as THREE from 'three';
+import { RUNS } from './runs.js';
+import { mix, move, round, home, stay, statue } from './shots.js';
 
 /**
  * The cutscenes: one as each level begins and one as each boss appears. They are short camera moves in the running game.
  * Each plays once a visit, and any jump or attack button ends it.
  *
  * To add a level: put its key in ORDER and an entry in LEVELS. A half-boss that has `entering` and `shot()` brings its own camera, so it only needs a name in HALVES.
+ * The levels after the cathedral bring their own, see runs.js.
  */
-export const ORDER = ['gallery', 'crypt', 'yard', 'hall'];                           // levels in the order they are played, by their key in world.js
+export const ORDER = ['gallery', 'crypt', 'yard', 'hall', ...RUNS.flatMap((r) => r.levels)];      // levels in the order they are played, by their key in world.js
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
-const mix = (out, a, b, k) => out.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k));
-
-// ---------------------------------------------------------------- shots: [seconds, draw(o, k, g), when]
-// draw sets o.eye and o.look for k from 0 to 1. g is what `update` was given. A shot whose `when` is false as its turn comes is left out.
-/** A straight move of the camera, and of the point it looks at. */
-const move = (time, e0, e1, l0, l1 = l0) => [time, (o, k) => { mix(o.eye, e0, e1, k); mix(o.look, l0, l1, k); }];
-/** Round an enemy: angles are measured from the way he faces, distances and heights in multiples of his size. */
-const round = (time, pick, [a0, a1], [d0, d1], [y0, y1], tall) => [time, (o, k, g) => {
-  const e = pick(g), s = e.c.scale, a = e.homeYaw + lerp(a0, a1, k), d = lerp(d0, d1, k) * s, p = e.position; o.look.set(p.x, p.y + tall * s, p.z); o.eye.set(p.x + Math.sin(a) * d, p.y + lerp(y0, y1, k) * s, p.z + Math.cos(a) * d);
-}, (g) => !!pick(g)];
-/** Settles into the camera of the game, from `far` times its distance. */
-const home = (time, far) => [time, (o, k, g) => {
-  const j = k * k * (3 - 2 * k); o.look.copy(o.at); o.eye.subVectors(o.from, o.at).multiplyScalar(lerp(far, 1, j)).add(o.at); o.eye.y += (1 - j) * 0.8;
-  const clear = g.solids.sight(o.at, o.eye); if (clear < 1) o.eye.sub(o.at).multiplyScalar(clear).add(o.at);
-}];
-
-const statue = (kind) => (g) => (g.guards?.list ?? g.hung).filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0], boss = (g) => g.foe;
+const boss = (g) => g.foe;
 
 const LEVELS = {
   gallery: { name: 'The Hall of Chandeliers', shots: [
@@ -78,17 +65,21 @@ const FINISH = { name: 'The Night Is Over', title: [12.4, 4.4], finish: true, sh
   [3.4, owl((o, k) => mix(o.eye, [2.6, 1.3, 60.2], [0.8, 1.8, 59.2], k), 1.5, 1.75)],
   [5.4, owl((o, k) => mix(o.eye, [3.6, 0.7, 50.5], [2.2, 0.9, 52], k), 1.3, 0.6), (g) => { g.hero.jump(); g.scenes.lift = true; return true; }],
 ] };
+const SUNRISE = { ...FINISH, title: [8.8, 4.4], shots: FINISH.shots.slice(1) };      // the same without the gargoyle, after another boss
+/** The way out of a run that has no doors: his last moments, or a last look round, and the dark closes in. */
+const LEAVE = { finish: true, more: true, title: [99, 0], shots: [FINISH.shots[0]] }, PART = { ...LEAVE, shots: [stay(2.2)] };
 const FADE = 1.3;                                                         // seconds of darkness closing in at the very end
 /** The half-bosses, by the level they end. title: when their name appears, counted from the start of their entrance, and for how long. */
 const HALVES = { yard: { name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { name: 'The Stone Lion', title: [2.5, 2.5] } };
+for (const r of RUNS) { Object.assign(LEVELS, r.scenes); for (const [k, b] of Object.entries(r.bosses)) HALVES[k] = { name: b.scene ?? b.name, title: b.title }; }
 
-const COUNT = ['One', 'Two', 'Three', 'Four', 'Five'];
+const COUNT = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
 
 export class Scenes {
   /** el: the element that holds the bars, the title and the skip button. calm: the player asked for less motion. */
   constructor(el, { calm = false, off = false } = {}) {
     this.el = el; this.calm = calm; this.off = off; this.now = null; this.seen = new Set(); this.level = null; this.moved = false; this.asked = false;
-    this.day = 0; this.lift = this.won = this.finished = false;               // the ending: whether the sun is up, whether the owl is to climb, whether the gargoyle's fall has been shown, and true once for the game to take over
+    this.day = 0; this.lift = this.won = this.finished = false;               // the ending: whether the sun is up, whether the owl is to climb, whether the gargoyle's fall has been shown, and whether the game is to take over, see _end
     this.eye = new THREE.Vector3(); this.look = new THREE.Vector3(); this.from = new THREE.Vector3(); this.at = new THREE.Vector3(); this.own = { eye: new THREE.Vector3(), look: new THREE.Vector3(), w: 0 };
     el.querySelector('button').addEventListener('click', (e) => { this.asked = true; e.currentTarget.blur(); });      // keep Space for jumping
   }
@@ -105,7 +96,7 @@ export class Scenes {
     this.g = g; g.scenes = this; skip ||= this.asked; this.asked = false; const fallen = !!g.foe && ['dead', 'gone'].includes(g.foe.state); if (g.foe && !fallen) { this.won = false; this.day = 0; }
     if (g.half?.entering) { if (this.now?.half !== g.half) this._play({ ...HALVES[g.level], half: g.half }); }
     else if (g.level !== this.level) { this.level = g.level; const l = LEVELS[g.level]; if (l && this._first(g.level)) this._play({ kicker: `Level ${COUNT[ORDER.indexOf(g.level)] ?? ''}`, title: [1.0, 3.4], fade: true, ...l }); }
-    else if (fallen && !this.won) { this.won = true; if (!this.off) { if (g.hero.down) g.hero.revive([g.hero.position.x, g.hero.position.z]); this.side = null; this._play(FINISH); } }
+    else if (fallen && !this.won) { this.won = true; if (this.off) this.finished = RUNS.length ? 'more' : false; else { if (g.hero.down) g.hero.revive([g.hero.position.x, g.hero.position.z]); this.side = null; this._play(RUNS.length ? LEAVE : FINISH); } }
     else if (g.foe?.state === 'wake' && this._first('boss')) { this._play(BOSS); g.foe.hold = STIR; }
     else if (g.level === 'gallery' && !this.now) { const star = g.guards?.list.filter((e) => e.kind === 'spider' && e.state === 'wake' && !e.fallen).sort((a, b) => a.wait - b.wait)[0]; if (star && this._first('spiders')) this._reveal(star, g); }
     const s = this.now; if (!s) return false;
@@ -113,7 +104,7 @@ export class Scenes {
       if (!s.half.entering) { this._stop(); return false; }
       this.t = s.half.shown ?? s.half.st; if (skip && this.t > 0.8) s.half.skip();
     } else {
-      this.t += dt; this.st += dt; if (s.finish) g.foe.st = Math.min(g.foe.st, 6); if (skip && this.t > (s.finish ? 1.5 : 0.4)) { this._end(); return false; }      // the button that struck the last blow is not a wish to skip
+      this.t += dt; this.st += dt; if (s.finish && g.foe) g.foe.st = Math.min(g.foe.st, 6); if (skip && this.t > (s.finish ? 1.5 : 0.4)) { this._end(); return false; }      // the button that struck the last blow is not a wish to skip
       while (this.shot && this.st >= this.shot[0]) { const over = this.st - this.shot[0]; this._next(); this.st = over; } if (!this.shot) { this._end(); return false; }
     }
     this.el.classList.toggle('named', !!s.name && this.t > s.title[0] && this.t < s.title[0] + s.title[1]); return true;
@@ -130,7 +121,12 @@ export class Scenes {
   _stop() { this.ended = this.now; this.lift = this.fixed = false;      // or it would go on turning the camera for good
     if (this.now?.shots && this.g.foe) this.g.foe.hold = 0; if (this.now?.star) for (const e of this.cast) { e.staged = false; if (e.state === 'wake' && !e.fallen) e.wait = Math.min(e.wait, e.st + 0.3); } this.now = null; this.el.classList.remove('named'); document.body.classList.remove('film'); }
 
-  _end() { this.finished = !!this.now.finish; if (this.finished) this.day = 1; this._stop(); }
+  /** Out of a run whose boss is beaten, and the ending after the last one: shots of its own, or the sun over the cathedral. */
+  leave() { if (this.won) return; if (this.off) this.finished = 'more'; else if (!this.now) this._play(PART); }
+  finale(shots) { this.won = true; if (this.off) { this.day = 1; this.finished = 'end'; } else this._play(shots ? { ...SUNRISE, title: [Math.max(0, shots.reduce((t, q) => t + q[0], 0) - 5), 4.4], shots } : SUNRISE); }
+
+  /** finished: 'more' when the game goes on, 'end' when it is over. */
+  _end() { const s = this.now; this.finished = s.finish ? (s.more ? 'more' : 'end') : false; if (this.finished === 'end') this.day = 1; this._stop(); }
   /** Ends a scene that is playing, for a new start. A half-boss ends his own. */
   cut() { if (this.now && !this.now.half) this._stop(); }
 

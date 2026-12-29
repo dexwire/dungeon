@@ -1,0 +1,17 @@
+/**
+ * The levels after the cathedral, a run of four at a time, in the order they are played. The first four are put together in world.js.
+ *
+ * A run is only built when the owl gets there, behind a dark screen, and has the world to itself: its own solids, and coordinates that may overlap those of the others.
+ * Its last level has no doors: once that level's boss is beaten the game goes on to the next run, or to the ending after the last one. A run is an object of:
+ *
+ * levels: the keys of its levels in the order they are played, and what ?level= in the address calls them.
+ * scenes: { key: { name, shots } }, the scene as each level begins, as in LEVELS in scenes.js; the moves are in shots.js.
+ * bosses: { key: { name, hp, title, scene, from, glass, pips } } for the levels that end with one: his name and full health on the bar, when his name shows in his entrance and what it says then,
+ *   and how far along z the owl has to be before he comes. pips(boss), if there is one, says how many marks to show under his bar.
+ * notes: { key: what the counter says once the doors are open }.
+ * sounds: { kind: how such an enemy sounds }, as in KINDS in audio.js.
+ * build(world, kit): makes the rooms. kit: { scene, shared, flags, cut }, as Crypt takes them. Returns { solids, levels, exits, starts, mids, ceiling, spawns }, by level where it matters, like those of World.
+ * people(world): async, makes who lives there: { crews: { key: Guards }, halves: { key: boss } }. A boss answers to what the ghost and the stone lion do.
+ * ending: optional, for the last run: { stand: [x, z] where the owl waits, shots, stay: the words on the menu for staying there }. Without one the sun comes up over the cathedral.
+ */
+export const RUNS = [];
