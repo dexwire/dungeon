@@ -1,4 +1,5 @@
 import { Solids } from '../solids.js';
+import { carved } from '../sculpt.js';
 import { Doors } from '../doors.js';
 import { Guards } from '../guards.js';
 import { move, home } from '../shots.js';
@@ -45,5 +46,5 @@ export const OBSERVATORY = {
     const exits = { scopes: doors('scopes', SCOPES, ORRERY), orrery: doors('orrery', ORRERY, CHARTS), charts: doors('charts', CHARTS, DOME) }; levels.charts.exit = exits.charts;
     return { solids, levels, ceiling: 20, spawns, exits, starts: { scopes: [0, 6.5], orrery: [0, ORRERY.south + 4], charts: [0, CHARTS.south + 4], dome: [0, DOME.south + 4] }, mids: { scopes: 40, orrery: O, charts: CHARTS.globe.z, dome: D } };
   },
-  async people(world) { return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { scopes: null, orrery: null, charts: null, dome: new Eclipse(world) } }; },
+  async people(world) { await carved('hound', 'leo', 'ursa', 'aquila', 'sun', 'moon'); return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { scopes: null, orrery: null, charts: null, dome: new Eclipse(world) } }; },
 };
