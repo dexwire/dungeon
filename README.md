@@ -103,7 +103,18 @@ Lightning runs across the water. Where the storm is about to strike, a ring glow
 
 Add `?level=walk`, `?level=garth`, `?level=cistern` or `?level=mere` to start there.
 
-After the cloister comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
+After the cloister comes the Foundry, about 280 m of it, where the bells and the statues were cast.
+
+1. The Casting Hall: a long hall with a river of molten bronze down the middle, bridges over it, and the last bells that were made here still hanging from the cranes.
+2. The Moulding Floor: rows of moulds with something in them, the channels that fed them, and a great angel in its scaffold that was never finished.
+3. The Rivers of Bronze: a cavern with hardly any floor, only slabs and iron wheels that turn in the bronze, and ladles overhead that somebody still empties.
+4. The Great Furnace: a short porch, then a round floor in a ring of molten bronze before the mouth of the furnace. The Bellfounder works there, and turns round once the four enemies on the porch are beaten.
+
+The bronze burns: 7 and Burning, again and again for as long as the owl stands in it. Jump it, fly over, or make a way across: lightning sets a round of it hard for a few seconds, and it can be walked on until it glows and sinks. Some of the ladles tip when the owl comes near; a ring on the floor shows where it will fall 1.8 seconds before it does. The numbers are in `SCALD` in `src/foundry/bronze.js`.
+
+Add `?level=casting`, `?level=moulds`, `?level=rivers` or `?level=furnace` to start there.
+
+After the foundry comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
 
 1. The Rope Room: bell ropes that sway out of the owl's way, two galleries with steps up to them, and two lifts that balance each other.
 2. The Clockwork: great wheels that turn and carry whoever stands on them, a pendulum (12) and the tower's clock from behind.
@@ -117,9 +128,20 @@ On top of the tower is the Frozen Observatory, about 250 m of it in four rooms w
 1. The Hall of Telescopes: brass telescopes at tall frosted windows, a giant one that has fallen across the way, and long icicles that crack and drop (10) when someone walks beneath.
 2. The Orrery: a round room with a turning model of the planets. They knock down an owl who gets in their way (12), and the low ones sweep the floor. The toothed wheel in the middle carries whoever stands on it.
 3. The Hall of Star Charts: a black glass floor with the sky under it, and a great globe in its rings. Stars fall where a ring closes on the floor (10), until the doors are open.
-4. The Glass Dome: northern lights outside, a great telescope, and four stones to hide behind. The Eclipse hangs under the top of it. The game ends here, with the sunrise.
+4. The Glass Dome: northern lights outside, a great telescope, and four stones to hide behind. The Eclipse hangs under the top of it.
 
-Add `?level=scopes`, `?level=orrery`, `?level=charts` or `?level=dome` to start there. Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
+Add `?level=scopes`, `?level=orrery`, `?level=charts` or `?level=dome` to start there.
+
+Last comes the Hall of Mirrors, about 240 m of a frozen palace in four rooms with doors between them. The glass shows what is really in the room, and what is struck cracks for a while.
+
+1. The Promenade: a long gallery with windows down one side and mirrors down the other. The dancers turn between the chandeliers.
+2. The Cabinet of Doors: five doorways in every wall, and all but one or two of them are only reflections. A false one shows the owl walking towards himself.
+3. The Ballroom: three couples go round the floor and the hosts dance in the middle. They all come at once.
+4. The Looking Glass: eight sides, all mirrors, under a dome of hanging splinters. The Mirror Owl comes out of the great one at the end. The game ends here, with the sunrise.
+
+In the first three rooms the owl's reflection is now and then somebody else's.
+
+Add `?level=promenade`, `?level=cabinet`, `?level=ballroom` or `?level=glass` to start there. Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
 
 | File | Does |
 |---|---|
@@ -135,12 +157,20 @@ Add `?level=scopes`, `?level=orrery`, `?level=charts` or `?level=dome` to start 
 | `src/cloister/rooms.js` | Its rooms: layout (`WALK`, `GARTH`, `CISTERN`, `MERE`), lighting and collision |
 | `src/cloister/kit.js` | Arcades, slabs, falling water, lanterns, lilies, reeds, and its own night sky |
 | `src/cloister/water.js` | The water, what is mirrored in it, and the lightning that runs across it. The light version leaves the mirror out |
+| `src/foundry/index.js` | The Foundry as a run: who stands where (`spawns`), names, scenes and sounds |
+| `src/foundry/rooms.js` | Its rooms: layout (`CASTING`, `MOULDS`, `RIVERS`, `FURNACE`), lighting and collision |
+| `src/foundry/kit.js` | Bells, ladles, wheels, moulds, anvils, spouts, and what every room of it has |
+| `src/foundry/bronze.js` | The molten bronze: how it runs, burns, sets when lightning strikes it, and falls from a ladle |
 | `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes and sounds |
 | `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
-| `src/observatory/index.js` | The Frozen Observatory as a run: who stands where (`spawns`), names, scenes, sounds and the ending |
+| `src/observatory/index.js` | The Frozen Observatory as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/observatory/rooms.js` | Its rooms: layout (`SCOPES`, `ORRERY`, `CHARTS`, `DOME`), lighting, collision, and everything in them that moves or falls |
 | `src/observatory/kit.js` | Ice, brass, frosted glass, telescopes, star charts and the night sky |
+| `src/mirrors/index.js` | The Hall of Mirrors as a run: who stands where (`spawns`), names, scenes, sounds and the ending |
+| `src/mirrors/rooms.js` | Its rooms: layout (`PROMENADE`, `CABINET`, `BALLROOM`, `GLASS`), which doorways are real (`real`), lighting and collision |
+| `src/mirrors/glass.js` | The mirrors: one is drawn anew each frame, and how they crack and ripple. The light version draws plain silver instead |
+| `src/mirrors/kit.js` | Plaster, gilding, curtains, chandeliers, candelabra and the band's instruments |
 | `src/masonry.js` | Walls, arches, columns and vaults they are put together from |
 | `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
 | `src/warm.js` | Gets everything ready to be drawn before it is first seen |
@@ -200,6 +230,14 @@ The cloister has its own. They wake one group at a time, and their numbers are i
 | Reflection | 8 | A glowing ring in the water until the owl comes near, then climbs out of it in his own shape. Strikes with its wings (9), spits (8), sinks, and once its ring stops under him shoots up 3 m high (11). Lightning does half as much again, fire 70% |
 | Large reflection | 19 | Strikes for 14, spits three times (9 each), and shoots up 4 m high (16) |
 
+The foundry has its own. They wake one group at a time, and their numbers are in `src/foundry/foes.js`.
+
+| In the foundry | Health | What it does |
+| --- | --- | --- |
+| Half-poured statue | 9 | Cuts with a sword (10), throws bronze (8), and runs across the floor as a wave (11), all of them burning. While it is soft, fire does a third of its damage. Lightning sets it hard for 8 seconds: it stands still for a moment, is half as fast, can neither throw nor run, and every blow does 60% more |
+| Large half-poured statue | 21 | Cuts for 15, throws three at a time (9 each), and its wave is wider (15) |
+| Living hammer | 8 | Brings its head down on the ring in front of it (11) and is stuck for a moment, when blows do 40% more. Throws itself at the owl (10), up to 4 m high |
+| Sledgehammer | 20 | A wider blow (17), and a throw that reaches higher (15) |
 The Bell Tower has its own. They wake by distance in all directions, so flying higher wakes the next group.
 
 | Enemy | Health | What it does |
@@ -220,6 +258,17 @@ The Frozen Observatory has constellations. Asleep they are a few dim stars; awak
 | Star bear | 24 | Sweeps with either paw (13), rears up and comes down in a ring (18), and throws stars (8) at an owl who is far off or in the air |
 | Star eagle | 7 | Stoops (10) and looses three feathers (6) |
 | Large star eagle | 18 | The same: 14, and five feathers of 8 |
+
+The Hall of Mirrors has dancers and hands. Their numbers are in `src/mirrors/foes.js`.
+
+| In the hall of mirrors | Health | What it does |
+| --- | --- | --- |
+| Waltzing armor | 11 each | Always two together. They whirl at the owl arm in arm (9), part, and lunge from both sides at once (12). If he flies, one throws the other up at him (11). Beat one and the other grieves for two seconds, then fights on alone and faster |
+| The hosts | 25 each | The same, a head taller: 13, 16 and 15 |
+| Hand in the glass | 9 | Moves from mirror to mirror; the glass ripples where it is about to come out. Swipes (11), slams (14) and flings splinters (9). It can only be hurt while it is out |
+| Great hand | 24 | The same with a longer reach: 15, 19 and five splinters of 11 |
+
+Every one of them leaves the owl bleeding.
 
 ## The lions' roar
 
@@ -296,6 +345,20 @@ The boss of the cloister, a marble bird who fights in the air and from the stump
 
 She is `src/cloister/heron.js`, with her numbers in `HERON`.
 
+## The Bellfounder
+
+The boss of the foundry, a giant in bronze with a bell for a helm. 100 health, and six plates of armour, shown as marks under his bar. While he wears any, only a third of a blow gets through, but every few blows break a plate off, lightning much sooner than fire. Without the last he reels for 2.6 seconds, then fights on unarmoured for 13. After that he walks to the furnace and casts himself six new plates, one at a time: 9 damage while he does it, or LB + RB, and they burst before they have set. If he finishes, they are red hot for 9 seconds and burn (5) whoever stands next to him, though lightning breaks them faster still. Below half health he is quicker, and there is more of everything. If the owl falls he is back in the middle, whole again.
+
+| Attack | Damage | How to avoid it |
+|---|---|---|
+| Swings the hammer round, then may follow with the next | 17 | Keep 6 m away, or stay behind him |
+| Brings it down on the ring in front of him, and a wave runs out over the floor | 24, wave 13 | Leave the ring and jump the wave. The hammer sticks for a moment |
+| Throws what is in his ladle, three splashes or five | 12 each, burning | Leave the rings |
+| Strikes the floor twice, and the ladles overhead tip, five or eight of them | 13 each, burning | Keep moving, out of the rings |
+| Charges with his shoulder | 20 | Step or dash aside. If he runs to the edge of the floor he is dazed |
+
+He is `src/foundry/founder.js`, with his numbers in `FOUNDER`.
+
 ## The Great Bell
 
 The boss of the Bell Tower, a giant who hides under its own bell. It hangs in the belfry until the saints and bats there are beaten, then the cable snaps. While the bell is down on the floor only 15% of a blow gets through, so strike when it stands up. If the owl falls it waits in the middle, whole again. 95 health; below half it is quicker, and tolls five times instead of three.
@@ -313,7 +376,7 @@ It is `src/greatbell.js`, with its numbers in `GREATBELL`.
 
 ## The Eclipse
 
-The boss of the observatory and the last of the game: a brass sun and a silver moon, 52 health each, with a bar each. They come down once the dome's beasts are beaten, and the fight is over when both have fallen.
+The boss of the observatory: a brass sun and a silver moon, 52 health each, with a bar each. They come down once the dome's beasts are beaten, and the fight is over when both have fallen.
 
 The sun takes half as much again from lightning and about a third from fire, and does not burn. The moon is the other way round: half as much again from fire and burning, a third from lightning. Purple does its usual damage to both, and both bumpers together knock one to the floor.
 
@@ -323,6 +386,17 @@ The sun takes half as much again from lightning and about a third from fire, and
 - One left alone is quicker and does more at a time.
 
 It is `src/observatory/eclipse.js`, with its numbers in `ECLIPSE`.
+
+## The Mirror Owl
+
+The last boss of the game, with 185 health. He is the owl's own reflection, in black glass, with a white flame in one hand and red lightning in the other. Underneath he is the same `Hero` as the player, with the same moves, waits and stamina.
+
+- He has every attack the owl has: quick shots (8), charged and purple ones, the sweep of fire, called lightning, the launch and the smash, and below three quarters of his health the double blast. Nothing he does costs more than 30. A ring on the floor shows where the big ones will land.
+- He plays by the owl's rules too. He dashes through shots until his stamina is spent, and a strong hit makes him lose whatever he is charging.
+- He walks into one mirror and out of another, often behind the owl. The glass ripples first.
+- Twice, at two thirds and one third of his health, he breaks into four. Only one is real. The other three cast no shadow, have no reflection, and flicker, and their shots do nothing. Hit a false one and it bursts and sends a shot back. Hit the real one and he drops to his knees for 3.6 seconds, and takes half as much again meanwhile.
+
+The more he is hurt, the more he cracks. When he falls the great mirror breaks with him. He is `src/mirrors/owl.js`, with his numbers in `MIRROR`.
 
 ## Sound
 

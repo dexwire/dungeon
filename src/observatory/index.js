@@ -1,7 +1,7 @@
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
 import { Guards } from '../guards.js';
-import { mix, move, home, round, statue } from '../shots.js';
+import { move, home, round, statue } from '../shots.js';
 import { Scopes, Orrery, Charts, Dome, ceiling, SCOPES, ORRERY, CHARTS, DOME } from './rooms.js';
 import { Hound, Bear, Eagle } from './beasts.js';
 import { Eclipse, ECLIPSE } from './eclipse.js';
@@ -18,7 +18,6 @@ const spawns = {
   dome: [bear(0, D - 3, 1), hound(-6, D + 1, 1, true), eagle(6, 5.5, D + 1, 1, true)],
 };
 let dome = null;
-const STAND = [0, D + 8.6], owl = (draw, y0, y1) => (o, k, g) => { const p = g.hero.position; draw(o, k); o.look.set(p.x, p.y + y0 + (y1 - y0) * k, p.z); };
 
 export const OBSERVATORY = {
   levels: ['scopes', 'orrery', 'charts', 'dome'],
@@ -30,12 +29,6 @@ export const OBSERVATORY = {
   },
   bosses: { dome: { name: 'The Eclipse', hp: ECLIPSE.each * 2, title: [4.9, 2.7], from: -1e9, duo: [['The Sun', 'bolt', 'Weak to lightning'], ['The Moon', 'fire', 'Weak to fire']] } },
   notes: {},
-  // the sun comes up behind the great telescope, the shutter of the dome stands open, and the owl flies out through it
-  ending: { stand: STAND, stay: 'Stay in the dome', shots: [
-    [5.6, (o, k) => { mix(o.eye, [-3.2, 1.6, D - 11], [-1.2, 3.4, D - 13], k); mix(o.look, [0, 7.5, D + 12], [0, 10.5, D + 14], k); }, (g) => { g.hero.halt(); g.hero.revive(STAND); g.hero.heading = g.hero.base = 0; dome.opening = true; g.scenes.day = 1; return true; }],
-    [3.6, owl((o, k) => mix(o.eye, [2.3, 1.2, STAND[1] + 2.6], [0.9, 1.8, STAND[1] + 2.9], k), 1.5, 1.7)],
-    [5.6, owl((o, k) => mix(o.eye, [2.6, 0.7, STAND[1] - 6.4], [1.4, 1.1, STAND[1] - 5.4], k), 1.4, 0.8), (g) => { g.hero.jump(); g.scenes.lift = true; return true; }],
-  ] },
   // stars chime, lines of light hum, and the beasts have the voices of the beasts of stone, thin and far off
   sounds: {
     hound: { size: 1.1, rate: 1.5, gain: 0.6, wake: 'glassStir', crumble: 'ding', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'glassHit', groan: 'ghostWail', swipe: 'bite', stomp: 'tick', chip: 'glassHit', poof: 'glassBreak', on: { lunge: ['primed', { gain: 1.4, rate: 1.4 }] }, let: { lunge: ['swoop', { gain: 1.3, rate: 1.4 }] } },
