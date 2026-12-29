@@ -50,7 +50,7 @@ const bolts = new Lightning(scene);
 const fx = new Effects(scene, bolts, full ? 1 : 0.65); fx.ground = (x, z, y) => world.solids.ground(x, z, y);
 const input = new Input(canvas);
 const audio = new Audio();
-const scenes = new Scenes($('#film'), { calm, off: q.get('scenes') === '0' });
+const scenes = new Scenes($('#film'), scene, { calm, off: q.get('scenes') === '0' });
 const kills = new Kills({ calm });
 
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: full && devicePixelRatio <= 1.4 ? 4 : 2 });
@@ -321,11 +321,15 @@ async function travel(hero, run, level = run.levels[0]) {
   moving = null;
 }
 function arrive(hero, level) { enterLevel(level); hero.halt(); Object.assign(cam, { yaw: 0, pitch: 0.16, init: false, portrait: 0, blend: 0, focus: false, manual: false }); input.flush(); }
+/** Back to the levels the game began with, with nobody left in them. */
+function homeward(hero) {
+  if (world.run === world.first) return; for (const c of Object.values(crews)) c.show(false); for (const h of Object.values(halves)) if (h) h.group.visible = false; for (const o of [crews, halves]) for (const k of Object.keys(o)) delete o[k]; roster.length = 0; world.swap(world.first); arrive(hero, 'hall'); scenes.level = 'hall';
+}
 /** What follows the last boss of a run: the next one, or the ending, which is over the cathedral unless the run has its own. */
 function onward(hero) {
   const i = RUNS.indexOf(world.run.module), next = RUNS[i + 1], own = world.run.module?.ending; if (next) return travel(hero, next);
-  if (!own) { for (const c of Object.values(crews)) c.show(false); for (const h of Object.values(halves)) if (h) h.group.visible = false; for (const o of [crews, halves]) for (const k of Object.keys(o)) delete o[k]; roster.length = 0; world.swap(world.first); arrive(hero, 'hall'); scenes.level = 'hall'; }
-  scenes.finale(own?.shots); hero.halt(); hero.revive(own?.stand ?? [0, 56]);
+  if (!own) homeward(hero);
+  scenes.finale(own); hero.halt(); hero.revive(own?.stand ?? [0, 56]);
 }
 // ---------------------------------------------------------------- pause, main menu, tutorial
 const menu = new Menu($('#menu'), { onKey: () => input._use('keyboard'), sound: (n) => audio.cue(n === 'go' ? 'book' : 'page', { wet: 0.15 }) });
@@ -407,7 +411,7 @@ function play(hero, dt, held = false, device = input.device) {
   if (hero.down) { if (hero.down.t > 3) { hero.revive(world.start); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); cam.yaw = 0; cam.pitch = 0.16; cam.init = false; } input.still(); }
   // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
   const skip = ACTS.some((a) => input.pressed(a)) && device === input.device;
-  if (!title && !lesson && scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
+  if (!title && !lesson && scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids, world, ring, homeward: () => homeward(hero) }, skip)) input.still();
   world.day = scenes.day; if (scenes.finished) { const on = scenes.finished === 'more'; scenes.finished = false; return on ? onward(hero) : theEnd(hero); }
   const prey = asPrey(hero, dt);
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
@@ -434,8 +438,8 @@ function play(hero, dt, held = false, device = input.device) {
   const ctl = { paused: scenes.on, jumpHeld: scenes.lift || (!scenes.on && input.held('jump')), launchHeld: input.held('swoop'), focus: fx.focus?.pos ?? null, target: target?.pos ?? null, targetRef: target, aimPoint, camYaw: cam.yaw, shotHeld: { L: input.held('fireShot'), R: input.held('boltShot') }, burstHeld: { fire: input.held('fireBurst'), bolt: input.held('boltBurst'), both: input.held('bothBurst') || (input.held('fireBurst') && input.held('boltBurst')) } };
   hero.update(dt, dir, world.solids, ctl);
   updateCamera(dt, hero, time);
-  bolts.begin(camera); fx.begin();
-  world.update(time, dt, hero.position, bolts, camera);
+  bolts.begin(camera); fx.begin(); scenes.dress(dt, hero, fx);
+  world.view = scenes.view; world.update(time, dt, scenes.view ? scenes.look : hero.position, bolts, camera);
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
   const boss = world.level === 'hall' && !lesson ? foe : null, half = lesson ? null : halves[world.level]; if (!title && !lesson) advance(hero);

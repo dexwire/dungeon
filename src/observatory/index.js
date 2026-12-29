@@ -1,7 +1,8 @@
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
 import { Guards } from '../guards.js';
-import { move, home, round, statue } from '../shots.js';
+import { move, home } from '../shots.js';
+import { trail } from '../story.js';
 import { Scopes, Orrery, Charts, Dome, ceiling, SCOPES, ORRERY, CHARTS, DOME } from './rooms.js';
 import { Hound, Bear, Eagle } from './beasts.js';
 import { Eclipse, ECLIPSE } from './eclipse.js';
@@ -23,10 +24,10 @@ export const OBSERVATORY = {
   name: 'The Frozen Observatory',
   levels: ['scopes', 'orrery', 'charts', 'dome'],
   scenes: {
-    scopes: { name: 'The Hall of Telescopes', shots: [move(4.2, [-5.4, 1.4, 12], [-3.6, 5.4, 26], [3, 4.4, 34], [1, 3, 46]), round(2.8, statue('hound'), [0.85, 0.35], [3.8, 3.0], [0.6, 1.0], 0.8), home(1.8, 2.0)] },
-    orrery: { name: 'The Orrery', shots: [move(4.8, [-15, 1.2, O - 8], [-8, 7.5, O - 15], [2, 5, O], [0, 6, O + 2]), round(2.6, statue('bear'), [-0.9, -0.35], [4.0, 3.2], [0.5, 1.0], 0.9), home(1.8, 2.0)] },
+    scopes: { name: 'The Hall of Telescopes', shots: [move(4.0, [-5.4, 1.4, 12], [-3.6, 5.4, 26], [3, 4.4, 34], [1, 3, 46]), trail(4.4), home(1.8, 2.0)] },
+    orrery: { name: 'The Orrery', shots: [move(4.6, [-15, 1.2, O - 8], [-8, 7.5, O - 15], [2, 5, O], [0, 6, O + 2]), move(3.0, [7, 1.5, O - 11], [5, 2.6, O - 9.5], [0, 6, O], [0, 8.5, O]), home(1.8, 2.0)] },
     charts: { name: 'The Hall of Star Charts', shots: [move(3.0, [-8, 0.7, 130], [-3, 1.4, 137], [6, 6, 148], [2, 8, 160]), move(3.4, [6.4, 3.4, 146.5], [-6.0, 7.0, 147.5], [0, 5.6, 159], [0, 5.2, 159]), home(1.8, 2.0)] },
-    dome: { name: 'The Glass Dome', shots: [move(4.4, [5, 1.3, D - 17], [-3.5, 6.5, D - 19], [3, 13, D + 8], [0, 8, D + 8]), round(2.6, statue('bear'), [0.8, 0.3], [4.4, 3.4], [0.5, 1.1], 0.9), home(1.8, 2.0)] },
+    dome: { name: 'The Glass Dome', shots: [move(4.2, [5, 1.3, D - 17], [-3.5, 6.5, D - 19], [3, 13, D + 8], [0, 8, D + 8]), move(3.0, [-7, 1.2, D - 8], [-5, 2.0, D - 7], [2, 6, D + 10], [1, 10, D + 12]), home(1.8, 2.0)] },
   },
   bosses: { dome: { name: 'The Eclipse', hp: ECLIPSE.each * 2, title: [4.9, 2.7], from: -1e9, duo: [['The Sun', 'bolt', 'Weak to lightning'], ['The Moon', 'fire', 'Weak to fire']] } },
   notes: {},

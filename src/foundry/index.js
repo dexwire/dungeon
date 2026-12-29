@@ -1,6 +1,7 @@
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
-import { move, home, round, statue } from '../shots.js';
+import { move, home } from '../shots.js';
+import { trail } from '../story.js';
 import { Guards } from '../guards.js';
 import { Casting, Moulds, Rivers, Furnace, foundryCeiling, CASTING, MOULDS, RIVERS, FURNACE } from './rooms.js';
 import { Founder, FOUNDER } from './founder.js';
@@ -18,10 +19,10 @@ export const FOUNDRY = {
   levels: ['casting', 'moulds', 'rivers', 'furnace'],
   // the first of each room is the bronze in it, the second whoever is waiting there
   scenes: {
-    casting: { name: 'The Casting Hall', shots: [move(3.4, [-1.4, 0.9, 9], [0.4, 1.9, 11.5], [0, 1.6, 30], [0, 3.4, 44]), round(2.6, statue('cast'), [0.9, 0.2], [3.8, 2.8], [1.9, 1.5], 1.05), home(1.6, 1.9)] },
-    moulds: { name: 'The Moulding Floor', shots: [move(3.6, [-15, 5.4, 84], [-7, 3.2, 92], [2, 2.6, 106], [0, 4.4, 106]), round(2.6, statue('hammer'), [-0.8, 0.25], [3.4, 2.4], [1.2, 1.4], 1.0), home(1.6, 1.9)] },
-    rivers: { name: 'The Rivers of Bronze', shots: [move(3.8, [-9, 1.0, 150], [-5, 4.6, 154], [2, 1.2, 172], [2, 5.0, 186]), round(2.6, statue('cast'), [0.8, 0.1], [4.0, 2.9], [1.4, 1.7], 1.1), home(1.6, 1.9)] },
-    furnace: { name: 'The Great Furnace', shots: [move(3.4, [0, 1.2, 229], [0, 3.2, 240], [0, 3.4, 262], [0, 5.6, 273]), move(2.2, [-6, 1.0, 258], [-3.4, 1.6, 260], [0, 3.0, 271], [0, 3.4, 271]), home(1.4, 1.8)] },
+    casting: { name: 'The Casting Hall', shots: [move(3.6, [-1.4, 0.9, 9], [0.4, 1.9, 11.5], [0, 1.6, 30], [0, 3.4, 44]), trail(4.4), home(1.6, 1.9)] },
+    moulds: { name: 'The Moulding Floor', shots: [move(3.8, [-15, 5.4, 84], [-7, 3.2, 92], [2, 2.6, 106], [0, 4.4, 106]), move(3.0, [-10, 1.5, 87], [-11.4, 1.9, 91], [-18, 1.6, 98], [-18, 1.6, 101]), home(1.6, 1.9)] },
+    rivers: { name: 'The Rivers of Bronze', shots: [move(4.0, [-9, 1.0, 150], [-5, 4.6, 154], [2, 1.2, 172], [2, 5.0, 186]), move(3.0, [5, 1.8, 149], [3.4, 2.6, 153], [-3, 7, 168], [-3, 8.5, 172]), home(1.6, 1.9)] },
+    furnace: { name: 'The Great Furnace', shots: [move(3.6, [0, 1.2, 229], [0, 3.2, 240], [0, 3.4, 262], [0, 5.6, 273]), move(2.8, [-6, 1.0, 258], [-3.4, 1.6, 260], [0, 3.0, 271], [0, 3.4, 271]), home(1.4, 1.8)] },
   },
   bosses: { furnace: { name: 'The Bellfounder', hp: FOUNDER.hp, title: [4.6, 2.8], from: FURNACE.z - FURNACE.dais + 3, pips: (b) => b.plates } }, notes: {},
   // the statues gurgle and clank, the hammers ring, and he does both
