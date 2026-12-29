@@ -93,7 +93,7 @@ export class World {
     const stone = stoneTextures();
     const uvScale = (t, s) => { const c = t.clone(); c.repeat.set(s, s); c.needsUpdate = true; return c; };
     this.stone = new THREE.MeshStandardMaterial({ map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1), roughness: 0.9, color: 0x7d7a8a, envMapIntensity: 0.6 });
-    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, dawn: this.uniforms.dawn, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar();
+    const shared = { time: this.uniforms.time, flash: this.uniforms.flash, dawn: this.uniforms.dawn, panes: { value: glassTexture() }, rose: { value: 1 }, moonDir: { value: MOON } }, flags = { map: uvScale(stone.map, 1), normalMap: uvScale(stone.normalMap, 1) }, cut = ashlar(); this.kit = { scene, shared, flags, cut };
     this.panes = shared.panes; this.rose = shared.rose;                  // rose: how brightly the yard's great window shines
     // where the fight takes place, for whoever puts the enemies in
     this.ceiling = 22; this.hang = GALLERY.hang; this.starts = { gallery: [0, -302], crypt: [0, -203], yard: [0, -106], hall: [0, 0] };
@@ -114,6 +114,7 @@ export class World {
       crypt: new Doors(scene, this.crypt.wood, this.solids, { hinge: YARD.gate - 0.7, ahead: [CRYPT.den.z + CRYPT.den.r, YARD.gate + 12], behind: [CRYPT.south - 4, YARD.gate] }),
       yard: new Doors(scene, this.cathedral.wood, this.solids, { hinge: -16.7, ahead: [YARD.front, -5], behind: [YARD.gate - 1.6, -16] }),
     };
+    this.run = this.first = { solids: this.solids, levels: this.levels, exits: this.exits, starts: this.starts, spawns: this.spawns, ceiling: this.ceiling, mids: { gallery: -258, crypt: -150, yard: -50, hall: 50 } };      // see runs.js for the others
     this.enter('gallery');
     const rnd = (i, k) => { const s = Math.sin(i * 91.7 + k * 47.3) * 43758.5; return s - Math.floor(s); };
 
@@ -139,9 +140,15 @@ export class World {
     this.next = 2.5; this.strike = null;
   }
 
+  /** Takes the owl's surroundings away and puts another run of levels in their place. What was built stays, and can be gone back to. */
+  swap(run) {
+    for (const l of Object.values(this.run.levels)) { l.group.visible = false; l.group.traverse((o) => o.geometry?.dispose()); } for (const d of Object.values(this.run.exits)) d.show(false);      // the graphics card can forget it
+    this.run = run; for (const k of ['solids', 'levels', 'exits', 'starts', 'spawns', 'ceiling']) this[k] = run[k]; this.strike = null;
+  }
+
   /** 'gallery', then 'crypt', then 'yard', then 'hall', the cathedral. Every way out before this level is shut for good. */
   enter(level) { this.level = level; this.start = this.starts[level]; const names = Object.keys(this.levels); for (const l of names.slice(0, names.indexOf(level))) this.exits[l].shutBehind(); this._show(); }
-  /** The way out of the level the owl is in; the cathedral has none. */
+  /** The way out of the level the owl is in; the last of a run has none. */
   get doors() { return this.exits[this.level]; }
   /** Only what can be seen from here is drawn: this level, and whatever lies beyond a pair of doors that is not fully shut. */
   _show() {
@@ -158,7 +165,7 @@ export class World {
     this.fill.position.copy(camera.position).add(new THREE.Vector3(0, 3, 0)); this.fill.target.position.copy(hero);
     this.sky.position.copy(camera.position); for (const l of Object.values(this.levels)) l.px.value = this.px.value; for (const d of Object.values(this.exits)) d.update(dt); this._show(); this.uniforms.time.value = t; this.centre.value.copy(hero);
     for (const l of this.lights) { l.position.copy(hero).addScaledVector(l.userData.off, 1.25); l.target.position.copy(hero); l.target.position.y += 1.1; }
-    this.mid = { gallery: -258, crypt: -150, yard: -50, hall: 50 }[this.level];
+    this.mid = this.run.mids[this.level];
     const sun = this.uniforms.dawn; sun.value = sun.value < this.day ? Math.min(this.day, sun.value + dt / 4.5) : Math.max(this.day, sun.value - dt / 2);
     if (this.day) this.next = t + 3;                                       // the storm is over
     if (t > this.next) {

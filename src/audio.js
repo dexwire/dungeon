@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { renderAll, hall } from './sounds.js';
+import { RUNS } from './runs.js';
 
 // the score is three layers of one piece, always playing together: loudness of each
 const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25, PRELUDE = 5.6;      // seconds of the opening chord before the piece begins
@@ -15,6 +16,8 @@ const KINDS = {
   lion: { size: 1, rate: 1, gain: 0.6, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite', chip: 'jade' },
   spider: { size: 0.8, rate: 1, gain: 0.8, wake: 'chain', crumble: 'chain', crash: 'chandelier', screech: 'chain', roar: 'hiss', growl: 'hiss', grunt: 'hiss', groan: 'hiss', lionRoar: 'hiss', stomp: 'skitter', chip: 'glassHit', poof: 'glassBreak', spit: 'fireShot' },
   greatlion: { size: 2.6, rate: 0.78, gain: 1.5, wake: 'lionRoar', roar: 'lionRoar', lionRoar: 'lionSnap', growl: 'lionGrowl', grunt: 'lionGrowl', groan: 'lionDying', swipe: 'bite' },
+  // on, let: further sounds as a state begins, or as the blow in it lands: { state: [name, how] }
+  ...Object.assign({}, ...RUNS.map((r) => r.sounds)),
 };
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
@@ -115,7 +118,7 @@ export class Audio {
     if (!this.ac) return;
     if (this.tracks && this.on) this._begin();
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half?.kind === 'greatlion') this._enemy(half, KINDS.greatlion); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half && KINDS[half.kind]) this._enemy(half, KINDS[half.kind]); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
   }
 
   _owl(h) {
@@ -149,6 +152,7 @@ export class Audio {
       else if (s === 'land') say('stomp', { gain: 2, rate: 0.8 }); else if (s === 'hit' || (s === 'fall' && f.clip === 'Hit')) say('grunt', { gain: 1.2 }); else if (s === 'dead') say('groan');
       else if (s === 'gone') { if (w.state === 'dead') { say('poof', { wet: 0.5, gain: 1.6 }); if (as.crash) say('crash', { wet: 0.5, gain: 0.6, rate: 1.3 }); } } else if (s === 'swipe' && Math.random() < 0.5) say('growl', { gain: 0.7, rate: 1.25 }); else if (s === 'statue' && w.state === 'gone') say('crumble', { gain: 0.8, rate: 0.85 });
     }
+    if (fresh && as.on?.[s]) say(...as.on[s]); if (let_go && as.let?.[s]) say(...as.let[s]);
     // only the giant lion does these
     if (fresh) { if (s === 'stir') say('crumble', { gain: 0.9, rate: 1.1 }); else if (s === 'paw') say('growl', { gain: 1.1 }); else if (s === 'charge') say('roar', { gain: 0.9 }); else if (s === 'daze') { say('slam', { rate: 1.4, wet: 0.5 }); say('crumble', { gain: 0.7, rate: 1.5 }); } else if (s === 'spit' && as.size) say('roar', { gain: 0.8 }); }
     if (s === 'charge') say('stomp', { gain: 1.2, gap: 0.24 });

@@ -18,6 +18,7 @@ import { Ghost, GHOST } from './ghost.js';
 import { StoneLion, GREAT } from './stonelion.js';
 import { YARD } from './yard.js';
 import { Scenes } from './scenes.js';
+import { RUNS } from './runs.js';
 import { Kills } from './kills.js';
 import { Audio } from './audio.js';
 import { Menu } from './menu.js';
@@ -260,16 +261,18 @@ const aimPoint = new THREE.Vector3();
 let reserve = null;                                                      // the glass knights who join the boss as his fight goes on
 let foe = null, guards = null;                                            // the boss, and the enemies of the level the owl is in
 const ghost = new Ghost(world, GHOST, { fire: YARD.flame });              // the half-boss of the yard
-const ORDER = Object.keys(world.levels), after = (l) => ORDER[ORDER.indexOf(l) + 1];
+const FIRST = Object.keys(world.levels), after = (l) => { const k = Object.keys(world.levels); return k[k.indexOf(l) + 1]; };      // after: none for the last level of a run
 const halves = { gallery: null, yard: ghost };                                         // the half-boss of each level, or null if there is none or his model did not load: they all answer to rise, skip, retry, clear, awake, entering and beaten
 const HALF = {                                                          // his name and full health, what is said before he comes, and how far in the owl has to be
   crypt: { name: 'Stone lion', hp: GREAT.hp, from: -152 },
   yard: { name: 'Stained glass ghost', hp: GHOST.hp, glass: true, from: -80 },
+  ...Object.assign({}, ...RUNS.map((r) => r.bosses)),
 };
+const OPEN = { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open', ...Object.assign({}, ...RUNS.map((r) => r.notes)) };
 let hung = [];                                                          // the chandeliers, there before the rest of the enemies have loaded
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
-const hud = { foe: $('#foe'), left: $('#left'), ails: $('#ails'), hurt: $('#hurt'), fade: $('#fade') };
+const hud = { foe: $('#foe'), pips: $('#foe em'), left: $('#left'), ails: $('#ails'), hurt: $('#hurt'), fade: $('#fade') };
 function updateHud(hero) {
   deck.update(hero); deck.el.hidden = false;
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6, hero.sting);
@@ -278,8 +281,9 @@ function updateHud(hero) {
   const barred = duel || (!!foe && (foe.awake || foe.state === 'dead'));      // while the bar fades away it keeps the name it had
   if (barred && name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
   hud.foe.classList.toggle('on', barred); if (barred && big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
+  const pips = duel && H.pips ? H.pips(half) : 0; if (pips !== hud.count) { hud.count = pips; hud.pips.replaceChildren(...Array.from({ length: pips }, () => document.createElement('i'))); }
   const n = guards?.left ?? 0, doorsOpen = world.doors?.want > 0, waits = !n && !!half && ['glass', 'statue'].includes(half.state), shown = guards && (guards.quiet < 3 || waits);
-  const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? { gallery: 'The way down is open', crypt: 'The way up is open', yard: 'The cathedral doors are open' }[world.level] : 'No guardians left';
+  const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? OPEN[world.level] : 'No guardians left';
   if (note !== hud.note) hud.left.textContent = hud.note = note;      // only when it changes: writing it makes the browser lay the page out again
   hud.left.classList.toggle('on', !!(shown || doorsOpen) && !foe?.awake && !duel && !half?.entering);
 }
@@ -287,13 +291,38 @@ function updateHud(hero) {
 function enterLevel(level) {
   world.enter(level); guards = crews[level] ?? null; fx.focus = null;
   for (const [k, c] of Object.entries(crews)) { c.seal(k !== level); c.show(k === level); }
-  if (level === 'hall') ghost.clear(); if (ORDER.indexOf(level) > ORDER.indexOf('crypt')) halves.crypt?.clear(); if (halves.crypt) halves.crypt.group.visible = level === 'crypt'; if (foe) foe.group.visible = level === 'hall';
+  if (world.run !== world.first) { for (const [k, h] of Object.entries(halves)) if (h) h.group.visible = k === level; return; }
+  if (level === 'hall') ghost.clear(); if (FIRST.indexOf(level) > FIRST.indexOf('crypt')) halves.crypt?.clear(); if (halves.crypt) halves.crypt.group.visible = level === 'crypt'; if (foe) foe.group.visible = level === 'hall';
 }
 function advance(hero) {
-  const l = world.level, d = world.doors, crew = crews[l], half = halves[l]; if (!d || !crew) return;
+  const l = world.level, d = world.doors, crew = crews[l], half = halves[l]; if (!crew || (!d && !half)) return;
   const clear = !crew.left && crew.quiet > 1.2, next = after(l); if (half && clear && !hero.down && hero.position.z > HALF[l].from) half.rise();
-  if (!d.want && (half ? half.beaten : half === null && clear)) { d.swing(); crews[next]?.show(true); if (foe && next === 'hall') foe.group.visible = true; if (halves.crypt && next === 'crypt') halves.crypt.group.visible = true; input.rumble(0.7, 0.3, 900); }
-  if (d.want && hero.position.z > d.at.z + (l === 'yard' ? 7.2 : 5.4)) { enterLevel(next); cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
+  if (!d) { if (half.beaten && !hero.down) scenes.leave(); return; }      // the end of a run
+  if (!d.want && (half ? half.beaten : half === null && clear)) { d.swing(); crews[next]?.show(true); if (world.run !== world.first && halves[next]) halves[next].group.visible = true; if (foe && next === 'hall') foe.group.visible = true; if (halves.crypt && next === 'crypt') halves.crypt.group.visible = true; input.rumble(0.7, 0.3, 900); }
+  if (d.want && (d.through?.(hero.position) ?? hero.position.z > d.at.z + (l === 'yard' ? 7.2 : 5.4))) { enterLevel(next); cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
+}
+
+let moving = null, roster = null;                                          // the run the owl is on the way to; and the game's own list of targets, as the tutorial puts another in place for a while
+/** Gets someone ready to be seen, aimed at and bumped into. */
+async function join(e, hero) { await warm.ready(e.group); roster.push(e.target); if (e.solid) { e.solid.alive = true; world.solids.push(e.solid); } e._pose?.(1 / 60, hero); }
+/** The owl leaves one run of levels and comes out in another, which is built behind a dark screen. level: where to begin, if not at its start. */
+async function travel(hero, run, level = run.levels[0]) {
+  moving = run; scenes.won = false; hud.fade.style.opacity = 1; audio.hush(); kills.stop(); fx.clear(); await new Promise((done) => setTimeout(done, 60));      // so the dark is on the screen before the work begins
+  try {
+    for (const c of Object.values(crews)) for (const e of c.list) scene.remove(e.group); for (const e of [...Object.values(halves), foe, ...(reserve?.list ?? []), ...hung]) if (e) scene.remove(e.group);
+    for (const o of [crews, halves]) for (const k of Object.keys(o)) delete o[k]; foe = reserve = guards = null; hung = []; roster.length = 0; fx.ails.on.clear(); fx.focus = fx.locked = null;
+    const built = { module: run, ...run.build(world, world.kit) }; world.swap(built); for (const l of Object.values(built.levels)) await warm.ready(l.group);
+    const people = await run.people(world); for (const [k, c] of Object.entries(people.crews)) { for (const e of c.list) await join(e, hero); crews[k] = c; } for (const [k, h] of Object.entries(people.halves)) { await join(h, hero); halves[k] = h; }
+    arrive(hero, level); hero.revive(world.start);
+  } catch (e) { console.error('The next levels did not load.', e); $('#load').classList.remove('done'); fail('The next levels did not load. Check the connection and refresh the page.'); return; }
+  moving = null;
+}
+function arrive(hero, level) { enterLevel(level); hero.halt(); Object.assign(cam, { yaw: 0, pitch: 0.16, init: false, portrait: 0, blend: 0, focus: false, manual: false }); input.flush(); }
+/** What follows the last boss of a run: the next one, or the ending, which is over the cathedral unless the run has its own. */
+function onward(hero) {
+  const i = RUNS.indexOf(world.run.module), next = RUNS[i + 1], own = world.run.module?.ending; if (next) return travel(hero, next);
+  if (!own) { for (const c of Object.values(crews)) c.show(false); for (const h of Object.values(halves)) if (h) h.group.visible = false; for (const o of [crews, halves]) for (const k of Object.keys(o)) delete o[k]; roster.length = 0; world.swap(world.first); arrive(hero, 'hall'); scenes.level = 'hall'; }
+  scenes.finale(own?.shots); hero.halt(); hero.revive(own?.stand ?? [0, 56]);
 }
 // ---------------------------------------------------------------- pause, main menu, tutorial
 const menu = new Menu($('#menu'), { onKey: () => input._use('keyboard'), sound: (n) => audio.cue(n === 'go' ? 'book' : 'page', { wet: 0.15 }) });
@@ -316,7 +345,7 @@ function mainMenu(hero, note, won = false) {
   const play = () => { audio.cue('bell', { wet: 1.2, vary: 0 }); begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
   // everything beaten and opened lives in the page, so a new game loads it afresh
   const anew = () => { const u = new URL(location.href); u.searchParams.delete('level'); try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u); };
-  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items: won ? [{ label: 'New game', act: anew }, { label: 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
+  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items: won ? [{ label: 'New game', act: anew }, { label: world.run.module?.ending?.stay ?? 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, lesson] });
 }
 function leaveLessons(hero, note) { lessons.end(); play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, note); }      // one breath of the real game, so the picture behind the menu is of it
 
@@ -329,7 +358,7 @@ function placeTitle() {
 
 /** One frame: the menus, the tutorial or the game. */
 function step(hero, dt) {
-  const device = input.device; input.airborne = !hero.grounded; input.update(dt);
+  if (moving) return; const device = input.device; input.airborne = !hero.grounded; input.update(dt);
   if (input.pressed('mute')) audio.mute(); if (input.pressed('quieter')) audio.nudge(-1); if (input.pressed('louder')) audio.nudge(1);
   $('#wake').hidden = !audio.padWake(input.padDown, dt);
   const was = menu.on; if (was) menu.drive(input, dt); else if (input.pressed('pause')) pause(hero);
@@ -348,7 +377,7 @@ function asPrey(hero, dt) {
 
 /** After the last scene: the owl back under the open roof, and what to do next. */
 function theEnd(hero) {
-  hero.halt(); hero.revive([0, 56]); fx.clear(); world.uniforms.dawn.value = 1; Object.assign(cam, { yaw: 0, pitch: 0.05, init: false, y: undefined, portrait: 0, blend: 0, focus: false, manual: false });
+  hero.halt(); hero.revive(world.run.module?.ending?.stand ?? [0, 56]); fx.clear(); world.uniforms.dawn.value = 1; Object.assign(cam, { yaw: 0, pitch: 0.05, init: false, y: undefined, portrait: 0, blend: 0, focus: false, manual: false });
   play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, '', true);
 }
 
@@ -360,7 +389,7 @@ function play(hero, dt, held = false, device = input.device) {
   // any attack or jump button cuts a scene short, but not the press that first wakes a controller up
   const skip = ACTS.some((a) => input.pressed(a)) && device === input.device;
   if (!title && !lesson && scenes.update(dt, { level: world.level, hero, guards, hung, foe: world.level === 'hall' ? foe : null, half: halves[world.level], solids: world.solids }, skip)) input.still();
-  world.day = scenes.day; if (scenes.finished) { scenes.finished = false; return theEnd(hero); }
+  world.day = scenes.day; if (scenes.finished) { const on = scenes.finished === 'more'; scenes.finished = false; return on ? onward(hero) : theEnd(hero); }
   const prey = asPrey(hero, dt);
   if (cam.portrait && ACTS.some((a) => input.pressed(a))) { cam.portrait = 0; cam.yaw = hero.heading; cam.pitch = 0.16; }
   if (input.pressed('jump')) input.rumble(...({ fly: [0.3, 0.2, 140], drop: [0.1, 0.4, 90], jump: [0.1, 0.2, 80] })[hero.jump()]);
@@ -432,9 +461,9 @@ function learn(hero, dt) {
 
 const file = low ? 'assets/owl-lite.glb' : 'assets/owl.glb';
 Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.loaded / (e.total || 8e6))}%`; }).then(async (hero) => {
-  const first = { crypt: 'crypt', yard: 'yard', ghost: 'yard', cathedral: 'hall' }[q.get('level')]; if (first) enterLevel(first); hero.revive(q.get('level') === 'ghost' ? [4, -43] : world.start);
+  const far = RUNS.find((r) => r.levels.includes(q.get('level'))), first = { crypt: 'crypt', yard: 'yard', ghost: 'yard', cathedral: 'hall' }[q.get('level')]; if (first) enterLevel(first); hero.revive(q.get('level') === 'ghost' ? [4, -43] : world.start);
   scene.add(hero.root, ...hero.lights, ghost.group); fx.targets.push(ghost.target); ghost.group.visible = true;
-  const lit = world.level === 'gallery' ? Guards.hang(world, world.spawns.gallery) : []; for (const s of lit) { s.seal(true); scene.add(s.group); } hung = lit;
+  const lit = world.level === 'gallery' && !far ? Guards.hang(world, world.spawns.gallery) : []; for (const s of lit) { s.seal(true); scene.add(s.group); } hung = lit;
   lessons = new Tutorial($('#lesson'), { hero, fx, world, scene, scenes, cam });
   showHints(input.device);
   // ?menu=0 goes straight in, and so does a new game
@@ -444,21 +473,21 @@ Hero.load(file, (e) => { $('.bar b').style.width = `${Math.min(100, 100 * e.load
   await warm.ready(scene); composer.render(); ghost.group.visible = ghost.state !== 'glass' && ghost.state !== 'gone';
   const debug = q.has('debug');
   // the enemies arrive after the hero, so the first screen is not held up
-  const roster = fx.targets;      // the tutorial puts its own in place for a while
-  const enter = async (e) => { await warm.ready(e.group); roster.push(e.target); e.solid.alive = true; world.solids.push(e.solid); e._pose(1 / 60, hero); };
-  const boss = Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone, world);
-  const small = Guards.fetch().then(async (models) => {
-    for (const k of ORDER.slice(ORDER.indexOf(world.level))) {
+  roster = fx.targets; const enter = (e) => join(e, hero);
+  if (far) await travel(hero, far, q.get('level'));
+  const boss = far ? null : Gargoyle.load(low ? 'assets/gargoyle-lite.glb' : 'assets/gargoyle.glb', world.stone, world);
+  const small = far ? null : Guards.fetch().then(async (models) => {
+    for (const k of FIRST.slice(FIRST.indexOf(world.level))) {
       const c = new Guards(world, models, world.spawns[k], world.starts[k], k === 'gallery' ? [...lit] : []); c.seal(k !== world.level); for (const e of c.list) await enter(e); c.show(k === world.level); crews[k] = c; if (k === world.level) guards = c;
       if (k === 'crypt') await StoneLion.load(low ? 'assets/lion-great-lite.glb' : 'assets/lion-great.glb', world.stone, world).then(async (l) => { await enter(l); l.group.visible = world.level === 'crypt'; halves.crypt = l; }).catch((e) => { console.error('The stone lion did not load.', e); halves.crypt = null; });
     }
     if (q.get('level') === 'ghost') crews.yard.clear();
   }).catch((e) => { console.error('The small enemies did not load.', e); if (!guards) enterLevel('hall'), hero.revive(world.start); });
-  const ready = small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || (world.level === 'yard' && world.doors.want > 0); foe = g; const r = new Reserve(world); for (const e of r.list) await enter(e); reserve = r; }).catch((e) => console.error('The gargoyle did not load.', e));
-  if (debug) window.game = { ready, menu, lessons, audio, scenes, kills, get foe() { return foe; }, get guards() { return guards; }, get reserve() { return reserve; }, ghost, halves, crews, enterLevel, fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
+  const ready = far ? null : small.then(() => boss).then(async (g) => { g.seal(!!crews.hall); await enter(g); g.group.visible = world.level === 'hall' || (world.level === 'yard' && world.doors.want > 0); foe = g; const r = new Reserve(world); for (const e of r.list) await enter(e); reserve = r; }).catch((e) => console.error('The gargoyle did not load.', e));
+  if (debug) window.game = { ready, menu, lessons, audio, scenes, kills, get foe() { return foe; }, get guards() { return guards; }, get reserve() { return reserve; }, ghost, halves, crews, enterLevel, travel: (r) => travel(hero, r), onward: () => onward(hero), fx, hero, cam, camera, input, world, renderer, scene, THREE, step: (dt) => step(hero, dt), draw: () => composer.render() };
   if (!debug) renderer.setAnimationLoop((now) => {
     const raw = (now - last) / 1000; last = now;
-    step(hero, Math.min(raw, 1 / 20));
+    step(hero, Math.min(raw, 1 / 20)); if (moving) return;
     if (frozen() && ++held % 15) return;      // nothing moves: the picture only needs to be there after a resize
     composer.render(); if (frozen()) return;
     // trade resolution for smoothness on slower GPUs
