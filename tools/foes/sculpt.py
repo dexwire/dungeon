@@ -119,3 +119,36 @@ class Model:
         for b in blocks: data += b + b'\0' * (-len(b) % 4)
         with open(os.path.join(OUT, s.name + '.bin'), 'wb') as f: f.write(data)
         print(f'{s.name}: {len(P)} points, {len(I) // 3} triangles, {len(data) // 1024} KB, height {lo[1]:.2f} to {hi[1]:.2f}')
+
+
+# ---------------------------------------------------------------- parts that more than one of them has
+def face(m, bone, at=(0, 0.13, 0.015), s=1.0, look=('marble', (0.8, 0.82, 0.86)), dark=(0.45, 0.48, 0.54), res=0.0042, tris=3000, stern=0.0, closed=0.0, eyes=True, long=1.0):
+    """A face with eyes, lids, a nose and lips; about 0.22 high at s = 1. stern: lowers the brows. closed: how far the lids are down. Gives the body, so that hair or a helm can be added to it."""
+    b = m.body(res=res, tris=tris, k=0.014 * s, tau=0.02).look(*look); o = V(*at); P = lambda x, y, z: tuple(o + V(x, y * long, z) * s)
+    b.ball(bone, P(0, 0.035, -0.020), (0.082 * s, 0.098 * s, 0.100 * s)); b.ball(bone, P(0, -0.040, 0.012), (0.062 * s, 0.085 * s, 0.072 * s), k=0.03 * s); b.ball(bone, P(0, -0.105, 0.052), (0.024 * s, 0.018 * s, 0.022 * s), k=0.03 * s)
+    b.tube(bone, [P(-0.056, -0.055, 0.0), P(-0.036, -0.098, 0.036), P(0, -0.112, 0.050), P(0.036, -0.098, 0.036), P(0.056, -0.055, 0.0)], 0.014 * s, k=0.03 * s)
+    for q in (-1, 1):
+        b.ball(bone, P(q * 0.046, -0.022, 0.052), (0.024 * s, 0.018 * s, 0.024 * s), k=0.022 * s); b.ball(bone, P(q * 0.033, 0.012, 0.092), (0.024 * s, 0.0145 * s, 0.020 * s), cut=True, k=0.012 * s, col=dark)
+        if eyes: b.ball(bone, P(q * 0.032, 0.010, 0.0655), 0.0170 * s, k=0.001)
+        up = 0.0125 - 0.012 * closed; b.tube(bone, [P(q * 0.012, 0.007 - stern * 0.004, 0.0805), P(q * 0.030, up + 0.010, 0.0850), P(q * 0.047, up + 0.005, 0.0765), P(q * 0.057, 0.003, 0.063)], [0.0022 * s, 0.0040 * s, 0.0036 * s, 0.002 * s], k=0.004 * s)
+        if closed > 0: b.ball(bone, P(q * 0.032, 0.016 - 0.008 * closed, 0.067), (0.0180 * s, 0.0165 * s, 0.0178 * s), k=0.002)
+        b.tube(bone, [P(q * 0.014, 0.0, 0.0795), P(q * 0.032, -0.0055, 0.0810), P(q * 0.050, 0.001, 0.0710)], [0.002 * s, 0.0032 * s, 0.002 * s], k=0.005 * s)
+        b.tube(bone, [P(q * 0.007, 0.028 - stern * 0.012, 0.0880), P(q * 0.030, 0.037, 0.0850), P(q * 0.056, 0.030 + stern * 0.006, 0.0620)], [0.0055 * s, 0.0060 * s, 0.0035 * s], k=0.014 * s)
+        b.ball(bone, P(q * 0.0105, -0.038, 0.0905), (0.0075 * s, 0.0062 * s, 0.0085 * s), k=0.008 * s); b.ball(bone, P(q * 0.0058, -0.0435, 0.0965), (0.0032 * s, 0.0026 * s, 0.004 * s), cut=True, k=0.003 * s, col=dark)
+        b.tube(bone, [P(0, -0.0625, 0.0900), P(q * 0.007, -0.0600, 0.0905), P(q * 0.024, -0.0655, 0.0745)], [0.0048 * s, 0.0050 * s, 0.0014 * s], k=0.005 * s); b.tube(bone, [P(0, -0.0755, 0.0880), P(q * 0.012, -0.0740, 0.0855), P(q * 0.022, -0.0675, 0.0755)], [0.0068 * s, 0.0055 * s, 0.0014 * s], k=0.006 * s)
+        b.tube(bone, [P(q * 0.004, -0.0680, 0.0950), P(q * 0.024, -0.0665, 0.0790)], [0.0014 * s, 0.0010 * s], cut=True, k=0.002 * s, col=dark); b.ball(bone, P(q * 0.028, -0.067, 0.077), 0.0042 * s, cut=True, k=0.008 * s)
+    b.tube(bone, [P(0, 0.022, 0.0820), P(0, -0.008, 0.0930), P(0, -0.0320, 0.1040), P(0, -0.0385, 0.1010)], [0.0062 * s, 0.0058 * s, 0.0082 * s, 0.0070 * s], k=0.012 * s); b.tube(bone, [P(0, -0.0455, 0.0920), P(0, -0.0570, 0.0890)], 0.0028 * s, cut=True, k=0.005 * s); return b
+
+def hand(b, bone, at, s, size=1.0, curl=0.35, spread=1.0, turn=None, col=None, mat=None, thumb=True):
+    """Hangs down from `at`, palm towards the body; s is 1 for the left. curl: 0 open, 1 a fist."""
+    o = V(*at); R = euler(*turn) if turn else np.eye(3, dtype=np.float32); L = dict(col=col, mat=mat); W = lambda x, y, z: tuple(o + R @ (V(x, y, z) * size)); rot = turn
+    b.ball(bone, W(0, -0.045, 0.002), tuple(V(0.036, 0.050, 0.0175) * size), rot, k=0.016 * size, **L); b.ball(bone, W(0, -0.078, 0.003), tuple(V(0.036, 0.018, 0.0145) * size), rot, k=0.012 * size, **L)
+    for i in range(4):
+        x = (i - 1.45) * 0.0185; l = (0.074, 0.086, 0.080, 0.062)[i]; a = 0.0; y = -0.084; z = 0.003; pts = [(x, y, z)]
+        for j, q in enumerate((0.42, 0.32, 0.26)): a += curl * (1.25, 1.35, 0.9)[j]; y -= np.cos(a) * l * q; z += np.sin(a) * l * q; pts.append((x * (1 + 0.16 * spread * (j + 1)), y, z))
+        b.tube(bone, [W(*p) for p in pts], [0.0092 * size, 0.0086 * size, 0.0078 * size, 0.0062 * size], k=0.007 * size, n=10, **L); [b.ball(bone, W(*p), 0.0094 * size, k=0.006 * size, **L) for p in pts[:3]]
+    if thumb: q = -s; b.tube(bone, [W(q * 0.026, -0.028, 0.006), W(q * 0.046, -0.058, 0.016 + 0.010 * curl), W(q * (0.050 - 0.02 * curl), -0.088, 0.024 + 0.016 * curl)], [0.0125 * size, 0.0100 * size, 0.0074 * size], k=0.010 * size, n=8, **L)
+
+def ridge(x, sharp=0.6):
+    """Folds of cloth, -1 to 1: broad backs and narrow valleys."""
+    return 1 - 2 * np.abs(np.sin(x * 0.5)) ** sharp

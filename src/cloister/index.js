@@ -2,6 +2,7 @@ import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
 import { move, home, round, statue } from '../shots.js';
 import { Guards } from '../guards.js';
+import { carved } from '../sculpt.js';
 import { Walk, Garth, Cistern, Mere, cloisterCeiling, WALK, GARTH, CISTERN, MERE } from './rooms.js';
 import { Heron, HERON } from './heron.js';
 import { naiadAt as naiad, echoAt as echo } from './foes.js';
@@ -35,5 +36,5 @@ export const CLOISTER = {
     const doors = (from, P, to) => new Doors(kit.scene, levels[from].wood, solids, { hinge: to.south - 0.7, ahead: [P.north, to.south + 12], behind: [P.south - 4, to.south] });
     return { solids, levels, ceiling: 20, spawns, exits: { walk: doors('walk', WALK, GARTH), garth: doors('garth', GARTH, CISTERN), cistern: doors('cistern', CISTERN, MERE) }, starts: { walk: [0, 5], garth: [0, GARTH.south + 3.4], cistern: [0, CISTERN.south + 3.6], mere: [0, MERE.south + 3.4] }, mids: { walk: 36, garth: 108, cistern: 175, mere: 253 } };
   },
-  async people(world, hero) { world.owl = hero; return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { walk: null, garth: null, cistern: null, mere: new Heron(world, world.levels.mere) } }; },
+  async people(world, hero) { world.owl = hero; await carved('naiad', 'heron'); return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { walk: null, garth: null, cistern: null, mere: new Heron(world, world.levels.mere) } }; },
 };

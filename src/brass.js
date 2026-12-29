@@ -11,6 +11,14 @@ const GLINT = [[1.5, 1.2, 0.9], [0.5, 0.35, 0.2]], rand = (a = 1) => (Math.rando
 export const wedge = (n, tall = 9) => (x, y, z) => `${Math.floor((Math.atan2(z, x) / 6.2832 + 1) * n)} ${Math.round(y / tall)}`, along = (l) => (x) => Math.floor(x / l), level = (l) => (x, y) => Math.floor(y / l);
 export const lathe = (pts, seg = 14) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
 
+/** One feather, which lies along -z from its root, w wide, with its good side up. bend: how far the tip hangs, as a share of its length. cup: how much it is hollowed. ragged: how torn. Wants the finish `vane` or `barbs`. */
+export function feather(l, w, { bend = 0.06, tip = 0.5, cup = 0.10, ragged = 0, n = 9, seed = 0 } = {}) {
+  const pos = [], lay = [], idx = [], at = [-1, -0.55, 0, 0.55, 1]; for (let i = 0; i <= n; i++) {
+    const t = i / n, half = w * 0.5 * Math.min(1, Math.sqrt(t * 7 + 0.05)) * (t > 0.62 ? Math.sqrt(Math.max(0, 1 - ((t - 0.62) / 0.385) ** 2)) * (1 - 0.35 * tip * (t - 0.62) / 0.38) : 1), y = -bend * l * t * t; for (const u of at) { const torn = ragged && Math.abs(u) === 1 ? 1 - ragged * (Math.sin(i * 12.9 + u * 7 + seed) * 0.5 + 0.5) : 1; pos.push(u * half * torn * (u < 0 ? 0.85 : 1), y - cup * w * u * u + (u ? 0 : 0.012 * w + 0.004), -l * t + Math.abs(u) * w * 0.10); lay.push(0.5 + u * 0.5 * (half * 2 / w), 0, -t * l / w * 0.45 - Math.abs(u) * 0.05 + seed * 0.37); }
+    if (i) for (let k = 0; k < 4; k++) { const a = (i - 1) * 5 + k, b = i * 5 + k; idx.push(a, a + 1, b, a + 1, b + 1, b); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lay', new THREE.Float32BufferAttribute(lay, 3)); g.setAttribute('layN', new THREE.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
 /** Gathers the parts of a body, each fixed to one of the bones in `names`, into one piece of metal and one that glows. A colour made with `as` says what a part is made of; `plain` is for those that do not. */
 export function forge(names, plain = 'plain') {
   const metal = [], glass = [];
@@ -19,7 +27,7 @@ export function forge(names, plain = 'plain') {
     const g = geo.index ? geo.toNonIndexed() : geo; if (list === glass) g.computeVertexNormals(); const p = g.attributes.position, at = names.indexOf(bone), n = p.count, out = new THREE.BufferGeometry(), fill = (k, w, type, f) => { const a = new type(n * w); for (let i = 0; i < n; i++) a.set(f(i), i * w); out.setAttribute(k, new THREE.BufferAttribute(a, w)); }, bits = new Map(), of = [];
     for (let i = 0; i < n; i += 3) { const c = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3), key = cut(...c); let b = bits.get(key); if (!b) bits.set(key, b = { sum: [0, 0, 0], n: 0, seed: [Math.random(), Math.random(), Math.random()] }); c.forEach((x, k) => { b.sum[k] += x; }); b.n++; of.push(b); }
     out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [at, 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
-    if (list === metal) { const f = finishOf(colour, plain); fill('fin', 4, Float32Array, () => [f.layer, f.tiles, f.metal, f.rough]); fill('wear', 3, Float32Array, () => [1, 0, f.bump]); }
+    if (list === metal) { const f = finishOf(colour, plain); fill('fin', 4, Float32Array, () => [f.layer, f.tiles, f.metal, f.rough]); fill('wear', 3, Float32Array, () => [1, 0, f.bump]); for (const [k, own] of [['lay', 'position'], ['layN', 'normal']]) out.setAttribute(k, g.attributes[k] ?? g.attributes[own].clone()); }
     fill('mid', 3, Float32Array, (i) => { const b = of[Math.floor(i / 3)]; return b.sum.map((x) => x / b.n); }); fill('seed', 3, Float32Array, (i) => of[Math.floor(i / 3)].seed); list.push(out);
   };
   return { put, metal, glass, merged: () => ({ names, metal: metal.length ? mergeGeometries(metal) : null, glass: mergeGeometries(glass) }) };

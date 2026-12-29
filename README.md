@@ -164,7 +164,7 @@ Add `?level=promenade`, `?level=cabinet`, `?level=ballroom` or `?level=glass` to
 | `src/library/kit.js` | Books, shelves, floating candles, drifting pages and the writing on them |
 | `src/library/paper.js` | The paper armour: the picture its sheets are cut from, and how they are folded |
 | `src/finish.js` | What the enemies built by code are made of: marble, bronze, leather, ink and so on. Draws a small picture for each, and works out where a body is dark or worn |
-| `src/sculpt.js`, `assets/foes/` | Reads the bodies carved by `tools/foes`, one Python file for each part of the game: `python3 tools/foes/library.py` makes them again |
+| `src/sculpt.js`, `assets/foes/` | Reads the bodies carved by `tools/foes`, one Python file for each part of the game: `library.py`, `cloister.py` and so on make them again, and `sculpt.py` holds the chisels |
 | `src/cloister/index.js` | The Drowned Cloister as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/cloister/rooms.js` | Its rooms: layout (`WALK`, `GARTH`, `CISTERN`, `MERE`), lighting and collision |
 | `src/cloister/kit.js` | Arcades, slabs, falling water, lanterns, lilies, reeds, and its own night sky |
