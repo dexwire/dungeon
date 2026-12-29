@@ -5,6 +5,7 @@ import { Reading, Stacks, Scriptorium, Vault, libraryCeiling, READING, STACKS, S
 import { book, ink, armor } from './foes.js';
 import { Dragon, DRAGON } from './dragon.js';
 import { Guards } from '../guards.js';
+import { carved } from '../sculpt.js';
 
 const L = Math.PI / 2, R = -L, N = 0, S = Math.PI;                      // which way those at the desks face: +x, -x, +z, -z
 const at = (s, z, team, mid) => armor(s * 6.72, z, s > 0 ? R : L, team, mid);      // at one of the desks along the reading hall
@@ -40,5 +41,5 @@ export const LIBRARY = {
     return { solids, levels, ceiling: 20, spawns, exits: { reading: doors('reading', READING, STACKS), stacks: doors('stacks', STACKS, SCRIPT), scriptorium: doors('scriptorium', SCRIPT, VAULT) },
       starts: { reading: [0, 6.5], stacks: [0, STACKS.south + 4], scriptorium: [0, SCRIPT.south + 4], vault: [0, VAULT.south + 4] }, mids: { reading: 42, stacks: 130, scriptorium: 211, vault: 285 } };
   },
-  async people(world) { return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { reading: null, stacks: null, scriptorium: null, vault: new Dragon(world) } }; },
+  async people(world) { await carved('ink'); return { crews: Object.fromEntries(Object.keys(spawns).map((k) => [k, new Guards(world, {}, spawns[k], world.starts[k])])), halves: { reading: null, stacks: null, scriptorium: null, vault: new Dragon(world) } }; },
 };
