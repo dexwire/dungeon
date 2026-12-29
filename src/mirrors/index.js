@@ -18,14 +18,16 @@ const spawns = {
   glass: [],
 };
 let hall = null;
-const STAND = [0, G + 9], owl = (draw, y0, y1) => (o, k, g) => { const p = g.hero.position; draw(o, k); o.look.set(p.x, p.y + y0 + (y1 - y0) * k, p.z); };
+const STAND = [0, G + 9], owl = (draw, y0, y1) => (o, k, g) => { const p = g.hero.position; draw(o, k, g); o.look.set(p.x, p.y + y0 + (y1 - y0) * k, p.z); };
+/** Up, and out through the broken mirror over the snow. He is put where he should be frame by frame, because the wall still stands for everyone else. */
+const away = ({ hero, scenes }, k) => { if (hero.position.y > 3.4) scenes.lift = false; hero.position.z = STAND[1] + 30 * Math.max(0, k - 0.16) ** 1.6; hero.root.updateMatrixWorld(true); };
 
 export const MIRRORS = {
   levels: ['promenade', 'cabinet', 'ballroom', 'glass'],
   scenes: {
     promenade: { name: 'The Promenade', shots: [move(4.6, [7.2, 1.3, 9], [5.4, 4.8, 21], [-6, 3.2, 27], [-3, 3.4, 44]), round(3.0, statue('waltzer'), [0.9, 0.2], [4.6, 3.4], [0.5, 1.1], 1.0), home(1.8, 2.0)] },
-    cabinet: { name: 'The Cabinet of Doors', shots: [move(4.4, [-9.5, 1.2, C + 1.6], [6.5, 2.6, C + 2.6], [2, 2.6, C + 10], [-1, 2.4, C + 10]), move(3.0, [8.6, 8.6, C + 4], [3, 9.4, C + 16], [0, 1, C + 24], [0, 1, C + 40]), home(1.8, 2.0)] },
-    ballroom: { name: 'The Ballroom', shots: [move(5.0, [-16, 1.2, B - 22], [-12, 6.5, B - 15], [2, 6, B], [0, 1.6, B]), round(3.2, statue('waltzer'), [0.7, -0.5], [5.2, 4.0], [0.4, 0.9], 1.0), home(1.8, 2.0)] },
+    cabinet: { name: 'The Cabinet of Doors', shots: [move(4.6, [-11, 1.3, C + 4.4], [-5.4, 2.2, C + 1.8], [-6, 2.8, C + 10], [-1, 2.2, C + 10]), round(3.0, statue('waltzer'), [0.8, 0.1], [4.3, 3.8], [0.4, 1.0], 1.15), home(1.8, 2.0)] },
+    ballroom: { name: 'The Ballroom', shots: [move(5.0, [6.5, 0.9, B - 25], [3, 6.8, B - 20], [-3, 5, B], [0, 1.6, B]), round(3.2, statue('waltzer'), [0.7, -0.5], [5.2, 4.0], [0.4, 0.9], 1.0), home(1.8, 2.0)] },
     glass: { name: 'The Looking Glass', shots: [move(4.2, [-7, 1.2, G - 16], [6, 5.5, G - 15], [0, 14, G], [0, 6, GLASS.north]), move(3.4, [2.2, 1.7, GLASS.south + 9], [0.6, 1.8, GLASS.south + 13], [0, 3.4, GLASS.north], [0, 2.6, GLASS.north]), home(1.8, 2.0)] },
   },
   bosses: { glass: { name: 'The Mirror Owl', hp: MIRROR.hp, title: [4.7, 2.5], from: G - 9 } },
@@ -34,7 +36,7 @@ export const MIRRORS = {
   ending: { stand: STAND, stay: 'Stay in the hall of mirrors', shots: [
     [5.6, (o, k) => { mix(o.eye, [-4.6, 1.5, G - 6], [-1.6, 3.2, G - 9], k); mix(o.look, [0, 5.0, GLASS.north], [0, 6.6, GLASS.north], k); }, (g) => { g.hero.halt(); g.hero.revive(STAND); g.hero.heading = g.hero.base = 0; hall.opening = true; g.scenes.day = 1; return true; }],
     [3.6, owl((o, k) => mix(o.eye, [2.3, 1.2, STAND[1] + 2.6], [0.9, 1.8, STAND[1] + 2.9], k), 1.5, 1.7)],
-    [5.6, owl((o, k) => mix(o.eye, [2.6, 0.7, STAND[1] - 6.4], [1.4, 1.1, STAND[1] - 5.4], k), 1.4, 0.8), (g) => { g.hero.jump(); g.scenes.lift = true; return true; }],
+    [6.4, owl((o, k, g) => { away(g, k); mix(o.eye, [2.6, 0.7, STAND[1] - 6.4], [0.5, 1.5, STAND[1] - 1.5], k); }, 1.4, 0.8), (g) => { g.hero.jump(); g.scenes.lift = true; return true; }],
   ] },
   // porcelain and glass, and the clank of empty steel
   sounds: {
