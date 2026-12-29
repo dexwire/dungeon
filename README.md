@@ -111,7 +111,16 @@ Lightning runs across the water. Where the storm is about to strike, a ring glow
 
 Add `?level=walk`, `?level=garth`, `?level=cistern` or `?level=mere` to start there.
 
-After the cloister comes the Foundry, about 280 m of it, where the bells and the statues were cast.
+After the cloister comes the Glasshouse, about 260 m of iron and glass under the moon, with nobody left to prune it.
+
+1. **The Orangery**: a long house of orange trees in tubs. The first thorn stags stand among them.
+2. **The Palm House**: palms up to the roof, a gallery of iron along both sides with a stair to each, and a bridge between them.
+3. **The Briar House**: brambles (5 and Bleeding to walk into) have shut the way. Go round, fly over, or set fire to them: they burn down for good. Fire lights the old fire baskets too, and no moth can keep away from one.
+4. **The Rosarium**: a dome with one rose left in it.
+
+Add `?level=orangery`, `?level=palms`, `?level=briars` or `?level=rosarium` to start there.
+
+After the glasshouse comes the Foundry, about 280 m of it, where the bells and the statues were cast.
 
 1. The Casting Hall: a long hall with a river of molten bronze down the middle, bridges over it, and the last bells that were made here still hanging from the cranes.
 2. The Moulding Floor: rows of moulds with something in them, the channels that fed them, and a great angel in its scaffold that was never finished.
@@ -165,6 +174,12 @@ Add `?level=promenade`, `?level=cabinet`, `?level=ballroom` or `?level=glass` to
 | `src/cloister/rooms.js` | Its rooms: layout (`WALK`, `GARTH`, `CISTERN`, `MERE`), lighting and collision |
 | `src/cloister/kit.js` | Arcades, slabs, falling water, lanterns, lilies, reeds, and its own night sky |
 | `src/cloister/water.js` | The water, what is mirrored in it, and the lightning that runs across it. The light version leaves the mirror out |
+| `src/glasshouse/index.js` | The Glasshouse as a run: who stands where (`spawns`), names, scenes and sounds |
+| `src/glasshouse/rooms.js` | Its rooms: layout (`ORANGERY`, `PALMS`, `BRIARS`, `ROSARIUM`), lighting and collision |
+| `src/glasshouse/kit.js` | Iron ribs, glass, leaves that sway, palms, beds, ivy, and the moonlight through the bars |
+| `src/glasshouse/briar.js` | Brambles that burn down, and the fire baskets |
+| `src/glasshouse/foes.js` | The thorn stags and the moths |
+| `src/glasshouse/rose.js` | The Night Rose and her vines |
 | `src/foundry/index.js` | The Foundry as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/foundry/rooms.js` | Its rooms: layout (`CASTING`, `MOULDS`, `RIVERS`, `FURNACE`), lighting and collision |
 | `src/foundry/kit.js` | Bells, ladles, wheels, moulds, anvils, spouts, and what every room of it has |
@@ -237,6 +252,15 @@ The cloister has its own. They wake one group at a time, and their numbers are i
 | Large fountain statue | 21 | Three throws of 9, a longer jet (7), and a wider burst (15) |
 | Reflection | 8 | A glowing ring in the water until the owl comes near, then climbs out of it in his own shape. Strikes with its wings (9), spits (8), sinks, and once its ring stops under him shoots up 3 m high (11). Lightning does half as much again, fire 70% |
 | Large reflection | 19 | Strikes for 14, spits three times (9 each), and shoots up 4 m high (16) |
+
+The glasshouse has its own. They wake one group at a time, and their numbers are in `src/glasshouse/foes.js`.
+
+| In the glasshouse | Health | What it does |
+| --- | --- | --- |
+| Thorn stag | 11 | Sweeps its antlers (9), charges along a line it shows first (14), and throws thorns at an owl on the wing (6 each); all leave Bleeding. One that charges into a wall is stuck there for 2.6 seconds and takes half as much again. Fire does a third more |
+| Great thorn stag | 26 | The same, harder (13, 19 and 7), and rears up to bring thorns out of the ground round it (14) |
+| Moth | 5 | Dives (8 and Poisoned). Any fire draws it: a burning patch, a burning enemy, a lit basket, or the shot being charged in the owl's hand. Fire does more, and one that burns sets light to those beside it |
+| Great moth | 15 | The same (13), and a gust from its wings that takes the owl out of the air |
 
 The foundry has its own. They wake one group at a time, and their numbers are in `src/foundry/foes.js`.
 
@@ -352,6 +376,20 @@ The boss of the cloister, a marble bird who fights in the air and from the stump
 | Spears of water under the owl, below half health | 14 each | Leave the ring, or fly above 4 m |
 
 She is `src/cloister/heron.js`, with her numbers in `HERON`.
+
+## The Night Rose
+
+The boss of the glasshouse, rooted under the dome. 110 health, but nothing touches her while one of her vines stands: they are the marks under her bar. Fire burns them back fastest. When the last is down she opens for about 9 seconds, and then she can be hurt; LB + RB while she is open holds her so for 2 seconds more. When the petals tremble, get away: they snap shut (16) and the vines grow again, seven of them instead of five below half health.
+
+| Attack | Damage | How to avoid it |
+| --- | --- | --- |
+| Lash | 14, Bleeding | A vine comes down along a marked line. Step aside, or be in the air |
+| Snatch | 12, Bleeding | A vine reaches for an owl on the wing and pulls him down. Dash as it glows |
+| Thorns | 13, Bleeding | Up through the floor where the rings are |
+| Petals | 8 each | A fan of them, two when she is past half. Slip between, or stand behind a rose arch |
+| Pollen | 4, Poisoned | Slow clouds. Fire burns them off, along with any vine that is close |
+
+She is `src/glasshouse/rose.js`, with her numbers in `ROSE`.
 
 ## The Bellfounder
 

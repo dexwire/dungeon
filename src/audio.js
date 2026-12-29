@@ -22,7 +22,7 @@ const KINDS = {
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const STEPS = 5, NEAR = 7;                                              // volume steps; metres from the camera before sounds start to fade
-const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit', glass: 'glassHit', ink: 'bileHit', page: 'page', gilt: 'fireHit', water: 'splash', star: 'glassHit', sun: 'fireHit', frost: 'glassHit' };
+const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit', glass: 'glassHit', ink: 'bileHit', page: 'page', gilt: 'fireHit', water: 'splash', star: 'glassHit', sun: 'fireHit', frost: 'glassHit', thorn: 'thorns', pollen: 'poof' };
 const OWL_STEP = 0.03, FOE_STEP = 0.02, DOWNBEAT = 0.12;                // where in each loop a foot lands and a wing starts down
 const turn = (x) => ((x % 1) + 1) % 1;
 /** Whether a looping clock went past `at` or half a turn after it (or only `at`, with n = 1). */
