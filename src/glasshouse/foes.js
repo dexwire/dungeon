@@ -24,7 +24,7 @@ const HART = { ...STAG, hp: 26, scale: 1.42, size: 1.05, wakeRange: 12, near: 2.
 const DURATION = { Wake: 1.4, Idle: 1, Walk: 1, Run: 1, SideL: 1, SideR: 1, Bite: 0.95, Pounce: 1, Taunt: 1.5, Land: 0.45, Hit: 0.45, Hop: 0.55, Death: 1, Perch: 1, Fly: 1, Dive: 1, SwipeL: 0.95, SwipeR: 0.95, Slam: 1.7, Spit: 1.2 };
 
 // ---------------------------------------------------------------- the stag
-const BARK = [0.21, 0.145, 0.10], BARK2 = [0.13, 0.09, 0.07], THORN = [0.52, 0.38, 0.26], LEAF = [[0.075, 0.20, 0.075], [0.11, 0.27, 0.10], [0.055, 0.15, 0.075], [0.17, 0.32, 0.10]], ROSE = [0.62, 0.05, 0.13], EYE = [1.7, 0.22, 0.42], SAP = [1.3, 0.16, 0.34];
+const BARK = [0.115, 0.075, 0.05], BARK2 = [0.065, 0.045, 0.035], THORN = [0.52, 0.38, 0.26], LEAF = [[0.040, 0.125, 0.040], [0.065, 0.175, 0.05], [0.028, 0.09, 0.040], [0.11, 0.21, 0.055]], ROSE = [0.62, 0.05, 0.13], EYE = [1.7, 0.22, 0.42], SAP = [1.3, 0.16, 0.34];
 const S = { hip: 1.10, legs: [0.52, 0.58], wide: [0.17, 0.18], long: [0.42, 0.44], neck: [0.16, 0.22], head: [0.44, 0.24], drop: 0.2 };
 const TREE = { hips: [null, 0, S.hip, -S.long[0] - 0.1], spine: ['hips', 0, 0.03, S.long[0]], chest: ['spine', 0, 0.02, S.long[1]], neck: ['chest', 0, S.neck[0], S.neck[1]], head: ['neck', 0, S.head[0], S.head[1]], jaw: ['head', 0, -0.05, 0.05], mouth_socket: ['head', 0, 0.35, 0.35],
   armL: ['chest', S.wide[1], -0.05, 0.08], handL: ['armL', 0, -S.legs[0], 0], armR: ['chest', -S.wide[1], -0.05, 0.08], handR: ['armR', 0, -S.legs[0], 0], legL: ['hips', S.wide[0], -0.04, 0], footL: ['legL', 0, -S.legs[0], 0], legR: ['hips', -S.wide[0], -0.04, 0], footR: ['legR', 0, -S.legs[0], 0], tail0: ['hips', 0, 0.16, -0.26] };

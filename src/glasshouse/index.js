@@ -10,7 +10,7 @@ const S = Math.PI, E = Math.PI / 2, W = -E, P = PALMS.south, B = BRIARS.south, R
 const moth = (key) => (...a) => mothAt(key, ...a), om = moth('orangery'), pm = moth('palms'), bm = moth('briars'), rm = moth('rosarium');
 const spawns = {
   orangery: [stag(-2.8, 21.5, S, 1), om(-6.5, 4.0, 24, W, 1), om(6.5, 4.4, 24, E, 1), stag(3.0, 34, S, 2), stag(-3.2, 40.5, S, 2), om(-6.5, 4.6, 40, W, 3), om(6.5, 4.0, 40, E, 3), stag(0.4, 54.5, S, 4, true), om(6.5, 4.4, 56, E, 4)],
-  palms: [stag(-6.4, 95, S, 1), stag(6.6, 98.5, S, 1), pm(-10.6, 4.0, P + 20, W, 1), pm(10.6, 4.2, P + 20, E, 2), stag(-13.4, 113, E, 2), pm(-10.6, 7.6, P + 40, W, 3, true), pm(10.6, 7.8, P + 40, E, 3), stag(12.6, 118, S, 3), stag(0, 123.6, S, 4, true), pm(10.6, 4.4, P + 50, E, 4)],
+  palms: [stag(-6.4, 95, S, 1), stag(6.6, 98.5, S, 1), pm(-10.6, 7.4, P + 20, W, 1), pm(10.6, 4.2, P + 20, E, 2), stag(-13.4, 113, E, 2), pm(-10.6, 7.6, P + 40, W, 3, true), pm(10.6, 7.8, P + 40, E, 3), stag(12.6, 118, S, 3), stag(0, 123.6, S, 4, true), pm(10.6, 4.4, P + 50, E, 4)],
   briars: [bm(-9.2, 3.4, B + 12, W, 1), bm(9.2, 3.8, B + 12, E, 1), stag(-3.2, B + 18.5, S, 1), bm(-9.2, 3.6, B + 24, W, 2), bm(9.2, 3.6, B + 24, E, 2, true), stag(6.6, B + 28.8, S, 2), bm(-9.2, 4, B + 36, W, 3), bm(9.2, 3.8, B + 36, E, 3), stag(-5, B + 43.6, S, 3, true), bm(-9.2, 3.8, B + 48, W, 4), bm(9.2, 4, B + 48, E, 4, true)],
   rosarium: [stag(-6.5, 219.5, S, 1), stag(6.5, 219.5, S, 1), rm(-10.5, 3, 224, W, 1), rm(10.5, 3, 224, E, 1)],
 };
