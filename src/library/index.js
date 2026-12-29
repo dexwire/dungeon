@@ -26,11 +26,11 @@ export const LIBRARY = {
   },
   bosses: { vault: { name: 'The Illuminated Dragon', hp: DRAGON.hp, title: [3.4, 2.6], from: VAULT.den.z - VAULT.den.r + 3, pips: (d) => d.pages } },
   notes: {},
-  // the book has the voice of the page it was, the ink hisses and drips, the armour clanks, and the dragon rustles as he roars
+  // the book has the voice of the page it was, the ink hisses and drips, the armour rustles, and the dragon rustles as he roars
   sounds: {
     book: { size: 0.9, rate: 1.25, gain: 0.7, wake: 'page', crumble: 'book', wing: 'page', screech: 'hiss', roar: 'hiss', growl: 'hiss', grunt: 'book', groan: 'hiss', stomp: 'book', swipe: 'bite', poof: 'poof', let: { dive: ['bite', { gain: 1.2 }] } },
     ink: { size: 1, rate: 0.8, gain: 0.75, wake: 'hiss', crumble: 'bileHit', roar: 'hiss', growl: 'hiss', grunt: 'bileHit', groan: 'hiss', stomp: 'none', poof: 'bileHit', spit: 'spit', on: { sink: ['bileHit', { gain: 0.6, rate: 0.7 }], well: ['growl', { rate: 1.3 }], erupt: ['bileHit', { gain: 1.3, rate: 0.9 }] } },
-    armor: { size: 1, rate: 1, gain: 0.7, wake: 'chain', crumble: 'book', roar: 'chain', growl: 'chain', grunt: 'jade', groan: 'chain', stomp: 'jade', chip: 'jade', poof: 'chandelier', spit: 'page', on: { chop: ['chain', { gain: 0.6 }], lunge: ['chain', { gain: 0.8, rate: 1.2 }] }, let: { chop: ['slam', { gain: 0.8, rate: 1.3 }], lunge: ['swipe', { gain: 1.2 }] } },
+    armor: { size: 1, rate: 1, gain: 0.8, wake: 'page', crumble: 'book', roar: 'page', growl: 'page', grunt: 'book', groan: 'page', stomp: 'book', chip: 'page', poof: 'page', spit: 'page', on: { chop: ['page', { gain: 1.4, rate: 0.8 }], lunge: ['page', { gain: 1.4, rate: 1.2 }] }, let: { chop: ['slam', { gain: 0.7, rate: 1.4 }], lunge: ['swipe', { gain: 1.2 }] } },
     dragon: { rate: 1.1, gain: 1.1, wing: 'page', groan: 'roar', on: { swoop: ['growl', {}], seals: ['primed', { gain: 2.2, rate: 0.6 }], under: ['screech', { gain: 0.8 }], bare: ['groan', {}], home: ['page', { gain: 3 }], peel: ['page', { gain: 4, rate: 0.6 }] } },
   },
   build(world, kit) {

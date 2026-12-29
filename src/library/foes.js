@@ -3,10 +3,11 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Brass, forge, rig, lathe, wedge, level, along } from '../brass.js';
 import { sweep, v3, rnd, GOLD } from '../masonry.js';
 import { vellum, script, initial, PAPER } from './kit.js';
+import { paperArmor, papery } from './paper.js';
 
 /**
- * Who lives in the library. All three are built by code and have no animation clips: books that flap about and bite, creatures of ink that climb out of pages on the floor, and suits of armour that would rather go on reading.
- * Books and ink go up in smoke when they fall; armour falls to pieces.
+ * Who lives in the library. All three are built by code and have no animation clips: books that flap about and bite, creatures of ink that climb out of pages on the floor, and suits of paper armour that would rather go on reading.
+ * Books and ink go up in smoke when they fall; the armour comes apart into the sheets it was folded from, and they burn.
  */
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rand = (a = 1) => (Math.random() * 2 - 1) * a;
@@ -197,7 +198,7 @@ export class Inkling extends Reader {
 }
 
 // ================================================================ armour
-const ARMOR = { ...BASE, tint: [0.42, 0.43, 0.46], kind: 'armor', hp: 12, pace: 0.9, scale: 1.0, size: 0.65, wakeRange: 8.5, near: 1.9, body: 0.55, tall: 1.9, walk: 1.9, run: 6.4, turn: 4.5, poise: 6, dust: 0.4, fx: 'gilt', ail: 'bleed', edge: 0.6, dodge: 0, end: 0.35, smoke: [[0.3, 0.3, 0.3]],
+const ARMOR = { ...BASE, tint: [0.62, 0.62, 0.62], kind: 'armor', hp: 12, pace: 0.9, scale: 1.0, size: 0.65, wakeRange: 8.5, near: 1.9, body: 0.55, tall: 1.9, walk: 1.9, run: 6.4, turn: 4.5, poise: 6, dust: 0.4, fx: 'gilt', ail: 'bleed', edge: 0.4, dodge: 0, end: 0.35, smoke: [[0.3, 0.3, 0.3]],
   swipe: { damage: 11, reach: 2.7, arc: 1.25, from: 2.5 }, chop: { damage: 14, reach: 2.9, wide: 0.7, from: 2.7 }, lunge: { damage: 13, reach: 2.2, from: [3.6, 8] }, spit: { damage: 9, radius: 0.9, speed: 14, from: [4, 16] } };
 /** The captains strike the floor so hard that it bursts: fly, or keep away. */
 const CAPTAIN = { ...ARMOR, hp: 26, scale: 1.32, size: 0.85, wakeRange: 10, near: 2.5, body: 0.75, tall: 2.5, walk: 1.9, run: 6.8, turn: 3.8, poise: 9, dust: 0.7, swipe: { damage: 16, reach: 3.5, arc: 1.3, from: 3.2 }, chop: { damage: 20, reach: 3.6, wide: 0.6, from: 3.4, blast: 2.6 }, lunge: { damage: 17, reach: 2.8, from: [4.4, 9] } };
@@ -221,25 +222,12 @@ const POSES = {
 /** The moves, as [share of the time, pose]. */
 const MOVES = { Swipe: [[0, 'guard'], [0.34, 'back'], [0.42, 'back'], [0.56, 'sweep'], [0.70, 'sweep'], [1, 'guard']], Chop: [[0, 'guard'], [0.40, 'high'], [0.52, 'high'], [0.61, 'low'], [0.80, 'low'], [1, 'guard']], Lunge: [[0, 'guard'], [0.30, 'cock'], [0.62, 'cock'], [0.72, 'thrust'], [0.86, 'thrust'], [1, 'guard']], Spit: [[0, 'guard'], [0.45, 'wind'], [0.55, 'wind'], [0.66, 'hurl'], [0.8, 'hurl'], [1, 'guard']], Taunt: [[0, 'guard'], [0.35, 'salute'], [0.7, 'salute'], [1, 'guard']], Hit: [[0, 'reel'], [0.5, 'reel'], [1, 'guard']] };
 let armorModel = null;
+/** Folded out of the manuscript: see paper.js. What shines through the holes in it is all there is inside. */
 function armorBody() {
   if (!armorModel) {
-    const { put, metal, glass, merged } = forge(['hips', 'chest', 'head', 'mouth_socket', ...['L', 'R'].flatMap((S) => ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot'].map((n) => n + S))]), STEEL = [0.34, 0.36, 0.42], DARK = [0.10, 0.10, 0.125], TRIM = [0.72, 0.42, 0.11], flat = (g, x = 1, z = 1) => g.scale(x, 1, z), ring = (r, t, y, x = 1, z = 1) => flat(new THREE.TorusGeometry(r, t, 6, 24).rotateX(Math.PI / 2), x, z).translate(0, y, 0);
-    // mail and skirt, breastplate with a ridge, gorget
-    put(metal, flat(lathe([[0, -0.12], [0.17, -0.10], [0.17, 0.12], [0.15, 0.2], [0, 0.22]], 16), 1.1, 0.8), DARK, 'hips'); for (let i = 0; i < 4; i++) put(metal, flat(lathe([[0.175 + i * 0.022, 0.05 - i * 0.075], [0.205 + i * 0.026, -0.045 - i * 0.075]], 20), 1.12, 0.86), i === 3 ? TRIM : STEEL, 'hips', wedge(4));
-    put(metal, flat(lathe([[0, -0.20], [0.155, -0.20], [0.165, -0.12], [0.225, 0.02], [0.245, 0.14], [0.215, 0.26], [0.12, 0.33], [0, 0.34]], 24), 1.06, 0.80), STEEL, 'chest', wedge(4, 0.26)); put(metal, sweep([v3(0, -0.18, 0.135), v3(0, 0.0, 0.195), v3(0, 0.14, 0.205), v3(0, 0.28, 0.135)], 0.014, v3(1, 0, 0), 5), TRIM, 'chest'); for (const [r, y] of [[0.170, -0.175], [0.125, 0.33]]) put(metal, ring(r, 0.016, y, 1.06, 0.82), TRIM, 'chest'); put(metal, lathe([[0.075, 0.30], [0.105, 0.33], [0.095, 0.42], [0.08, 0.43]], 16), DARK, 'chest'); for (const s of [-1, 1]) put(metal, sweep([v3(s * 0.05, 0.27, 0.15), v3(s * 0.14, 0.17, 0.175), v3(s * 0.19, 0.02, 0.105)], 0.008, v3(0, 0, 1), 4), TRIM, 'chest');
-    // a pointed visor, spectacles, and a quill for a plume
-    put(metal, lathe([[0, 0.01], [0.098, 0.0], [0.128, 0.07], [0.132, 0.16], [0.105, 0.245], [0.05, 0.31], [0, 0.345]], 20).scale(1, 1, 1.08), STEEL, 'head', wedge(2, 0.2)); put(metal, new THREE.ConeGeometry(0.108, 0.20, 12).scale(1, 1, 1.05).rotateX(Math.PI / 2 + 0.12).translate(0, 0.085, 0.165), STEEL, 'head'); put(metal, box(0.225, 0.045, 0.05, 0, 0.168, 0.118), [0.01, 0.01, 0.012], 'head'); for (const s of [-1, 1]) { put(glass, ball(0.027, s * 0.052, 0.168, 0.140, 1.25, 0.62, 0.6), [1.9, 1.05, 0.25], 'head'); put(metal, new THREE.TorusGeometry(0.046, 0.0065, 6, 20).translate(s * 0.055, 0.166, 0.168), TRIM, 'head'); for (let i = 0; i < 4; i++) put(metal, box(0.006, 0.030, 0.006, s * (0.022 + i * 0.013), 0.075, 0.232 - i * 0.022), [0.01, 0.01, 0.012], 'head'); } put(metal, box(0.022, 0.007, 0.007, 0, 0.176, 0.170), TRIM, 'head');
-    put(metal, sweep([v3(0, 0.20, 0.13), v3(0, 0.33, 0.04), v3(0, 0.34, -0.03), v3(0, 0.2, -0.14)], 0.011, v3(1, 0, 0), 5), TRIM, 'head'); { const spine = [v3(0, 0.33, -0.02), v3(0, 0.50, -0.05), v3(0, 0.62, -0.16), v3(0, 0.66, -0.30)]; put(metal, sweep(spine, 0.007, v3(1, 0, 0), 4), PAPER, 'head'); const c = new THREE.CatmullRomCurve3(spine), pos = []; for (let i = 0; i < 14; i++) { const p = c.getPoint(0.15 + i / 14 * 0.85), q = c.getPoint(Math.min(1, 0.21 + i / 14 * 0.85)), w = 0.085 * Math.sin((i + 2) / 16 * Math.PI) + 0.012; for (const s of [-1, 1]) pos.push(p.x, p.y, p.z, q.x, q.y, q.z, s * w, p.y - 0.015, p.z + 0.035); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); put(metal, g, [0.80, 0.09, 0.07], 'head'); }
-    for (const [s, S] of [[1, 'L'], [-1, 'R']]) {
-      const tube = (a, b, l) => lathe([[0, 0.02], [a, 0], [a * 1.06, -l * 0.35], [b, -l * 0.92], [0, -l]], 14); put(metal, flat(lathe([[0, 0.12], [0.08, 0.105], [0.135, 0.05], [0.15, -0.03], [0.135, -0.055]], 18), 1, 1.05).rotateZ(-s * 0.35), STEEL, `arm${S}`, wedge(3)); put(metal, ring(0.146, 0.012, -0.045, 1, 1.05).rotateZ(-s * 0.35), TRIM, `arm${S}`); put(metal, tube(0.062, 0.050, 0.32), DARK, `arm${S}`); put(metal, lathe([[0.070, -0.08], [0.074, -0.18], [0.058, -0.26]], 14), STEEL, `arm${S}`);
-      put(metal, ball(0.070, 0, 0, 0, 1, 1, 1.1), STEEL, `fore${S}`); put(metal, new THREE.CircleGeometry(0.06, 10).rotateY(s * 1.57).translate(s * 0.075, 0, 0), TRIM, `fore${S}`); put(metal, tube(0.060, 0.046, 0.27), STEEL, `fore${S}`); put(metal, lathe([[0.048, -0.20], [0.082, -0.15], [0.085, -0.145]], 14), TRIM, `fore${S}`); put(metal, box(0.085, 0.10, 0.065, 0, -0.05, 0), STEEL, `hand${S}`); for (let i = 0; i < 4; i++) put(metal, box(0.020, 0.055, 0.075, (i - 1.5) * 0.022, -0.115, 0.020), DARK, `hand${S}`);
-      put(metal, tube(0.088, 0.066, 0.45), DARK, `thigh${S}`); put(metal, lathe([[0.098, -0.04], [0.102, -0.20], [0.076, -0.38]], 16), STEEL, `thigh${S}`, wedge(2)); put(metal, ball(0.078, 0, 0, 0.012), STEEL, `shin${S}`); put(metal, new THREE.TorusGeometry(0.05, 0.010, 5, 14).translate(0, 0, 0.080), TRIM, `shin${S}`); put(metal, lathe([[0.066, -0.05], [0.080, -0.17], [0.056, -0.40], [0.062, -0.42]], 16), STEEL, `shin${S}`, wedge(2)); put(metal, ring(0.062, 0.010, -0.41), TRIM, `shin${S}`);
-      put(metal, box(0.095, 0.065, 0.17, 0, -0.005, 0.02), STEEL, `foot${S}`); put(metal, new THREE.ConeGeometry(0.056, 0.17, 8).scale(1, 1, 0.62).rotateX(Math.PI / 2).translate(0, -0.012, 0.185), STEEL, `foot${S}`);
-    }
-    // the sword lies along +z in his right hand; the book is clasped in his left
-    const H = 'handR', y = -0.10; put(metal, new THREE.CylinderGeometry(0.018, 0.018, 0.26, 8).rotateX(Math.PI / 2).translate(0, y, -0.02), [0.20, 0.05, 0.04], H); put(metal, ball(0.036, 0, y, -0.17), TRIM, H); put(metal, sweep([v3(-0.17, y, 0.15), v3(-0.10, y, 0.115), v3(0.10, y, 0.115), v3(0.17, y, 0.15)], 0.018, v3(0, 1, 0), 6), TRIM, H); { const b = new THREE.ConeGeometry(0.052, 1.0, 4).scale(1, 1, 0.26), p = b.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { const k = 0; p.setX(i, k); } put(metal, new THREE.CylinderGeometry(0.036, 0.052, 0.92, 4).rotateY(Math.PI / 4 * 0).scale(1, 1, 0.24).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, y, 0.58), [0.62, 0.66, 0.74], H, (x, u, z) => Math.floor(z / 0.32)); put(metal, new THREE.ConeGeometry(0.036, 0.22, 4).scale(1, 1, 0.24).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(0, y, 1.15), [0.62, 0.66, 0.74], H); }
-    const L = 'handL', [hide] = COVERS[0]; for (const k of [-1, 1]) put(metal, box(0.34, 0.46, 0.025, 0.04, -0.14, 0.085 + k * 0.052), hide, L); put(metal, box(0.31, 0.43, 0.085, 0.05, -0.14, 0.085), PAPER.map((c) => c * 0.8), L); put(metal, box(0.03, 0.46, 0.125, -0.135, -0.14, 0.085), hide, L); for (const a of [-1, 1]) for (const b of [-1, 1]) put(metal, box(0.07, 0.07, 0.135, 0.04 + a * 0.145, -0.14 + b * 0.205, 0.085), TRIM, L); put(glass, ball(0.035, 0.04, -0.14, 0.155, 1, 1, 0.5), [1.6, 0.75, 0.15], L); put(metal, new THREE.TorusGeometry(0.07, 0.010, 5, 18).translate(0.04, -0.14, 0.152), TRIM, L);
-    armorModel = { ...merged(), metalness: 0.88, roughness: 0.30 };
+    const { put, glass, merged } = forge(['hips', 'chest', 'head', 'mouth_socket', ...['L', 'R'].flatMap((S) => ['arm', 'fore', 'hand', 'thigh', 'shin', 'foot'].map((n) => n + S))]);
+    for (const s of [-1, 1]) put(glass, new THREE.SphereGeometry(0.030, 12, 8).scale(1.35, 0.62, 0.6).rotateY(s * 0.42).rotateZ(-s * 0.16).translate(s * 0.066, 0.166, 0.118), [2.1, 1.0, 0.20], 'head'); put(glass, ball(0.05, 0, 0.08, 0.02), [1.2, 0.55, 0.12], 'chest');
+    const { names, glass: lights } = merged(); armorModel = { names, glass: lights, ...paperArmor(names, matchMedia('(pointer: coarse)').matches), metalness: 0, roughness: 0.9 };
   }
   const leg = (s) => ({ [`thigh${s > 0 ? 'L' : 'R'}`]: ['hips', s * 0.105, -0.03, 0], [`shin${s > 0 ? 'L' : 'R'}`]: [`thigh${s > 0 ? 'L' : 'R'}`, 0, -0.45, 0], [`foot${s > 0 ? 'L' : 'R'}`]: [`shin${s > 0 ? 'L' : 'R'}`, 0, -0.44, 0] }), arm = (s, S) => ({ [`arm${S}`]: ['chest', s * 0.275, 0.24, 0], [`fore${S}`]: [`arm${S}`, 0, -0.32, 0], [`hand${S}`]: [`fore${S}`, 0, -0.27, 0] });
   return rig({ ...armorModel }, order(armorModel.names, { hips: [null, 0, 0.97, 0], chest: ['hips', 0, 0.36, 0], head: ['chest', 0, 0.41, 0.01], mouth_socket: ['head', 0, 0.1, 0.25], ...arm(1, 'L'), ...arm(-1, 'R'), ...leg(1), ...leg(-1) }));
@@ -248,10 +236,14 @@ const order = (names, tree) => { if (names.some((n) => !tree[n])) throw new Erro
 
 export class Armor extends Reader {
   constructor(world, spot) { super(armorBody(), spot.mid ? CAPTAIN : ARMOR, world, spot, spot.mid ? { Wake: 2.0, Swipe: 1.15, Chop: 1.5, Lunge: 1.35, Spit: 1.3, Taunt: 1.5, Hit: 0.5, Land: 0.3, Hop: 0.5, Walk: 1, Idle: 1, Death: 1 } : { Wake: 1.6, Swipe: 0.95, Chop: 1.25, Lunge: 1.2, Spit: 1.15, Taunt: 1.4, Hit: 0.5, Land: 0.3, Hop: 0.5, Walk: 1, Idle: 1, Death: 1 }); }
-  make() { this.now = Object.fromEntries(J.map((n) => [n, [0, 0, 0]])); }
+  make() {
+    this.now = Object.fromEntries(J.map((n) => [n, [0, 0, 0]])); Object.assign(this.u, { stir: { value: 0 }, gale: { value: v3(0, 0, 0) }, royal: { value: this.c.chop.blast ? 1 : 0 } }); for (const m of this.meshes) if (m.material !== this.glow) papery(m.material, this.u);
+  }
   reset() { if (!this.ready) return; super.reset(); this.sit = 1; this.book = 1; this.throwing = 2 + Math.random() * 3; this.stir = 2; this._set(POSES.read, 1); }
   _set(p, k) { for (const n of J) { const a = this.now[n], b = p[n] ?? [0, 0, 0]; for (let i = 0; i < 3; i++) a[i] += (b[i] - a[i]) * k; } }
   _launch() { this._stalk(0.3 + Math.random() * 0.6); }
+  /** Its sheets come down slowly, and burn on the way. */
+  update(dt, ...o) { super.update(dt, ...o); if (this.broken) { const k = this.u.broke; k.value = Math.max(1e-3, this.st * 0.62); this.glow.emissiveIntensity *= 0.5; } }
   _act(dt, o) {
     const { hero, fx, h, p, flat, off, alive } = o, c = this.c, s = this.state, D = this.dur;
     if (s === 'statue') { this._doze(dt, o); return [0, 0]; }
@@ -280,6 +272,7 @@ export class Armor extends Reader {
   }
 
   _pose(dt) {
+    this.u.stir.value += dt * (1 + Math.min(2, Math.abs(this.speed) * 0.4)); const gale = this.u.gale.value; gale.x = damp(gale.x, clamp(this.speed / 4, -0.4, 1.4), 5, dt); gale.y = damp(gale.y, clamp(this.slide / 3, -1, 1), 5, dt);
     if (!this.ready || this.state === 'gone') return; const B = this.bones, s = this.state, t = this.t, D = this.dur, key = { swipe: 'Swipe', chop: 'Chop', lunge: 'Lunge', spit: 'Spit', taunt: 'Taunt', hit: 'Hit' }[s];
     if (key) { const m = MOVES[key], k = clamp(this.st / D[key], 0, 1); let i = 0; while (i < m.length - 2 && k > m[i + 1][0]) i++; const [a, A] = m[i], [b, Bn] = m[i + 1], w = smoothstep(k, a, b), P = POSES[A], Q = POSES[Bn], mixd = {}; for (const n of J) { const x = P[n] ?? [0, 0, 0], y = Q[n] ?? [0, 0, 0]; mixd[n] = x.map((v, j) => lerp(v, y[j], w)); } this._set(mixd, 1 - Math.exp(-(this.st < 0.12 ? 18 : 60) * dt)); }
     else this._set(s === 'statue' ? POSES.read : s === 'wake' ? (this.st < 0.42 * D.Wake ? POSES.look : POSES.guard) : s === 'dead' || s === 'fall' ? POSES.reel : POSES.guard, 1 - Math.exp(-(s === 'statue' ? 30 : 7) * dt));
