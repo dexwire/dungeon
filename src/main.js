@@ -272,15 +272,16 @@ const OPEN = { gallery: 'The way down is open', crypt: 'The way up is open', yar
 let hung = [];                                                          // the chandeliers, there before the rest of the enemies have loaded
 const crews = {};                                                       // those enemies by level
 // health bars: the owl's, and the gargoyle's while he is awake; before that, how many of the small ones are left
-const hud = { foe: $('#foe'), pips: $('#foe em'), left: $('#left'), ails: $('#ails'), hurt: $('#hurt'), fade: $('#fade') };
+const hud = { foe: $('#foe'), pips: $('#foe em'), duo: [...document.querySelectorAll('#foe .pair > div')], left: $('#left'), ails: $('#ails'), hurt: $('#hurt'), fade: $('#fade') };
 function updateHud(hero) {
   deck.update(hero); deck.el.hidden = false;
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6, hero.sting);
   hud.ails.hidden = !hero.ails.any; for (const s of hud.ails.querySelectorAll('span')) { const a = hero.ails.on[s.dataset.ail]; s.hidden = !a; if (a) { const stays = a.left === Infinity; s.classList.toggle('stays', stays); s.style.setProperty('--left', stays ? 1 : a.left / AILS[s.dataset.ail].time); } } hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : Math.max(scenes.veil, world.doors?.dark?.(hero.position) ?? 0);
   const half = halves[world.level], H = HALF[world.level], duel = !!half && (half.target.awake || (half.state === 'dead' && half.st < 2.4)) && !half.entering, big = duel ? half.target : foe?.target, name = duel ? H.name : 'Gargoyle';
   const barred = duel || (!!foe && (foe.awake || foe.state === 'dead'));      // while the bar fades away it keeps the name it had
-  if (barred && name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
+  if (barred && name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.classList.toggle('duo', duel && !!H.duo); if (duel && H.duo) for (const [i, e] of hud.duo.entries()) { const [who, kind, note] = H.duo[i]; e.dataset.weak = kind; e.querySelector('span').textContent = who; e.querySelector('small').textContent = note; } hud.foe.querySelector('span').textContent = name; }
   hud.foe.classList.toggle('on', barred); if (barred && big) hud.foe.querySelector('b').style.transform = `scaleX(${big.hp / (duel ? H.hp : FOE.hp)})`;
+  if (duel && H.duo) for (const [i, e] of hud.duo.entries()) { const m = half.bodies[i]; e.classList.toggle('out', m.target.hp <= 0); e.querySelector('b').style.transform = `scaleX(${m.target.hp / m.c.hp})`; }
   const pips = duel && H.pips ? H.pips(half) : 0; if (pips !== hud.count) { hud.count = pips; hud.pips.replaceChildren(...Array.from({ length: pips }, () => document.createElement('i'))); }
   const n = guards?.left ?? 0, doorsOpen = world.doors?.want > 0, waits = !n && !!half && ['glass', 'statue'].includes(half.state), shown = guards && (guards.quiet < 3 || waits);
   const note = !shown && !doorsOpen ? hud.note : n ? `${n} guardian${n > 1 ? 's' : ''} left` : doorsOpen ? OPEN[world.level] : 'No guardians left';
@@ -303,8 +304,10 @@ function advance(hero) {
 }
 
 let moving = null, roster = null;                                          // the run the owl is on the way to; and the game's own list of targets, as the tutorial puts another in place for a while
+/** A boss may be more than one body, each with its own health and its own target. */
+const members = (e) => (e ? e.bodies ?? [e] : []);
 /** Gets someone ready to be seen, aimed at and bumped into. */
-async function join(e, hero) { await warm.ready(e.group); roster.push(e.target); if (e.solid) { e.solid.alive = true; world.solids.push(e.solid); } e._pose?.(1 / 60, hero); }
+async function join(e, hero) { await warm.ready(e.group); roster.push(...members(e).map((m) => m.target)); if (e.solid) { e.solid.alive = true; world.solids.push(e.solid); } e._pose?.(1 / 60, hero); }
 /** The owl leaves one run of levels and comes out in another, which is built behind a dark screen. level: where to begin, if not at its start. */
 async function travel(hero, run, level = run.levels[0]) {
   moving = run; scenes.won = false; hud.fade.style.opacity = 1; audio.hush(); kills.stop(); fx.clear(); await new Promise((done) => setTimeout(done, 60));      // so the dark is on the screen before the work begins
@@ -372,7 +375,7 @@ const SAFE = { hurt: { value: () => false }, afflict: { value: () => {} }, plumm
 let shelter = 0;
 function asPrey(hero, dt) {
   shelter = scenes.on ? SHELTER : Math.max(0, shelter - dt); if (!shelter) return hero;
-  if (scenes.on) for (const e of [...(guards?.list ?? hung), halves[world.level], foe, ...(reserve?.list ?? [])]) if (e && !e.entering) { for (const s of e.shots) if (s.m) s.m.visible = false; e.shots.length = 0; if (e.charge) e.charge = 0; }
+  if (scenes.on) for (const e of [...(guards?.list ?? hung), ...members(halves[world.level]), foe, ...(reserve?.list ?? [])]) if (e && !e.entering) { for (const s of e.shots) if (s.m) s.m.visible = false; e.shots.length = 0; if (e.charge) e.charge = 0; }
   return Object.create(hero, scenes.on ? { ...SAFE, down: { value: hero.down ?? { t: 0 } } } : SAFE);
 }
 
@@ -445,7 +448,7 @@ function play(hero, dt, held = false, device = input.device) {
 
 /** Every enemy of the level but the gargoyle, whose fall is the ending. */
 function everyone() {
-  const all = [...(guards?.list ?? hung)], half = halves[world.level]; if (half) all.push(half); if (world.level === 'hall' && reserve) all.push(...reserve.list); return all;
+  const all = [...(guards?.list ?? hung)], half = halves[world.level]; all.push(...members(half)); if (world.level === 'hall' && reserve) all.push(...reserve.list); return all;
 }
 
 /** The moment an enemy falls. The gargoyle's own is the ending. */

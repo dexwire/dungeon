@@ -22,7 +22,7 @@ const KINDS = {
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const STEPS = 5, NEAR = 7;                                              // volume steps; metres from the camera before sounds start to fade
-const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit', glass: 'glassHit', ink: 'bileHit', page: 'page', gilt: 'fireHit', water: 'splash' };
+const HIT = { fire: 'fireHit', bolt: 'boltHit', both: 'purple', bile: 'bileHit', glass: 'glassHit', ink: 'bileHit', page: 'page', gilt: 'fireHit', water: 'splash', star: 'glassHit', sun: 'fireHit', frost: 'glassHit' };
 const OWL_STEP = 0.03, FOE_STEP = 0.02, DOWNBEAT = 0.12;                // where in each loop a foot lands and a wing starts down
 const turn = (x) => ((x % 1) + 1) % 1;
 /** Whether a looping clock went past `at` or half a turn after it (or only `at`, with n = 1). */
@@ -118,7 +118,7 @@ export class Audio {
     if (!this.ac) return;
     if (this.tracks && this.on) this._begin();
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
-    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half && KINDS[half.kind]) this._enemy(half, KINDS[half.kind]); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
+    this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half?.bodies) for (const b of half.bodies) this._enemy(b, KINDS[b.kind]); else if (half && KINDS[half.kind]) this._enemy(half, KINDS[half.kind]); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
   }
 
   _owl(h) {
