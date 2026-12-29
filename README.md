@@ -85,7 +85,7 @@ All are built by code when the game starts; there are no model files for them. E
 
 After the cathedral comes the Forbidden Library, about 310 m of it in four rooms with doors between them.
 
-1. The Reading Hall: two storeys of shelves, a long carpet, and desks where suits of armour sit and read.
+1. The Reading Hall: two storeys of shelves, a long carpet, and desks where suits of paper armour sit and read.
 2. The Stacks: free-standing shelves as tall as houses with alleys between them. One has come down across the middle: walk under it or fly over.
 3. The Scriptorium: slanting desks, sheets hung up to dry, and a well of ink that has overflowed.
 4. The Chamber of the Manuscript: a short hall, then a dome where a giant book stands open. The Illuminated Dragon is drawn on its right-hand page, and comes off it once the five guardians in the hall are beaten.
@@ -162,6 +162,7 @@ Add `?level=promenade`, `?level=cabinet`, `?level=ballroom` or `?level=glass` to
 | `src/library/index.js` | The Forbidden Library as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/library/rooms.js` | Its rooms: layout (`READING`, `STACKS`, `SCRIPT`, `VAULT`), furniture, lighting and collision |
 | `src/library/kit.js` | Books, shelves, floating candles, drifting pages and the writing on them |
+| `src/library/paper.js` | The paper armour: the picture its sheets are cut from, and how they are folded |
 | `src/cloister/index.js` | The Drowned Cloister as a run: who stands where (`spawns`), names, scenes and sounds |
 | `src/cloister/rooms.js` | Its rooms: layout (`WALK`, `GARTH`, `CISTERN`, `MERE`), lighting and collision |
 | `src/cloister/kit.js` | Arcades, slabs, falling water, lanterns, lilies, reeds, and its own night sky |
@@ -225,7 +226,7 @@ They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and h
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
 
-The library has its own. Books and ink go up in smoke, armour falls to pieces. Their numbers are in `src/library/foes.js`.
+The library has its own. Books and ink go up in smoke; the paper armour comes apart into its sheets, which burn. Their numbers are in `src/library/foes.js`.
 
 | In the library | Health | What it does |
 | --- | --- | --- |
@@ -233,7 +234,7 @@ The library has its own. Books and ink go up in smoke, armour falls to pieces. T
 | Large folio | 14 | As the small one, with a bigger bite (15). Throws three of its own pages (7 each, and bleeding) |
 | Ink creature | 8 | A blot on a page on the floor until the owl comes near. Rakes with its claws (9), spits ink (8, and poison), and sinks into the floor: once the pool stops under the owl it bursts upwards, 3 m high (11) |
 | Large ink creature | 19 | Claws 13, three balls of ink (9 each), and bursts 4 m high (17) |
-| Suit of armour | 12 | Reads at a desk. Sweeps (11), chops (14), lunges from up to 8 m (13), and throws its book at an owl further off or in the air (9) |
+| Suit of paper armour | 12 | Folded out of the same manuscript as the dragon. Reads at a desk. Sweeps (11), chops (14), lunges from up to 8 m (13), and throws its book at an owl further off or in the air (9) |
 | Captain | 26 | Sweeps 16, chops 20 with a burst of gold where the sword lands, lunges 17 |
 
 The cloister has its own. They wake one group at a time, and their numbers are in `src/cloister/foes.js`.
