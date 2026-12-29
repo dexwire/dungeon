@@ -87,7 +87,7 @@ After the cathedral comes the Ossuary, about 260 m of catacombs in four rooms. N
 
 - **Bone hounds** (7 health, the two-headed ones 17) fall to pieces when they are beaten, and put themselves together again about 5 seconds later unless the pieces are burnt. A last blow with fire burns them at once.
 - **Candle wraiths** (9 health, the big ones 20) heal and grow when hit with fire, and then hit harder and burst into a ring of flame. Lightning hurts them more and shrinks them.
-- **The Reliquary King** (100 health) wears two of the eight limbs that hang in the walls of his hall: scythe, maul, candles or whip. The marks under his bar are the limbs left. Blows break them off, and while he wears any, less of a blow gets through. When both are gone he charges for a while, then calls for the next two: hit him hard while he does, and they fall and break.
+- **The Reliquary King** (90 health) wears two of the eight limbs that hang in the walls of his hall: scythe, maul, candles or whip. The marks under his bar are the limbs left. Blows break them off, and while he wears any, less of a blow gets through. When both are gone he charges for a while, then calls for the next two: hit him hard while he does, and they fall and break.
 
 The code is in `src/ossuary/`: `index.js` (who stands where, scenes, sounds), `rooms.js`, `kit.js`, `dark.js` (the light), `foes.js` and `king.js` (his numbers are in `KING`).
 
