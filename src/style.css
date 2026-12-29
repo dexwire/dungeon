@@ -133,11 +133,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #menu li button.on { color: #fff3dc; background: linear-gradient(90deg, #ff8a2b73, #b469ff33 60%, #0000); outline: none; }
 #menu footer { position: fixed; left: var(--edge); bottom: max(24px, env(safe-area-inset-bottom)); display: flex; gap: 20px; color: #cfc6b6; }
 #menu kbd, #lesson kbd { font: 700 12px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; display: inline-block; padding: 5px 8px; min-width: 26px; text-align: center; border-radius: 12px; background: #0c1218cc; border: 1px solid #ffffff4d; color: #ffd27a; }
-#menu:not([data-kind=title]) footer span:last-child, #menu footer span:first-child { display: inline; } #menu[data-kind=title] footer span:last-child { display: none; }
+/* the list of levels: longer, so set closer */
+#menu li small { margin-left: 10px; font-size: 14px; font-weight: 500; color: #ffd27a; white-space: nowrap; }
+#menu.dense { touch-action: pan-y; scroll-padding: 80px 0; }
+#menu.dense h1 { margin-bottom: 14px; font-size: clamp(30px, 5vw, 52px); }
+#menu.dense li button { min-width: min(400px, 84vw); min-height: 44px; font-size: 19px; }
 .menu :is(#deck, #foe, #left, #hints, #touch, #lesson, #pause, #hurt, #film button), .lesson :is(#hints, #foe, #left) { visibility: hidden; }
 .menu #film p { opacity: 0; transition: none; }
 @media (max-aspect-ratio: 1/1) { #menu[data-kind=title] { align-items: flex-end; background: linear-gradient(0deg, #070b10f2, #070b10b8 34%, #070b1000 62%); } #menu[data-kind=title] > div { margin-bottom: 0; } }
-@media (max-height: 460px) { #menu { padding-bottom: 24px; } #menu h1 { margin-bottom: 10px; } #menu li button { min-height: 44px; font-size: 19px; } #menu footer { left: auto; right: max(24px, env(safe-area-inset-right)); } }
+@media (max-height: 460px) { #menu.dense { scroll-padding: 24px 0; } #menu { padding-bottom: 24px; } #menu h1 { margin-bottom: 10px; } #menu li button { min-height: 44px; font-size: 19px; } #menu footer { left: auto; right: max(24px, env(safe-area-inset-right)); } }
 /* the tutorial's card */
 #lesson { position: fixed; left: max(18px, env(safe-area-inset-left)); top: max(16px, env(safe-area-inset-top)); width: min(360px, calc(100vw - 36px)); padding: 12px 18px 12px; border-radius: 14px; background: #0a0f15d9; border: 1px solid #ffffff2e; pointer-events: none; }
 #lesson small { color: #ffd27a; font-size: 13px; font-weight: 600; }

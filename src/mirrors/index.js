@@ -23,6 +23,7 @@ const STAND = [0, G + 9], owl = (draw, y0, y1) => (o, k, g) => { const p = g.her
 const away = ({ hero, scenes }, k) => { if (hero.position.y > 3.4) scenes.lift = false; hero.position.z = STAND[1] + 30 * Math.max(0, k - 0.16) ** 1.6; hero.root.updateMatrixWorld(true); };
 
 export const MIRRORS = {
+  name: 'The Hall of Mirrors',
   levels: ['promenade', 'cabinet', 'ballroom', 'glass'],
   scenes: {
     promenade: { name: 'The Promenade', shots: [move(4.6, [7.2, 1.3, 9], [5.4, 4.8, 21], [-6, 3.2, 27], [-3, 3.4, 44]), round(3.0, statue('waltzer'), [0.9, 0.2], [4.6, 3.4], [0.5, 1.1], 1.0), home(1.8, 2.0)] },

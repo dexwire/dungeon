@@ -15,6 +15,7 @@ const spawns = {
   rosarium: [stag(-6.5, 219.5, S, 1), stag(6.5, 219.5, S, 1), rm(-10.5, 3, 224, W, 1), rm(10.5, 3, 224, E, 1)],
 };
 export const GLASSHOUSE = {
+  name: 'The Glasshouse',
   levels: ['orangery', 'palms', 'briars', 'rosarium'],
   // the first of each room is the glass with the moon on it, the second whoever is waiting there
   scenes: {

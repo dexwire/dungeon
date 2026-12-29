@@ -16,6 +16,7 @@ const spawns = {
 };
 /** The Forbidden Library: levels nine to twelve. See runs.js for what each part is. */
 export const LIBRARY = {
+  name: 'The Forbidden Library',
   levels: ['reading', 'stacks', 'scriptorium', 'vault'],
   scenes: {
     reading: { name: 'The Reading Hall', shots: [move(3.2, [0, 8.6, 60], [0, 5.0, 34], [0, 5.5, 20], [0, 3, 6]), round(2.8, statue('armor'), [2.3, 1.2], [3.4, 2.6], [1.9, 1.5], 1.15), home(1.6, 1.9)] },

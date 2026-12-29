@@ -73,7 +73,11 @@ const FADE = 1.3;                                                         // sec
 const HALVES = { yard: { name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { name: 'The Stone Lion', title: [2.5, 2.5] } };
 for (const r of RUNS) { Object.assign(LEVELS, r.scenes); for (const [k, b] of Object.entries(r.bosses)) HALVES[k] = { name: b.scene ?? b.name, title: b.title }; }
 
-const COUNT = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
+/** What the menu says about a level: its number, its name, and who waits at the end of it, if anyone does. */
+export const about = (key) => ({ number: ORDER.indexOf(key) + 1, name: LEVELS[key].name, boss: key === 'hall' ? BOSS.name : HALVES[key]?.name });
+
+const COUNT = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'], TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+const words = (n) => COUNT[n] ?? (n % 10 ? `${TENS[Math.floor(n / 10)]}-${COUNT[n % 10].toLowerCase()}` : TENS[n / 10]);
 
 export class Scenes {
   /** el: the element that holds the bars, the title and the skip button. calm: the player asked for less motion. */
@@ -95,7 +99,7 @@ export class Scenes {
   update(dt, g, skip) {
     this.g = g; g.scenes = this; skip ||= this.asked; this.asked = false; const fallen = !!g.foe && ['dead', 'gone'].includes(g.foe.state); if (g.foe && !fallen) { this.won = false; this.day = 0; }
     if (g.half?.entering) { if (this.now?.half !== g.half) this._play({ ...HALVES[g.level], half: g.half }); }
-    else if (g.level !== this.level) { this.level = g.level; const l = LEVELS[g.level]; if (l && this._first(g.level)) this._play({ kicker: `Level ${COUNT[ORDER.indexOf(g.level)] ?? ''}`, title: [1.0, 3.4], fade: true, ...l }); }
+    else if (g.level !== this.level) { this.level = g.level; const l = LEVELS[g.level]; if (l && this._first(g.level)) this._play({ kicker: `Level ${words(ORDER.indexOf(g.level) + 1)}`, title: [1.0, 3.4], fade: true, ...l }); }
     else if (fallen && !this.won) { this.won = true; if (this.off) this.finished = RUNS.length ? 'more' : false; else { if (g.hero.down) g.hero.revive([g.hero.position.x, g.hero.position.z]); this.side = null; this._play(RUNS.length ? LEAVE : FINISH); } }
     else if (g.foe?.state === 'wake' && this._first('boss')) { this._play(BOSS); g.foe.hold = STIR; }
     else if (g.level === 'gallery' && !this.now) { const star = g.guards?.list.filter((e) => e.kind === 'spider' && e.state === 'wake' && !e.fallen).sort((a, b) => a.wait - b.wait)[0]; if (star && this._first('spiders')) this._reveal(star, g); }
