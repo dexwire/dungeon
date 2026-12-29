@@ -4,7 +4,7 @@ import { Tower, middle } from './tower.js';
 import { Bat } from './bats.js';
 import { Saint } from './saints.js';
 import { GreatBell, GREATBELL } from './greatbell.js';
-import { mix, move, home, statue, round } from './shots.js';
+import { move, home, statue, round } from './shots.js';
 
 /** The bell tower: the rooms are in tower.js, who lives there in bats.js, saints.js and greatbell.js. See runs.js for what the game expects here. */
 const KEYS = ['ropes', 'clock', 'bells', 'belfry'];
@@ -20,8 +20,6 @@ const ROOMS = {
 };
 const SPAWNS = Object.fromEntries(KEYS.map((k, i) => [k, ROOMS[k].map((s) => ({ ...s, at: [s.at[0], s.at[1] + middle(i)], pen: s.pen && [s.pen[0], s.pen[1], s.pen[2] + middle(i), s.pen[3] + middle(i)], look: [0, middle(i) - 9] }))]));
 
-const STAND = [3, middle(3) + 3], owl = (draw, y0, y1) => (o, k, g) => { const p = g.hero.position; draw(o, k); o.look.set(p.x, p.y + y0 + (y1 - y0) * k, p.z); };
-
 export const TOWER_RUN = {
   levels: KEYS,
   scenes: {
@@ -31,11 +29,6 @@ export const TOWER_RUN = {
     belfry: { name: 'The Belfry', shots: [move(4.0, [13, 5, 167], [6, 3, 168.5], [-9, 7, 192], [-3, 9, 184]), move(3.0, [5.5, 1.6, 173.5], [4.2, 1.2, 174.5], [0, 10, 180]), home(2.2, 2.2)] },
   },
   bosses: { belfry: { name: 'The Great Bell', hp: GREATBELL.hp, title: [3.9, 2.6], from: -1e9 } },
-  ending: { stand: STAND, stay: 'Stay on the tower', shots: [
-    [5.4, (o, k) => { mix(o.eye, [-8, 1.3, 171], [-9.5, 3.2, 169], k); mix(o.look, [6, 3.2, 186], [6, 4.4, 186], k); }, (g) => { g.hero.halt(); g.hero.revive(STAND); g.hero.heading = g.hero.base = 0.88; g.scenes.day = 1; return true; }],
-    [3.6, owl((o, k) => mix(o.eye, [STAND[0] + 2.6, 1.2, STAND[1] + 2.7], [STAND[0] + 1.1, 1.8, STAND[1] + 2.9], k), 1.5, 1.7)],
-    [5.6, owl((o, k) => mix(o.eye, [STAND[0] - 4.2, 0.8, STAND[1] - 3.4], [STAND[0] - 3.4, 1.4, STAND[1] - 2.8], k), 1.3, 0.8), (g) => { g.hero.jump(); g.scenes.lift = true; return true; }],
-  ] },
   notes: { ropes: 'The hatch above is open', clock: 'The hatch above is open', bells: 'The hatch above is open' },
   sounds: {
     bat: { size: 0.9, rate: 1.1, gain: 0.8, crumble: 'ding', wake: 'ding', roar: 'ding', screech: 'ding', growl: 'tick', grunt: 'clank', groan: 'clank', stomp: 'clank', wing: 'flap', chip: 'clank', poof: 'brass', let: { roar: ['toll', { rate: 2.4, gain: 0.8, wet: 0.9 }] } },
