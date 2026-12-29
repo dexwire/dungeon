@@ -46,15 +46,15 @@ The list on screen is `src/menu.js`, what is on it is in `src/main.js`, and the 
 
 | | Ready again after |
 |---|---|
-| LT, RT | 0.5 seconds for a tap, up to 1.6 for a full charge |
-| LT + RT (purple shot) | 3.5 seconds, for both triggers |
-| LB | 3.5 seconds |
-| RB | 4.5 seconds |
-| LB + RB | 9 seconds, apart from LB and RB |
-| Blast off | 5 seconds |
-| Swoop | 4 seconds |
+| LT, RT | 0.5 seconds for a tap, up to 2 for a full charge |
+| LT + RT (purple shot) | 4.5 seconds, for both triggers |
+| LB | 4.5 seconds |
+| RB | 5.5 seconds |
+| LB + RB | 12 seconds, apart from LB and RB |
+| Blast off | 6 seconds |
+| Swoop | 5 seconds |
 
-The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
+The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. Fire and lightning shots (LT, RT) share a bar of twelve: one for each shot, charged or not, and two for the purple one. It fills again from a second after the last one, at 2.4 shots a second, so a volley can be as fast as the triggers allow but not go on for ever. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
 
 The display at the bottom of the screen shows all of this, with lines between the buttons that combine. On touch the buttons themselves fill up. It is in `src/deck.js`.
 

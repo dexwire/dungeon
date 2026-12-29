@@ -21,7 +21,8 @@ export const TUNE = {
   dashSpeed: 14, dashTime: 0.46, dashHop: 1.7, dashCooldown: 0.12,
   stamina: 100, dashCost: 25, staminaRegen: 22, staminaWait: 0.7,       // only dashes use it; it fills by this much a second, this long after the last one
   // seconds before each can be used again, from the moment it goes off. A charged shot waits longer, and the purple one holds up both triggers
-  wait: { shot: 0.5, shotFull: 1.6, fused: 3.5, fire: 3.5, bolt: 4.5, both: 9, launch: 5, dive: 4 },
+  wait: { shot: 0.5, shotFull: 2, fused: 4.5, fire: 4.5, bolt: 5.5, both: 12, launch: 6, dive: 5 },
+  shots: 12, shotRegen: 2.4, shotWait: 1,                                // fire and lightning shots share these, one each and two for the purple one; they come back at this many a second, this long after the last one
   early: 0.25,                                                          // a tap this long before it is ready still counts; a button kept down always does
   burstTap: 0.22, burstCharge: 1.0,                                     // a bumper held past a tap charges for this long
   launchSafe: 0.6,                                                      // from letting go of B until this share of the launch, nothing can hit him
@@ -136,22 +137,26 @@ export class Hero {
   /** Everything ready, full stamina. */
   _fresh() {
     this.wait = { L: 0, R: 0, fire: 0, bolt: 0, both: 0, launch: 0, dive: 0 }; this.waitOf = { ...this.wait };      // seconds left, and out of how many
-    this.early = {}; this.pressed = {}; this.denied = null; this.stamina = TUNE.stamina; this.rested = 9;
+    this.early = {}; this.pressed = {}; this.denied = null; this.stamina = TUNE.stamina; this.rested = 9; this.shots = TUNE.shots; this.eased = 9;      // shots left, and seconds since the last one
   }
 
   _spend(k, secs) { this.wait[k] = this.waitOf[k] = secs; }
 
+  /** Whether there is a shot left for this hand, besides the one the other hand may be holding. */
+  _loaded(k) { const o = this.aim[k === 'L' ? 'R' : 'L']; return this.shots >= (o.held || o.pending ? 2 : 1); }
+
   /** Whether this one is ready. If not, the press is remembered for a moment, or for as long as the button is down. */
-  _ready(k) { if (this.wait[k] <= 0) return true; this.denied = k; if (k !== 'launch' && k !== 'dive') this.early[k] = this.t; return false; }
+  _ready(k) { if (this.wait[k] <= 0 && (!this.aim[k] || this._loaded(k))) return true; this.denied = k; if (k !== 'launch' && k !== 'dive') this.early[k] = this.t; return false; }
 
   /** Counts the waits down, and starts what was pressed too early. */
   _recover(dt, ctl) {
     for (const k in this.wait) this.wait[k] = Math.max(0, this.wait[k] - dt);
     this.rested += dt; if (this.rested > TUNE.staminaWait) this.stamina = Math.min(TUNE.stamina, this.stamina + TUNE.staminaRegen * dt);
+    this.eased += dt; if (this.eased > TUNE.shotWait) this.shots = Math.min(TUNE.shots, this.shots + TUNE.shotRegen * dt);
     for (const k in this.early) {
       const shot = k === 'L' || k === 'R';
       if (!(shot ? ctl.shotHeld : ctl.burstHeld)[k] && this.t - this.early[k] > TUNE.early) delete this.early[k];
-      else if (this.wait[k] <= 0 && (shot ? this.shoot(k) : this.startBurst(k))) delete this.early[k];
+      else if (this.wait[k] <= 0 && (!shot || this._loaded(k)) && (shot ? this.shoot(k) : this.startBurst(k))) delete this.early[k];
     }
   }
 
@@ -384,7 +389,7 @@ export class Hero {
       if (!ctl.shotHeld[side]) { a.held = false; a.pending = true; a.power = a.draw; }
     } else if (a.pending) {
       a.idle = 0; a.draw = Math.max(0, a.draw - dt * 10); a.t = Math.min(a.t + dt * 1.9, 0.30);
-      if (a.draw === 0 && a.t > 0.21) { a.pending = false; a.fire = true; a.t = 0.34; this._spend(side, this.fused ? TUNE.wait.fused : lerp(TUNE.wait.shot, TUNE.wait.shotFull, a.power)); }
+      if (a.draw === 0 && a.t > 0.21) { a.pending = false; a.fire = true; a.t = 0.34; this.shots = Math.max(0, this.shots - 1); this.eased = 0; this._spend(side, this.fused ? TUNE.wait.fused : lerp(TUNE.wait.shot, TUNE.wait.shotFull, a.power)); }
     } else { a.t += dt * 1.6; a.idle += dt; a.draw = 0; }
     a.w = damp(a.w, a.idle < 0.5 ? 1 : 0, a.idle < 0.5 ? 26 : 7, dt); if (a.w < 0.004) a.w = 0;
     return a;

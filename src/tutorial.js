@@ -28,14 +28,14 @@ const LESSONS = [
     ['glide', 'Glide while in the air', ({ hero, dt }) => (hero.gliding ? dt : 0), 0.6],
     ['jump', 'Double-tap in the air to drop', ({ hero, was }) => +(was.aloft && !hero.flying && !hero.gliding && hero.noFly && !hero.swoop && !hero.grounded)],
   ] },
-  { title: 'Dashing', note: 'Each dash uses a quarter of the blue bar, which soon fills up again. Nothing can hit you while you dash.', tasks: [
+  { title: 'Dashing', note: 'Each dash uses a quarter of the purple bar, which soon fills up again. Nothing can hit you while you dash.', tasks: [
     ['dash', 'Dash, with a direction held', ({ hero, was }) => +(!!hero.dash && hero.dash !== was.dash), 3, true],
   ] },
   { title: 'Keeping an eye on a target', note: 'Attacks go for the target with the ring round it. The same button gives the camera back.', tasks: [
     ['focus', 'Turn the camera to a target', ({ fx }) => +!!fx.focus],
     ['flick', 'Flick sideways to change target', ({ fx, was }) => +(!!fx.focus && !!was.focus && fx.focus !== was.focus)],
   ] },
-  { title: 'Fire and lightning', note: 'Fire sets enemies burning. Lightning leaps on to others close by.', tasks: [
+  { title: 'Fire and lightning', note: 'Fire sets enemies burning. Lightning leaps on to others close by. Each shot uses a notch of the orange and blue bar, which fills up again once you pause.', tasks: [
     ['L', 'Tap to throw fire', ({ hero }) => +(hero.fired === 'fire')],
     ['R', 'Tap to throw lightning', ({ hero }) => +(hero.fired === 'bolt')],
   ] },
@@ -96,7 +96,7 @@ class Dummy {
 // ---------------------------------------------------------------- running it
 const SPOT = 3.5, AHEAD = 7.5;                                            // metres from the level's entrance to the owl, and from him to the dummies: room behind him for the camera, and well short of the first enemies
 const PAUSE = 1.2;                                                        // seconds to enjoy the ticks before the next lesson
-const HERO = ['hp', 'stamina', 'wait', 'waitOf', 'heading', 'base', 'vy', 'grounded', 'flying', 'gliding', 'noFly', 'down', 'hurtT', 'rested'];
+const HERO = ['hp', 'stamina', 'shots', 'eased', 'wait', 'waitOf', 'heading', 'base', 'vy', 'grounded', 'flying', 'gliding', 'noFly', 'down', 'hurtT', 'rested'];
 
 export class Tutorial {
   /** el: the card the lessons are shown on. game: { hero, fx, world, scene, scenes, cam }. */
