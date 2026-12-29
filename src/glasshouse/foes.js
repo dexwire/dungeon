@@ -19,8 +19,8 @@ const STAG = {
   swipe: { damage: 9, reach: 2.7, arc: 1.0, from: 2.7 }, pounce: { damage: 0, reach: 0, from: [99, 0], air: 0.5, high: 0 }, roar: { damage: 0, half: 0, speed: 1, far: 0, rest: 99 },
   charge: { damage: 14, from: [4.2, 13], far: 14, speed: 15, wide: 0.95, warn: 0.95, rest: 4.5, stuck: 2.6 }, spit: { damage: 6, radius: 0.8, speed: 14, count: 3 }, open: 1.5, burns: 1.35,
 };
-const HART = { ...STAG, hp: 26, scale: 1.42, size: 1.05, wakeRange: 12, near: 2.8, body: 1.1, tall: 2.4, poise: 6, dust: 0.9, walk: 1.8, run: 5.6, dodge: 0.05,
-  swipe: { damage: 13, reach: 3.6, arc: 1.0, from: 3.5 }, charge: { ...STAG.charge, damage: 19, wide: 1.25, from: [5, 15], far: 17, speed: 16 }, slam: { damage: 14, radius: 4.0, from: 5, warn: 1.05 }, spit: { damage: 7, radius: 0.9, speed: 14, count: 5 } };
+const HART = { ...STAG, hp: 22, scale: 1.42, size: 1.05, wakeRange: 12, near: 2.8, body: 1.1, tall: 2.4, poise: 6, dust: 0.9, walk: 1.8, run: 5.6, dodge: 0.05,
+  swipe: { damage: 13, reach: 3.6, arc: 1.0, from: 3.5 }, charge: { ...STAG.charge, damage: 17, wide: 1.25, from: [5, 15], far: 17, speed: 16 }, slam: { damage: 14, radius: 4.0, from: 5, warn: 1.05 }, spit: { damage: 7, radius: 0.9, speed: 14, count: 5 } };
 const DURATION = { Wake: 1.4, Idle: 1, Walk: 1, Run: 1, SideL: 1, SideR: 1, Bite: 0.95, Pounce: 1, Taunt: 1.5, Land: 0.45, Hit: 0.45, Hop: 0.55, Death: 1, Perch: 1, Fly: 1, Dive: 1, SwipeL: 0.95, SwipeR: 0.95, Slam: 1.7, Spit: 1.2 };
 
 // ---------------------------------------------------------------- the stag
