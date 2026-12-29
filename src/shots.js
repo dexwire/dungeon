@@ -18,7 +18,3 @@ export const home = (time, far) => [time, (o, k, g) => {
   const j = k * k * (3 - 2 * k); o.look.copy(o.at); o.eye.subVectors(o.from, o.at).multiplyScalar(lerp(far, 1, j)).add(o.at); o.eye.y += (1 - j) * 0.8;
   const clear = g.solids.sight(o.at, o.eye); if (clear < 1) o.eye.sub(o.at).multiplyScalar(clear).add(o.at);
 }];
-/** The camera stays the player's. */
-export const stay = (time) => [time, (o) => { o.eye.copy(o.from); o.look.copy(o.at); }];
-/** The biggest sleeping enemy of a kind on the level, for `round`. */
-export const statue = (kind) => (g) => (g.guards?.list ?? g.hung).filter((e) => e.kind === kind && e.state === 'statue').sort((a, b) => b.c.scale - a.c.scale)[0];

@@ -108,17 +108,23 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #film::before { top: 0; transform: translateY(-101%); }
 #film::after { bottom: 0; transform: translateY(101%); }
 .film #film::before, .film #film::after { transform: none; }
-#film p { position: absolute; left: 0; right: 0; bottom: 17vh; margin: 0; padding: 0 20px; text-align: center; text-shadow: 0 2px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity .7s; }
-#film.named p { opacity: 1; }
+#film > div:first-child { position: absolute; left: 0; right: 0; bottom: calc(10vh + 14px); }
+#film p { margin: 0; padding: 0 20px; text-align: center; text-shadow: 0 2px 14px #000, 0 0 3px #000; opacity: 0; transition: opacity .7s; }
+#film.named p:not(#story), #film.told #story { opacity: 1; }
 #film small { display: block; font-size: 15px; font-weight: 600; color: #ffd27a; }
 #film p b { font: 600 clamp(30px, 6vw, 60px)/1.15 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; color: #f4ecdd; text-wrap: balance; }
+#film #story { box-sizing: border-box; max-width: 780px; min-height: 2.7em; margin: 10px auto 0; padding: 0 24px; font: 500 clamp(17px, 2.1vw, 24px)/1.35 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; color: #f4ecdd; text-shadow: 0 1px 3px #000, 0 0 10px #000, 0 0 22px #000; text-wrap: balance; transition: opacity .45s; }
+#pieces { position: absolute; z-index: 1; left: max(20px, env(safe-area-inset-left)); bottom: calc(5vh - 5px); display: flex; gap: 9px; opacity: 0; transition: opacity .5s; }
+#film.counted #pieces { opacity: 1; }
+#pieces i { width: 10px; height: 10px; box-sizing: border-box; border-radius: 50%; border: 1px solid #ffd27a66; transition: background .6s, box-shadow .6s; }
+#pieces i.on { border-color: #ffe4b0; background: #ffc04a; box-shadow: 0 0 9px 2px #ff9a2a99; }
 #film button { position: absolute; z-index: 1; right: max(18px, env(safe-area-inset-right)); bottom: max(calc(5vh - 20px), env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; font: inherit; font-weight: 650; color: #ffe4b0; background: none; border: 0; cursor: pointer; visibility: hidden; touch-action: manipulation; }
 .film #film button { visibility: visible; pointer-events: auto; }
 #film button:focus-visible { outline: 2px solid #ffb02e; outline-offset: -2px; }
 #film kbd { font: 700 12px/1 "Avenir Next", "Segoe UI", system-ui, sans-serif; padding: 6px 8px; border-radius: 6px; border: 1px solid #ffffff3a; color: #ffd27a; }
 #film kbd[hidden] { display: none; }
 .film :is(#deck, #foe, #left, #hints, #touch) { visibility: hidden; }
-@media (prefers-reduced-motion: reduce) { #film::before, #film::after, #film p { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #film::before, #film::after, #film p, #film #story, #pieces, #pieces i { transition: none; } }
 @media (max-height: 640px) { #hints { font-size: 11px; line-height: 1.15; gap: 2px; max-width: calc(50vw - 40vh); } #hints kbd { font-size: 10px; min-width: 20px; padding: 3px 5px; } }
 /* pause and main menu: one list at the left, over the game */
 #menu { --edge: max(8vw, env(safe-area-inset-left)); position: fixed; inset: 0; z-index: 1; display: flex; align-items: center; padding: 24px 24px 72px var(--edge); overflow-y: auto; background: linear-gradient(90deg, #070b10f0, #070b10b8 45%, #070b1066); }
@@ -139,7 +145,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #menu.dense h1 { margin-bottom: 14px; font-size: clamp(30px, 5vw, 52px); }
 #menu.dense li button { min-width: min(400px, 84vw); min-height: 44px; font-size: 19px; }
 .menu :is(#deck, #foe, #left, #hints, #touch, #lesson, #pause, #hurt, #film button), .lesson :is(#hints, #foe, #left) { visibility: hidden; }
-.menu #film p { opacity: 0; transition: none; }
+.menu #film :is(p, #story, #pieces) { opacity: 0; transition: none; }
 @media (max-aspect-ratio: 1/1) { #menu[data-kind=title] { align-items: flex-end; background: linear-gradient(0deg, #070b10f2, #070b10b8 34%, #070b1000 62%); } #menu[data-kind=title] > div { margin-bottom: 0; } }
 @media (max-height: 460px) { #menu.dense { scroll-padding: 24px 0; } #menu { padding-bottom: 24px; } #menu h1 { margin-bottom: 10px; } #menu li button { min-height: 44px; font-size: 19px; } #menu footer { left: auto; right: max(24px, env(safe-area-inset-right)); } }
 /* the tutorial's card */

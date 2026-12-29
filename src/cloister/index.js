@@ -1,6 +1,7 @@
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
-import { move, home, round, statue } from '../shots.js';
+import { move, home } from '../shots.js';
+import { trail } from '../story.js';
 import { Guards } from '../guards.js';
 import { Walk, Garth, Cistern, Mere, cloisterCeiling, WALK, GARTH, CISTERN, MERE } from './rooms.js';
 import { Heron, HERON } from './heron.js';
@@ -18,10 +19,10 @@ export const CLOISTER = {
   levels: ['walk', 'garth', 'cistern', 'mere'],
   // the first of each room is the water with the moon in it, the second whoever is waiting there
   scenes: {
-    walk: { name: 'The Drowned Walk', shots: [move(3.4, [0.6, 0.6, 8], [0, 2.6, 17], [0, 1.6, 30], [0, 2.0, 44]), round(2.6, statue('naiad'), [0.9, 0.2], [3.4, 2.5], [1.9, 1.4], 1.2), home(1.6, 1.9)] },
-    garth: { name: 'The Moonlit Garth', shots: [move(3.6, [-15, 7.5, 90], [-5, 4.6, 93], [4, 1.5, 112], [0, 2.4, 118]), round(2.8, statue('naiad'), [-0.8, 0.25], [4.0, 2.6], [1.0, 1.7], 1.3), home(1.6, 1.9)] },
-    cistern: { name: 'The Cistern', shots: [move(3.6, [0, 1.0, 147], [0, 2.2, 160], [0, 2.4, 176], [0, 2.2, 196]), move(2.6, [3.0, 0.7, 156], [1.4, 1.3, 156], [0, 0.2, 159]), home(1.6, 1.9)] },
-    mere: { name: "The Heron's Pool", shots: [move(3.4, [0, 1.2, 226], [0, 3.4, 238], [0, 5, 262], [0, 8.4, 271]), move(2.4, [-9, 0.8, 246], [-5, 1.0, 250], [0, 7, 271], [0, 8, 271]), home(1.4, 1.8)] },
+    walk: { name: 'The Drowned Walk', shots: [move(3.6, [0.6, 0.6, 8], [0, 2.6, 17], [0, 1.6, 30], [0, 2.0, 44]), trail(4.4, 0.3), home(1.6, 1.9)] },
+    garth: { name: 'The Moonlit Garth', shots: [move(3.8, [-15, 7.5, 90], [-5, 4.6, 93], [4, 1.5, 112], [0, 2.4, 118]), move(3.0, [5, 0.55, 95], [3, 0.8, 97], [-1, 1.8, 107], [-1, 2.4, 107]), home(1.6, 1.9)] },
+    cistern: { name: 'The Cistern', shots: [move(3.8, [0, 1.0, 147], [0, 2.2, 160], [0, 2.4, 176], [0, 2.2, 196]), move(3.0, [3.6, 0.6, 155.5], [2.2, 1.1, 156.4], [0, 1.4, 163], [0, 1.0, 163]), home(1.6, 1.9)] },
+    mere: { name: "The Heron's Pool", shots: [move(3.6, [0, 1.2, 226], [0, 3.4, 238], [0, 5, 262], [0, 8.4, 271]), move(3.0, [-9, 0.7, 243], [-6, 0.9, 246], [2, 2.6, 268], [4, 4.0, 270]), home(1.4, 1.8)] },
   },
   bosses: { mere: { name: 'The Moon Heron', hp: HERON.hp, title: [3.2, 2.8], from: MERE.pool.z - MERE.pool.r + 5 } }, notes: {}, 
   // the statues grind and pour, the reflections splash and hiss, and the heron cries

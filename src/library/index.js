@@ -1,6 +1,7 @@
 import { Solids } from '../solids.js';
 import { Doors } from '../doors.js';
-import { move, home, round, statue } from '../shots.js';
+import { move, home } from '../shots.js';
+import { trail } from '../story.js';
 import { Reading, Stacks, Scriptorium, Vault, libraryCeiling, READING, STACKS, SCRIPT, VAULT } from './rooms.js';
 import { book, ink, armor } from './foes.js';
 import { Dragon, DRAGON } from './dragon.js';
@@ -19,10 +20,10 @@ export const LIBRARY = {
   name: 'The Forbidden Library',
   levels: ['reading', 'stacks', 'scriptorium', 'vault'],
   scenes: {
-    reading: { name: 'The Reading Hall', shots: [move(3.2, [0, 8.6, 60], [0, 5.0, 34], [0, 5.5, 20], [0, 3, 6]), round(2.8, statue('armor'), [2.3, 1.2], [3.4, 2.6], [1.9, 1.5], 1.15), home(1.6, 1.9)] },
-    stacks: { name: 'The Stacks', shots: [move(3.4, [0, 15.5, 140], [0.4, 9, 112], [0, 6, 120], [0, 2, 95]), round(2.6, statue('book'), [0.7, -0.3], [3.4, 2.6], [1.9, 1.2], 0.4), home(1.6, 1.9)] },
-    scriptorium: { name: 'The Scriptorium', shots: [move(3.4, [-7, 4.4, 230], [-3.4, 3.0, 219], [1, 1.2, 211], [0, 1.2, 208]), round(2.6, statue('ink'), [0.5, -0.4], [4.2, 3.0], [2.4, 1.6], 0.1), home(1.6, 1.9)] },
-    vault: { name: 'The Chamber of the Manuscript', shots: [move(3.0, [0, 9.5, 284], [0, 7.6, 296.5], [0, 7, 306], [-2.4, 7.6, 306]), move(2.2, [0, 3.6, 276], [0, 2.8, 266], [0, 5, 300], [0, 3.4, 290]), home(1.4, 1.8)] },
+    reading: { name: 'The Reading Hall', shots: [move(3.4, [0, 8.6, 60], [0, 5.0, 34], [0, 5.5, 20], [0, 3, 6]), trail(4.4), home(1.6, 1.9)] },
+    stacks: { name: 'The Stacks', shots: [move(3.6, [0, 15.5, 140], [0.4, 9, 112], [0, 6, 120], [0, 2, 95]), move(3.0, [0, 1.6, 97], [0, 2.4, 101], [0, 7, 116], [0, 10, 124]), home(1.6, 1.9)] },
+    scriptorium: { name: 'The Scriptorium', shots: [move(3.6, [-7, 4.4, 230], [-3.4, 3.0, 219], [1, 1.2, 211], [0, 1.2, 208]), move(3.0, [4, 1.8, 186], [2.4, 2.8, 190], [-3, 4.5, 202], [-3, 5.2, 206]), home(1.6, 1.9)] },
+    vault: { name: 'The Chamber of the Manuscript', shots: [move(3.6, [-0.4, 9.4, 297], [1.2, 6.4, 296.5], [3.6, 9.4, 306], [3.6, 5.2, 306]), move(3.0, [0, 1.8, 279], [0, 2.4, 283], [0, 16, 296], [0, 21, 298]), home(1.4, 1.8)] },
   },
   bosses: { vault: { name: 'The Illuminated Dragon', hp: DRAGON.hp, title: [3.4, 2.6], from: VAULT.den.z - VAULT.den.r + 3, pips: (d) => d.pages } },
   notes: {},
