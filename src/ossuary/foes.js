@@ -20,7 +20,7 @@ const dweller = (Up) => class extends Up {
   _dark(gather) { Object.assign(this.u, { seen: { value: v3(0.2, 0.2, 0.2) }, char: { value: 0 }, near: { value: gather }, now: { value: 0 } }); for (const m of this.meshes) if (m.material !== this.glow) shaded(m.material, this.u); }
   _plinth() { this.homeYaw = this.c.yaw ?? Math.PI; this.solid = [...this.c.home, 0, -1]; }
   _doze(dt, { alive, flat }) { const c = this.c; if (!alive || this.sealed) return; if (flat < c.wakeRange) this._go('wake', 'Wake'); else if (flat < c.wakeRange * 2 && (this.stir -= dt) < 0) { this.stir = 1.6 + Math.random() * 3; this.twitch = 1; } }
-  update(dt, ...o) { this.twitch = Math.max(0, (this.twitch ?? 0) - 1.5 * dt); super.update(dt, ...o); this.u.now.value = this.t % 600; DARK.at(this.target.pos, this.u.seen.value); }
+  update(dt, ...o) { this.twitch = Math.max(0, (this.twitch ?? 0) - 1.5 * dt); super.update(dt, ...o); this.u.now.value = this.t % 600; DARK.at(this.target.pos, this.u.seen.value).multiplyScalar(0.85); }
 };
 
 // ================================================================ hounds
@@ -59,7 +59,7 @@ export class Hound extends dweller(Brass) {
     this._dark(0.45); this.heads = big ? ['', '2'] : ['']; this.ready = true; this.reset();
   }
   /** Asleep it is a heap on the floor like all the others. */
-  reset() { if (!this.ready) return; super.reset(); this.u.stone.value = 0; this.u.char.value = 0; this.flare = this.lids = 0; this.stride = Math.random(); this.crouch = 0; this.gape = 0; this.apart = 3; this.raised = 0; this._pose(1 / 60); this._break(v3(0, 0, 0)); }
+  reset() { if (!this.ready) return; super.reset(); this.twitch = 0; this.u.stone.value = 0; this.u.char.value = 0; this.flare = this.lids = 0; this.stride = Math.random(); this.crouch = 0; this.gape = 0; this.apart = 3; this.raised = 0; this._pose(1 / 60); this._break(v3(0, 0, 0)); }
   get awake() { return !['statue', 'gone', 'dead'].includes(this.state); }
   get aloftNow() { return this.state === 'fall' || (['pounce', 'hop'].includes(this.state) && this.done); }
   _break(v) { const u = this.u, at = this.at('chest', u.heart.value); u.ground.value = 0; u.carry.value.copy(v); const l = Math.hypot(v.x, v.z), far = l * 1.6 + 0.5; u.stop.value = l > 0.1 ? Math.max(0, far * this.world.solids.sight(at, this._v[1].set(at.x + v.x / l * far, at.y, at.z + v.z / l * far)) - 0.3) : 0; }
@@ -159,7 +159,7 @@ export class Wraith extends dweller(Brass) {
     const disc = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); this.mark = new THREE.Mesh(disc, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: 'varying vec2 q; void main(){ q=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 q; uniform float k; void main(){ float l=length(q); if(l>1.) discard; float e=smoothstep(.90,.95,l)*smoothstep(1.,.98,l)+.5*smoothstep(.05,0.,abs(l-k))+.16*l*l; gl_FragColor=vec4(vec3(2.,.85,.20)*e*(.3+.7*k),1.); }' })); this.mark.visible = false; this.mark.renderOrder = 3; this.mark.position.y = 0.05; this.group.add(this.mark); this.ready = true; this.reset();
   }
   get aloftNow() { return this.state === 'fall'; }
-  reset() { if (!this.ready) return; super.reset(); this.u.stone.value = 0; this.grown = this.fed = 0; this.flare = this.lids = 0; this.light = 0; this.arm = [...HOLD.hunch]; this.sunk = 0.42; this.rest = 2 + Math.random() * 3; this.mark.visible = false; this.root.scale.setScalar(this.c.scale); this._pose(1 / 60); }
+  reset() { if (!this.ready) return; super.reset(); this.twitch = 0; this.u.stone.value = 0; this.grown = this.fed = 0; this.flare = this.lids = 0; this.light = 0; this.arm = [...HOLD.hunch]; this.sunk = 0.42; this.rest = 2 + Math.random() * 3; this.mark.visible = false; this.root.scale.setScalar(this.c.scale); this._pose(1 / 60); }
   /** Reach, health and everything else that goes with its size. */
   get big() { return 1 + this.c.grow * this.fed; }
 
@@ -199,7 +199,7 @@ export class Wraith extends dweller(Brass) {
   _launch() { this._stalk(0.4); }
   _drops(fx, at, n) { for (let i = 0; i < n * fx.rich; i++) fx.sparks.add(at.x + rand(0.2), at.y + rand(0.3), at.z + rand(0.2), rand(3), rand(2) + 2, rand(3), 0.5 + Math.random() * 0.5, 0.07, [1.9, 1.1, 0.4], [0.5, 0.18, 0.04], { rise: -8, drag: 0.8 }); }
   update(dt, hero, fx, solids, camera) {
-    super.update(dt, hero, fx, solids, camera); const w = this.light, K = this.big * this.c.scale, tip = this.u.tip.value; if (w > 0.02 && this.state !== 'gone') DARK.shine(v3(tip.x, tip.y + 0.2, tip.z), HUES.fire, w * (1.4 + 1.1 * this.fed) * (0.9 + 0.1 * Math.sin(this.t * 17)));
+    super.update(dt, hero, fx, solids, camera); this.u.seen.value.multiplyScalar(0.6); const w = this.light, K = this.big * this.c.scale, tip = this.u.tip.value; if (w > 0.02 && this.state !== 'gone') DARK.shine(v3(tip.x, tip.y + 0.2, tip.z), HUES.fire, w * (1.4 + 1.1 * this.fed) * (0.9 + 0.1 * Math.sin(this.t * 17)));
     // its flames, from the wicks on its head and shoulders
     const F = this.flames.geometry.attributes, m = this.bones, v = this._v[4]; this.flames.material.uniforms.time.value = this.t % 600; this.flames.visible = this.state !== 'gone' && this.root.visible; CROWN.forEach(([x, y, z], i) => { (i ? m.chest : m.head).localToWorld(v.set(x, i ? y + 0.02 : 0.52, z)); F.position.setXYZ(i, v.x, v.y, v.z); const on = i ? w * clamp(this.fed * 1.6 - (i > 2 ? 1.2 : 0) + (this.c.scale > 1.2 ? 0.6 : 0.15), 0, 1) : w; F.burn.setXYZW(i, ...HUES.fire, on); F.size.setX(i, (i ? 1.0 : 2.3) * K * (0.8 + 0.35 * this.fed + 0.5 * this.flare)); }); for (const k of ['position', 'burn', 'size']) F[k].needsUpdate = true;
   }
@@ -208,7 +208,7 @@ export class Wraith extends dweller(Brass) {
     if (s === 'statue') { to = HOLD.hunch; sunk = 0.42; } else if (s === 'wake') { to = q('Wake') < 0.35 ? HOLD.hunch : q('Wake') < 0.8 ? HOLD.spread : HOLD.ready; sunk = 0.42 * (1 - smoothstep(q('Wake'), 0.2, 0.75)); } else if (s === 'swipe') { to = q('Lash') < 0.42 ? HOLD.back : q('Lash') < 0.72 ? HOLD.lash : HOLD.ready; fast = q('Lash') < 0.42 ? 8 : 24; } else if (s === 'spit') { to = q('Spit') < 0.5 ? HOLD.aim : q('Spit') < 0.8 ? HOLD.hurl : HOLD.ready; fast = q('Spit') < 0.5 ? 7 : 22; } else if (s === 'erupt') { to = this.done ? HOLD.spread : HOLD.hunch; sunk = this.done ? 0 : 0.25; fast = this.done ? 18 : 5; } else if (['hit', 'fall', 'land'].includes(s)) to = HOLD.reel; else if (s === 'dead') { to = HOLD.hunch; sunk = 0.7 * smoothstep(k, 0, 0.7); fast = 4; }
     for (let i = 0; i < A.length; i++) A[i] = damp(A[i], to[i], fast, dt); this.sunk = damp(this.sunk, sunk, 8, dt); const S = this.sunk, live = s === 'statue' ? 0 : 1, sway = Math.sin(t * 1.5) * live, go = clamp(this.speed / 3, -1, 1), shake = 0.03 * (this.twitch + this.rattle) * Math.sin(t * 55);
     B.hips.position.set(0, 0.97 * (1 - S), 0); B.hips.scale.set(1 + S * 0.55, 1 - S, 1 + S * 0.55); const g = B.hips.scale; B.chest.scale.set(1 / g.x, 1 / g.y, 1 / g.z); B.hips.rotation.set(0.08 * go, 0, 0.04 * sway + shake); B.chest.rotation.set(A[6] + 0.16 * go - this.nod * 0.6, A[7] + this.lag * 0.4 + 0.07 * sway, 0.05 * Math.sin(t * 1.1) * live + this.tilt * 0.5 - shake); B.head.rotation.set(-A[6] * 0.55 - this.nod * 0.4 + (live ? 0 : 0.5), -A[7] * 0.6, 0.10 * Math.sin(t * 0.9) * live); B.armR.rotation.set(A[0] + 0.12 * sway, 0, A[1], 'YXZ'); B.foreR.rotation.set(A[2], 0, 0); B.armL.rotation.set(A[3] - 0.12 * sway, 0, A[4], 'YXZ'); B.foreL.rotation.set(A[5], 0, 0);
-    this.root.updateMatrixWorld(true); this.at('chest', this.target.pos); B.head.localToWorld(this.u.tip.value.set(0, 0.46, 0)); this.flare = Math.max(0, this.flare - 1.4 * dt); this.light = damp(this.light, s === 'statue' ? 0.35 * this.twitch : s === 'wake' ? smoothstep(q('Wake'), 0.15, 0.5) : s === 'dead' ? 0 : 1, s === 'dead' ? 6 : 3, dt); this.u.lume.value = this.light * (0.8 + 0.25 * this.fed + 0.8 * this.flare); this.glow.emissiveIntensity = this.light * (1 + this.flare) * (1 + this.u.flash.value); this.u.fire.value = 0;
+    this.root.updateMatrixWorld(true); this.at('chest', this.target.pos); B.head.localToWorld(this.u.tip.value.set(0, 0.46, 0)); this.flare = Math.max(0, this.flare - 1.4 * dt); this.light = damp(this.light, s === 'statue' ? 0.35 * this.twitch : s === 'wake' ? smoothstep(q('Wake'), 0.15, 0.5) : s === 'dead' ? 0 : 1, s === 'dead' ? 6 : 3, dt); this.u.lume.value = this.light * (0.55 + 0.12 * this.fed + 0.4 * this.flare); this.glow.emissiveIntensity = this.light * (1 + this.flare) * (1 + this.u.flash.value); this.u.fire.value = 0;
   }
 }
 // an enemy for a level's list of spots: where it lies or stands, which way it looks, who wakes with it, and whether it is one of the big ones
