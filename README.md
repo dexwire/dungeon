@@ -83,7 +83,14 @@ All are built by code when the game starts; there are no model files for them. E
 3. The yard, about 95 m long and indoors: a vaulted lane, then a graveyard court under a great vault of stone and leaded glass, up to the front of the cathedral. Once its twelve guardians are beaten a stained glass ghost comes out of the rose window; beat him and the doors open.
 4. The cathedral, about 110 m long: a nave with side aisles, a crossing open to the sky with two transepts, then the choir and apse, where the boss waits.
 
-Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
+After the cathedral comes the Bell Tower, four rooms one above the other. The way out of each is a hatch in the roof that opens once its enemies are beaten: fly up through it. The owl comes out of the floor of the next.
+
+1. The Rope Room: bell ropes that sway out of the owl's way, two galleries with steps up to them, and two lifts that balance each other.
+2. The Clockwork: great wheels that turn and carry whoever stands on them, a pendulum (12) and the tower's clock from behind.
+3. The Swinging Bells: three bells that knock an owl out of the air (12) if he is in their way.
+4. The Belfry: open to the sky, where the Great Bell hangs. The game ends here, with the sunrise.
+
+Add `?level=ropes`, `?level=clock`, `?level=bells` or `?level=belfry` to start there. Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start there, or `?level=ghost` to go straight to the stained glass ghost.
 
 | File | Does |
 |---|---|
@@ -91,7 +98,9 @@ Add `?level=crypt`, `?level=yard` or `?level=cathedral` to the address to start 
 | `src/crypt.js` | The second level: layout (`CRYPT`), tombs, the den, its lighting and collision |
 | `src/yard.js` | The third level: layout (`YARD`), its roof, graves, trees, the cathedral's front, its lighting and collision |
 | `src/cathedral.js` | The fourth level: layout (`PLAN`), lighting and collision |
-| `src/runs.js` | Further levels after the cathedral, four to a run, each built only when the owl gets there. With none listed the game ends in the cathedral |
+| `src/runs.js` | The levels after the cathedral, four to a run, each run built only when the owl gets there. The game ends after the last of them |
+| `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes, sounds and the ending |
+| `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
 | `src/masonry.js` | Walls, arches, columns and vaults they are put together from |
 | `src/glow.js`, `src/glass.js` | Stone shader, flames, light beams, banners, stained glass |
@@ -131,6 +140,17 @@ The ten chandelier spiders of the first level hang from the vault until the owl 
 They are built by code in `src/spider.js` (numbers in `SMALL` and `LARGE`) and have no animation clips: each leg places its own foot. At most two spit at the same time, and tables and columns stop the fire. When one dies its candles go out, and the hall grows darker.
 
 Between attacks they circle, change direction, spring away from shots or after a strike, and now and then stop to roar. Turns, starts and blows also rock the back, head and tail on loose springs, on top of the clips (`_springs` and `_follow` in `src/gargoyle.js`). Numbers and moves are in `src/guards.js`; the spots are in `spawns` in `src/world.js`.
+
+The Bell Tower has its own. They wake by distance in all directions, so flying higher wakes the next group.
+
+| Enemy | Health | What it does |
+| --- | --- | --- |
+| Small bronze bat | 5 | Hangs on a cord as a small bell, unfolds, circles and dives (8) |
+| Large bronze bat | 15 | Dives (13), and rings: a cone of sound that takes an owl out of the air (6) |
+| Clockwork saint | 9 | Every clock in the tower strikes every 8 seconds, and all waking saints strike with it: a hammer blow up close (14), a crack along the floor from further off (10), or its halo thrown at an owl in the air (11). Halfway through the hour it swings at whoever is next to it (8) |
+| Large clockwork saint | 20 | The same with more reach: 20, 14, 15 and 12 |
+
+They are `src/bats.js` and `src/saints.js`, built from parts and shattered by `src/brass.js`, which the chandelier spiders share.
 
 ## The lions' roar
 
@@ -178,6 +198,21 @@ He sits on a plinth below the apse windows as a statue, and wakes when the small
 Glass knights join him while the fight lasts. The first steps out of an apse window after 8 seconds, then one every 14, coming faster each time, up to three at once. Beating one keeps the next away for at least 8 seconds, so you can leave them and let them add up, or clear them and have him to yourself for a while. When he falls they break too. The timing is in `RESERVE` in `src/reserve.js`.
 
 Enough damage in a row makes him flinch, or knocks him out of the sky. Below half health he is quicker, swipes up to three times running and spits three balls of fire at once. At zero health he goes up in smoke, and a new statue takes the plinth after about 15 seconds or more. The owl heals slowly when left alone; at zero health the fight starts over. The gargoyle's numbers are in `FOE` in `src/gargoyle.js`, and the owl's health is in `TUNE`.
+
+## The Great Bell
+
+The boss of the Bell Tower, a giant who hides under its own bell. It hangs in the belfry until the saints and bats there are beaten, then the cable snaps. While the bell is down on the floor only 15% of a blow gets through, so strike when it stands up. If the owl falls it waits in the middle, whole again. 95 health; below half it is quicker, and tolls five times instead of three.
+
+| Its move | Answer |
+|---|---|
+| Shuts itself in and tolls. Each stroke sends out a wall of sound (14) | Fly over it: a jump is not high enough |
+| Swings its arms (16) | Dash, or stay further off |
+| Spins like a top after the owl (18) | Fly up, or dash aside. Afterwards it is dizzy and takes half as much damage again |
+| Leaps up and comes down over the owl, in the air too (24) | Leave the glowing ring, then fly over the wave |
+| Rings an owl out of the air (9) | Dash as the rings arrive |
+| Calls bronze bats, at two thirds and at one third of its health | They fall with it |
+
+It is `src/greatbell.js`, with its numbers in `GREATBELL`.
 
 ## Sound
 

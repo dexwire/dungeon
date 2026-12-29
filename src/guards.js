@@ -101,10 +101,11 @@ export class Guards {
   /** The spiders of a level need no model files, so they can hang there from the first frame. Give them to the constructor as `made`. */
   static hang(world, spots) { return spots.filter((s) => s.kind === 'spider').map((s) => new Spider(world, s.at, s.mid, s.lamp)); }
 
-  /** spots: [{ kind, mid, team, at: [x, z] }]. A team wakes together. face: the point their plinths are turned to. */
+  /** spots: [{ kind, mid, team, at: [x, z] }], or with make(world, spot) for a kind that is not known here. A team wakes together. face: the point their plinths are turned to. */
   constructor(world, models, spots, face, made = []) {
     this.quiet = 99; this.world = world; this.sealed = false;
-    this.list = spots.map(({ kind, mid, team, at }, i) => {
+    this.list = spots.map(({ kind, mid, team, at, make }, i) => {
+      if (make) { const g = make(world, spots[i]); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; return g; }
       if (kind === 'glass') return this._glass(at, team, i);
       if (kind === 'spider') { const g = made.shift(); g.team = team; g.may = () => FIERCE.has(g.state) || this.busy < ATTACKERS; g.maySpit = () => this.list.filter((m) => m.state === 'spit').length < SPITTERS; return g; }
       const L = kind === 'lion', src = models[kind], scene = clone(src.scene);

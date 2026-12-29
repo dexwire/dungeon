@@ -276,7 +276,7 @@ const hud = { foe: $('#foe'), pips: $('#foe em'), left: $('#left'), ails: $('#ai
 function updateHud(hero) {
   deck.update(hero); deck.el.hidden = false;
   hud.hurt.style.opacity = hero.down ? 0.8 : Math.max(0, 0.7 - hero.hurtT * 1.6, hero.sting);
-  hud.ails.hidden = !hero.ails.any; for (const s of hud.ails.querySelectorAll('span')) { const a = hero.ails.on[s.dataset.ail]; s.hidden = !a; if (a) { const stays = a.left === Infinity; s.classList.toggle('stays', stays); s.style.setProperty('--left', stays ? 1 : a.left / AILS[s.dataset.ail].time); } } hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : scenes.veil;
+  hud.ails.hidden = !hero.ails.any; for (const s of hud.ails.querySelectorAll('span')) { const a = hero.ails.on[s.dataset.ail]; s.hidden = !a; if (a) { const stays = a.left === Infinity; s.classList.toggle('stays', stays); s.style.setProperty('--left', stays ? 1 : a.left / AILS[s.dataset.ail].time); } } hud.fade.style.opacity = hero.down ? THREE.MathUtils.smoothstep(hero.down.t, 1.8, 2.8) : Math.max(scenes.veil, world.doors?.dark?.(hero.position) ?? 0);
   const half = halves[world.level], H = HALF[world.level], duel = !!half && (half.target.awake || (half.state === 'dead' && half.st < 2.4)) && !half.entering, big = duel ? half.target : foe?.target, name = duel ? H.name : 'Gargoyle';
   const barred = duel || (!!foe && (foe.awake || foe.state === 'dead'));      // while the bar fades away it keeps the name it had
   if (barred && name !== hud.name) { hud.name = name; hud.foe.classList.toggle('glass', duel && !!H.glass); hud.foe.querySelector('span').textContent = name; }
@@ -299,7 +299,7 @@ function advance(hero) {
   const clear = !crew.left && crew.quiet > 1.2, next = after(l); if (half && clear && !hero.down && hero.position.z > HALF[l].from) half.rise();
   if (!d) { if (half.beaten && !hero.down) scenes.leave(); return; }      // the end of a run
   if (!d.want && (half ? half.beaten : half === null && clear)) { d.swing(); crews[next]?.show(true); if (world.run !== world.first && halves[next]) halves[next].group.visible = true; if (foe && next === 'hall') foe.group.visible = true; if (halves.crypt && next === 'crypt') halves.crypt.group.visible = true; input.rumble(0.7, 0.3, 900); }
-  if (d.want && (d.through?.(hero.position) ?? hero.position.z > d.at.z + (l === 'yard' ? 7.2 : 5.4))) { enterLevel(next); cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
+  if (d.want && (d.through?.(hero.position) ?? hero.position.z > d.at.z + (l === 'yard' ? 7.2 : 5.4))) { enterLevel(next); if (d.emerge) { d.emerge(hero); Object.assign(cam, { yaw: 0, pitch: 0.16, init: false }); } cam.shake = Math.max(cam.shake, 1); input.rumble(1, 0.6, 350); }
 }
 
 let moving = null, roster = null;                                          // the run the owl is on the way to; and the game's own list of targets, as the tutorial puts another in place for a while
@@ -356,6 +356,7 @@ function placeTitle() {
   if (!on) camera.clearViewOffset(); else { const w = innerWidth, h = innerHeight; camera.setViewOffset(w, h, w > h ? -0.17 * w : 0, w > h ? 0 : 0.16 * h, w, h); }
 }
 
+const ring = (name, at, how) => audio.play(name, at, how);                 // for the rooms that make sounds of their own
 /** One frame: the menus, the tutorial or the game. */
 function step(hero, dt) {
   if (moving) return; const device = input.device; input.airborne = !hero.grounded; input.update(dt);
@@ -420,6 +421,7 @@ function play(hero, dt, held = false, device = input.device) {
   hero.fired = null;
   hero.energy(bolts, fx, ctl, dt);
   const boss = world.level === 'hall' && !lesson ? foe : null, half = lesson ? null : halves[world.level]; if (!title && !lesson) advance(hero);
+  if (!lesson && !title) world.levels[world.level].live?.(dt, prey, fx, ring);
   if (lesson) learn(hero, dt); else guards?.update(dt, prey, fx, world.solids, camera, boss); if (!guards && !lesson) for (const s of hung) s.update(dt, prey, fx, world.solids, camera);
   if (!title) half?.update(dt, prey, fx, world.solids, camera); if (half?.roared || half?.landed) { half.roared = half.landed = false; input.rumble(0.9, 0.5, 400); }
   if (boss) { foe.update(dt, prey, fx, world.solids, camera); if (foe.roared) { foe.roared = false; input.rumble(0.8, 0.5, 700); } reserve?.update(dt, prey, foe, fx, world.solids, scenes.on); }

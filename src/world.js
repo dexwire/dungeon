@@ -152,7 +152,7 @@ export class World {
   get doors() { return this.exits[this.level]; }
   /** Only what can be seen from here is drawn: this level, and whatever lies beyond a pair of doors that is not fully shut. */
   _show() {
-    const names = Object.keys(this.levels), ajar = (l) => !!this.exits[l] && (this.exits[l].ajar || this.exits[l].want > 0);
+    const names = Object.keys(this.levels), ajar = (l) => !!this.exits[l] && !this.exits[l].apart && (this.exits[l].ajar || this.exits[l].want > 0);
     names.forEach((l, i) => { const at = names.indexOf(this.level); this.levels[l].group.visible = i === at || (i === at + 1 && ajar(this.level)) || (i === at - 1 && ajar(l)); });
     for (const [l, d] of Object.entries(this.exits)) d.show(this.levels[l].group.visible || this.levels[names[names.indexOf(l) + 1]].group.visible);
   }
