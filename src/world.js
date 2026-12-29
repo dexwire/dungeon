@@ -125,8 +125,8 @@ export class World {
     this.centre = { value: new THREE.Vector3() }; this.px = { value: 1 };
     this.embers = new THREE.Points(eg, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { time: this.uniforms.time, centre: this.centre, px: this.px },
-      vertexShader: `attribute float s; uniform float time,px; uniform vec3 centre; varying vec3 c; varying float a; void main(){ vec3 p=position; p.y=mod(p.y+time*(.12+.35*s),7.); p.x+=sin(time*.5+s*40.)*.5+time*.12; p.z+=cos(time*.4+s*70.)*.5;
-        p.xz=mod(p.xz-centre.xz+13.,26.)-13.+centre.xz; vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(9.,px*(5.+16.*s*s)/-m.z); a=(.35+.65*sin(time*3.*s+s*90.))*smoothstep(7.,5.,p.y)*smoothstep(.4,1.4,-m.z); c=s>.45?vec3(1.6,.62,.20):vec3(.35,.75,1.5); }`,
+      vertexShader: `attribute float s; uniform float time,px; uniform vec3 centre; varying vec3 c; varying float a; void main(){ vec3 p=position; float low=max(0.,centre.y-3.); p.y=mod(p.y+time*(.12+.35*s)-low,7.); p.x+=sin(time*.5+s*40.)*.5+time*.12; p.z+=cos(time*.4+s*70.)*.5;
+        p.xz=mod(p.xz-centre.xz+13.,26.)-13.+centre.xz; p.y+=low; vec4 m=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*m; gl_PointSize=min(9.,px*(5.+16.*s*s)/-m.z); a=(.35+.65*sin(time*3.*s+s*90.))*smoothstep(7.,5.,p.y-low)*smoothstep(.4,1.4,-m.z); c=s>.45?vec3(1.6,.62,.20):vec3(.35,.75,1.5); }`,
       fragmentShader: 'varying vec3 c; varying float a; void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(c*max(0.,a)*pow(max(0.,1.-r),1.6),1.); }',
     })); this.embers.frustumCulled = false; scene.add(this.embers);
 

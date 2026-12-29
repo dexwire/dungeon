@@ -45,17 +45,6 @@ export class Lion extends Gargoyle {
 
   update(dt, hero, fx, solids, camera) { this.hoarse -= dt; super.update(dt, hero, fx, solids, camera); if (this.cries.length) this._carry(dt, hero, fx, solids); }
 
-  /** A roar on its way through the hall. It takes an owl in its path off the wing: dash through it, get out of the cone, or put a pillar in between. */
-  _carry(dt, hero, fx, solids) {
-    const c = this.c.roar, v = this._v[4];
-    for (const s of this.cries) {
-      const was = s.r; s.r += c.speed * dt; v.copy(hero.position); v.y += 1.1; v.sub(s.p); const d = v.length(); if (s.hit || d > s.r + 0.4 || d < was - 0.5 || v.dot(s.dir) < d * Math.cos(c.half)) continue;
-      if (solids.sight(s.p, v.add(s.p)) < 0.97) { s.hit = true; continue; }
-      if (this._strike(hero, fx, c.damage, () => true, s.p)) { s.hit = true; hero.plummet(); }
-    }
-    this.cries = this.cries.filter((s) => s.r < c.far);
-  }
-
   _act(dt, o) {
     const { hero, fx, h, p, flat, off, alive } = o, c = this.c, s = this.state, D = this.dur;
     if (s === 'stalk') {

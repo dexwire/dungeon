@@ -1,0 +1,80 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Gargoyle } from './gargoyle.js';
+
+/** Enemies of metal and crystal that are built by code, have no animation clips, and fly to pieces when they fall: the chandelier spiders, and everyone in the bell tower. */
+const GLINT = [[1.5, 1.2, 0.9], [0.5, 0.35, 0.2]], rand = (a = 1) => (Math.random() * 2 - 1) * a;
+
+// ---------------------------------------------------------------- putting a body together
+// ways to say how a part breaks: into wedges round its axis, or every so many metres along it
+export const wedge = (n, tall = 9) => (x, y, z) => `${Math.floor((Math.atan2(z, x) / 6.2832 + 1) * n)} ${Math.round(y / tall)}`, along = (l) => (x) => Math.floor(x / l), level = (l) => (x, y) => Math.floor(y / l);
+export const lathe = (pts, seg = 14) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
+
+/** Gathers the parts of a body, each fixed to one of the bones in `names`, into one piece of metal and one that glows. */
+export function forge(names) {
+  const metal = [], glass = [];
+  // cut: a name for the piece that the point [x, y, z] of a part belongs to; without one it stays whole
+  const put = (list, geo, colour, bone, cut = () => 0) => {
+    const g = geo.index ? geo.toNonIndexed() : geo; if (list === glass) g.computeVertexNormals(); const p = g.attributes.position, at = names.indexOf(bone), n = p.count, out = new THREE.BufferGeometry(), fill = (k, w, type, f) => { const a = new type(n * w); for (let i = 0; i < n; i++) a.set(f(i), i * w); out.setAttribute(k, new THREE.BufferAttribute(a, w)); }, bits = new Map(), of = [];
+    for (let i = 0; i < n; i += 3) { const c = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3), key = cut(...c); let b = bits.get(key); if (!b) bits.set(key, b = { sum: [0, 0, 0], n: 0, seed: [Math.random(), Math.random(), Math.random()] }); c.forEach((x, k) => { b.sum[k] += x; }); b.n++; of.push(b); }
+    out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [at, 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
+    fill('mid', 3, Float32Array, (i) => { const b = of[Math.floor(i / 3)]; return b.sum.map((x) => x / b.n); }); fill('seed', 3, Float32Array, (i) => of[Math.floor(i / 3)].seed); list.push(out);
+  };
+  return { put, metal, glass, merged: () => ({ names, metal: mergeGeometries(metal), glass: mergeGeometries(glass) }) };
+}
+
+/** Hangs a forged body on its bones. */
+export function clad(scene, bones, model) {
+  const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: model.metalness ?? 0.9, roughness: model.roughness ?? 0.34, side: THREE.DoubleSide }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide });
+  for (const [g, m] of [[model.metal, metal], [model.glass, glass]]) { const s = new THREE.SkinnedMesh(g, m); s.bind(skeleton, new THREE.Matrix4()); scene.add(s); }
+}
+
+/** The shape Gargoyle expects from a loaded model. tree: { name: [parent, x, y, z] }, parents first, with the same names in the same order as the model. */
+export function rig(model, tree) {
+  const scene = new THREE.Group(), bones = {}; for (const [n, [up, x, y, z]] of Object.entries(tree)) { const b = bones[n] = new THREE.Bone(); b.name = n; b.position.set(x, y, z); (bones[up] ?? scene).add(b); }
+  clad(scene, model.names.map((n) => bones[n]), model); return { scene, animations: [] };
+}
+
+/** Lets a material fly apart. broke: seconds since then. ground: the height of the floor they fall to. heart: the middle of the burst. carry: how the spider was moving, which its pieces go on with. stop: how far they get before a wall. */
+export function brittle(m, u) {
+  const base = m.onBeforeCompile, key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${key} brittle`;
+  m.onBeforeCompile = (s) => {
+    base(s); Object.assign(s.uniforms, { broke: u.broke, heart: u.heart, carry: u.carry, stop: u.stop, ground: u.ground });
+    s.vertexShader = `attribute vec3 mid, seed; uniform float broke, stop, ground; uniform vec3 heart, carry; vec3 spin(vec3 p, vec3 k, float a){ return p*cos(a)+cross(k,p)*sin(a)+k*dot(k,p)*(1.-cos(a)); }\n${s.vertexShader}`.replace('#include <skinning_vertex>', `#include <skinning_vertex>
+      if(broke>0.){
+        vec3 m=(modelMatrix*(bindMatrixInverse*(boneMatX*(bindMatrix*vec4(mid,1.))))).xyz, o=(modelMatrix*vec4(transformed,1.)).xyz-m, k=normalize(seed-.5+vec3(.01));
+        vec3 v=normalize(m-heart+k*.35)*(1.+3.2*seed.x)+vec3(k.x*1.4,1.2+2.6*seed.y+carry.y,k.z*1.4);
+        // down to the floor, one short bounce, and then it slides to rest
+        m.y-=ground; float y0=max(0.,m.y-.05), hit=sqrt(v.y*v.y+22.*y0), land=(v.y+hit)/11., up=min(3.,hit*.34), rest=land+up/5.5, t=min(broke,rest), b=clamp(broke-land,0.,up/5.5), f=min(broke,land);
+        float y=min(m.y,.05)+y0+v.y*f-5.5*f*f+up*b-5.5*b*b, slide=(1.-exp(-5.*max(0.,broke-rest)))/5.;
+        float go=(t+slide)*(.75+.45*seed.z), far=length(carry.xz)*go; m.xz+=v.xz*(t+slide*.5)*.8; if(far>0.) m.xz+=carry.xz*go*min(1.,stop*(.7+.3*seed.x)/far); m.y=y;
+        float turn=(t+slide*.6)*(5.+9.*seed.z); o=spin(o,k,turn)*(1.-smoothstep(4.2+seed.x,5.4+seed.x,broke)); vec3 w=m+o; w.y=max(w.y,.02)+ground;
+        transformed=(inverse(modelMatrix)*vec4(w,1.)).xyz; vNormal=normalize((viewMatrix*vec4(spin(inverseTransformDirection(vNormal,viewMatrix),k,turn),0.)).xyz);
+      }`);
+  };
+}
+
+/** A body of brass: see forge. Its parts have to include `chest` and `mouth_socket`. */
+export class Brass extends Gargoyle {
+  constructor(gltf, c, world) {
+    super(gltf, null, c, world); this.clock = { Walk: 0, Fly: 0 }; this.w = {};
+    this.glow.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float face = clamp(dot(normalize(vViewPosition), normal), 0., 1.); outgoingLight = (outgoingLight - totalEmissiveRadiance) * .3 + (totalEmissiveRadiance * vColor.rgb) * (.18 + .82 * pow(face, 2.2)) + vec3(.40, .20, .10) * pow(1. - face, 3.) * totalEmissiveRadiance;\n#include <opaque_fragment>').replace('#include <emissivemap_fragment>', ''); }; this.glow.customProgramCacheKey = () => 'lustre';
+    const v = () => new THREE.Vector3(); Object.assign(this.u, { broke: { value: 0 }, heart: { value: v() }, carry: { value: v() }, stop: { value: 0 }, ground: { value: 0 } }); for (const m of this.meshes) brittle(m.material, this.u);
+  }
+
+  reset() { super.reset(); this.broken = false; if (this.u.broke) this.u.broke.value = 0; }
+
+  /** Flies to pieces, which go on the way it was moving as far as there is room. They lie there for a while after it is gone. */
+  _shatter(fx) {
+    const u = this.u, v = this.vel, at = this.at('chest', u.heart.value), l = Math.hypot(v.x, v.z), far = l * 1.6 + 1, s = this.c.scale; this.broken = true; u.broke.value = 1e-3; u.ground.value = this.world.solids.ground(at.x, at.z, at.y); u.carry.value.copy(v);
+    u.stop.value = l > 0.1 ? Math.max(0, far * this.world.solids.sight(at, this._v[1].set(at.x + v.x / l * far, at.y, at.z + v.z / l * far)) - 0.3) : 0; fx.kick = Math.max(fx.kick, 0.3 * s);
+    for (let i = 0; i < 46 * s * fx.rich; i++) { const a = Math.random() * 6.283, q = (1.5 + Math.random() * 4) * s, [hot, cool] = i % 3 ? [this.K.hot, this.K.cool] : GLINT; fx.sparks.add(at.x + rand(0.4) * s, at.y + rand(0.4) * s, at.z + rand(0.4) * s, Math.cos(a) * q + v.x, rand(3) + 2 + v.y * 0.5, Math.sin(a) * q + v.z, 0.4 + Math.random() * 0.7, 0.05, hot, cool, { drag: 1.2, rise: -8 }); }
+  }
+
+  _cull(camera, dist) { super._cull(camera, dist); if (this.broken) for (const m of this.meshes) { m.visible = true; m.castShadow = false; } }      // the pieces are spread wide, and their shadow would still be the whole body's
+
+  update(dt, hero, fx, solids, camera) {
+    super.update(dt, hero, fx, solids, camera); if (!this.broken) return;
+    this.u.broke.value = Math.max(1e-3, this.st); this.glow.emissiveIntensity = 0.3 + 0.7 * Math.exp(-1.5 * this.st); if (this.st > 6.5) { this.broken = false; this.root.visible = false; }
+  }
+}

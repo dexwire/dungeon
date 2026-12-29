@@ -55,6 +55,7 @@ class Sparks {
 export class Effects {
   /** rich: how many of the sparks of a big burst are drawn, 0..1. */
   constructor(scene, bolts, rich = 1) {
+    this.ground = () => 0;                                              // the height of the floor at x, z below y; the game puts its own in
     this.rich = rich; this.scene = scene; this.bolts = bolts; this.sparks = new Sparks(scene); this.puffs = new Puffs(scene, this.sparks.px); this.cries = new Cries(scene); this.shots = []; this.blasts = []; this.kick = 0;
     this.lights = Array.from({ length: 3 }, () => { const l = new THREE.PointLight(0xffffff, 0, 16, 1.6); scene.add(l); return l; });
     // ball cores: a small pool shared by missiles and charge-ups
@@ -108,12 +109,12 @@ export class Effects {
   omen(hand, spot, k, power = 0) {
     const tick = Math.floor(this.t * 20), sky = this._a.set(hand.x + rand(0.2), hand.y + 16, hand.z);
     this.bolts.bolt(sky, hand, { color: BLUE, width: 0.008 + 0.012 * k + 0.02 * power, jag: 0.06, depth: 6, seed: tick, power: 0.4 + k, forks: 3, taper: 0.8 });
-    for (let i = 0; i < 5; i++) { const a = i * 1.257 + tick * 0.7, b = a + 0.9, r = 2.2 - 1.2 * k + 1.6 * power; this.bolts.bolt(new THREE.Vector3(spot.x + Math.cos(a) * r, 0.05, spot.z + Math.sin(a) * r), new THREE.Vector3(spot.x + Math.cos(b) * r, 0.05, spot.z + Math.sin(b) * r), { color: BLUE, width: 0.007 + 0.008 * power, jag: 0.12, depth: 4, seed: tick + i, power: k, forks: 0, taper: 1 }); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 + tick * 0.7, b = a + 0.9, r = 2.2 - 1.2 * k + 1.6 * power; this.bolts.bolt(new THREE.Vector3(spot.x + Math.cos(a) * r, spot.y + 0.05, spot.z + Math.sin(a) * r), new THREE.Vector3(spot.x + Math.cos(b) * r, spot.y + 0.05, spot.z + Math.sin(b) * r), { color: BLUE, width: 0.007 + 0.008 * power, jag: 0.12, depth: 4, seed: tick + i, power: k, forks: 0, taper: 1 }); }
   }
 
   smite(spot, kind = 'bolt', radius = 4.2, power = 0) {
     const damage = KINDS[kind].damage + Math.round(4 * power), seen = new Set();
-    this.strikes.push({ kind, power, p: spot.clone(), t: 0, life: 0.62 + 0.3 * power, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(0.25), radius, true, damage, kind === 'both', { seen });
+    this.strikes.push({ kind, power, p: spot.clone(), t: 0, life: 0.62 + 0.3 * power, seed: Math.random() * 900 }); this.explode(kind, spot.clone().setY(this.ground(spot.x, spot.z, spot.y) + 0.25), radius, true, damage, kind === 'both', { seen });
     // the bolt passes through anything in the air above the spot on its way down
     for (const t of this.targets) if (t.dead <= 0 && Math.hypot(t.pos.x - spot.x, t.pos.z - spot.z) < 3 && t.pos.distanceTo(spot) > radius + 0.4 + t.size) { this.explode(kind, t.pos, 1.3, false, 0); const met = seen.has(t); seen.add(t); if (!met) { this._hurt(t, damage, kind, { stun: true }); if (kind === 'bolt') this.ails.chain([t], damage, seen); } }
   }
@@ -132,7 +133,7 @@ export class Effects {
     const l = at.clone().addScaledVector(right, -0.9), r = at.clone().addScaledVector(right, 0.9), radius = 4.6 + 1.4 * power;
     this.explode('fire', l, radius, true, 2); this._skirt(l); this.smite(r, 'bolt', radius);
     // a pillar of flame stands beside the bolt
-    for (let i = 0; i < 160; i++) { const h = Math.random(); this.sparks.add(l.x + rand(0.5), 0.1 + h * 3, l.z + rand(0.5), rand(1.2), 3 + 9 * Math.random(), rand(1.2), 0.35 + 0.5 * Math.random(), 0.42 - 0.2 * h, KINDS.fire.hot, KINDS.fire.cool, { drag: 2, rise: 3, grow: 0.8 }); }
+    for (let i = 0; i < 160; i++) { const h = Math.random(); this.sparks.add(l.x + rand(0.5), l.y + h * 3, l.z + rand(0.5), rand(1.2), 3 + 9 * Math.random(), rand(1.2), 0.35 + 0.5 * Math.random(), 0.42 - 0.2 * h, KINDS.fire.hot, KINDS.fire.cool, { drag: 2, rise: 3, grow: 0.8 }); }
   }
 
   /** Gives a small blast the ring of a big one. */
@@ -140,7 +141,7 @@ export class Effects {
 
   /** A skirt of flame rolls out along the ground, to match the lightning beside it. */
   _skirt(l) {
-    for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, v = 2.5 + Math.random() * 6; this.sparks.add(l.x + rand(0.25), 0.12 + Math.random() * 0.25, l.z + rand(0.25), Math.cos(a) * v, 0.4 + Math.random() * 2.2, Math.sin(a) * v, 0.35 + Math.random() * 0.5, 0.26, KINDS.fire.hot, KINDS.fire.cool, { drag: 3, rise: 3, grow: 1.4 }); }
+    for (let i = 0; i < 90; i++) { const a = Math.random() * 6.283, v = 2.5 + Math.random() * 6; this.sparks.add(l.x + rand(0.25), l.y + Math.random() * 0.25, l.z + rand(0.25), Math.cos(a) * v, 0.4 + Math.random() * 2.2, Math.sin(a) * v, 0.35 + Math.random() * 0.5, 0.26, KINDS.fire.hot, KINDS.fire.cool, { drag: 3, rise: 3, grow: 1.4 }); }
   }
 
   _makeZones() {
@@ -164,7 +165,7 @@ export class Effects {
   /** The patch of ground a launch leaves behind. It hurts whatever stands in it twice a second; more power makes it wider, longer and stronger. */
   _zone(l, r, power) {
     const mesh = this.zoneMeshes.find((m) => !m.visible) ?? this.zones.shift().mesh, pure = power === 1, u = mesh.material.uniforms;      // a third launch takes over the oldest patch
-    mesh.visible = true; mesh.position.x = (l.x + r.x) / 2; mesh.position.z = (l.z + r.z) / 2; mesh.rotation.y = Math.atan2(r.z - l.z, l.x - r.x);
+    mesh.visible = true; mesh.position.x = (l.x + r.x) / 2; mesh.position.z = (l.z + r.z) / 2; mesh.position.y = l.y - 0.105; mesh.rotation.y = Math.atan2(r.z - l.z, l.x - r.x);
     u.a.value.fromArray(pure ? KINDS.both.hot : FIRE); u.b.value.fromArray(pure ? PURPLE : BLUE);
     this.zones.push({ mesh, pure, power, p: mesh.position, r: 2.6 + 2 * power, t: 0, life: 1.6 + 1.5 * power, damage: 1 + power, next: 0.5 });
   }
@@ -173,7 +174,7 @@ export class Effects {
     for (const z of this.zones) {
       z.t += dt; const u = z.mesh.material.uniforms, k = Math.min(1, z.t / 0.15, (z.life - z.t) / 0.4), R = z.r * Math.min(1, 0.4 + z.t * 4); z.k = Math.max(0, k);
       z.mesh.scale.set(R, 1, R); u.t.value = this.t; u.r.value = R; u.k.value = z.k * (0.8 + 0.3 * z.power);
-      const cos = Math.cos(z.mesh.rotation.y), sin = Math.sin(z.mesh.rotation.y), spot = (x, y, w, out) => out.set(z.p.x + x * cos + w * sin, y, z.p.z - x * sin + w * cos);      // x runs from the lightning side to the fire side
+      const cos = Math.cos(z.mesh.rotation.y), sin = Math.sin(z.mesh.rotation.y), spot = (x, y, w, out) => out.set(z.p.x + x * cos + w * sin, z.p.y + y - 0.045, z.p.z - x * sin + w * cos);      // x runs from the lightning side to the fire side
       this._fuel = Math.min(12, (this._fuel ?? 0) + dt * 85 * z.r * z.k);
       while (this._fuel > 1) {
         this._fuel--; const a = Math.random() * 6.283, q = Math.sqrt(Math.random()) * R * 0.95, ember = Math.random() < 0.3, x = Math.cos(a) * q, p = spot(x, 0.08, Math.sin(a) * q, this._a), K = KINDS[z.pure ? 'both' : x > 0 ? 'fire' : 'bolt'], flame = z.pure || x > 0;
@@ -185,7 +186,7 @@ export class Effects {
       }
       if (z.t >= z.next && z.t < z.life) {
         z.next += 0.5;
-        for (const t of this.targets) if (t.dead <= 0 && t.pos.y < 2.6 && Math.hypot(t.pos.x - z.p.x, t.pos.z - z.p.z) < z.r + t.size * 0.5) this._hurt(t, z.damage, z.pure ? 'both' : 'fire', { force: 0 });
+        for (const t of this.targets) if (t.dead <= 0 && t.pos.y - z.p.y < 2.6 && t.pos.y > z.p.y - 1 && Math.hypot(t.pos.x - z.p.x, t.pos.z - z.p.z) < z.r + t.size * 0.5) this._hurt(t, z.damage, z.pure ? 'both' : 'fire', { force: 0 });
       }
       if (z.t >= z.life) { z.done = true; z.mesh.visible = false; }
     }
@@ -311,11 +312,11 @@ export class Effects {
       b.t += dt; const k = Math.min(1, b.t / b.life), out = 1 - Math.pow(1 - k, 3), K = KINDS[b.kind], thin = Math.min(1, 7 / b.r) ** 1.6;      // the view is often inside the widest ones, so they are fainter
       if (b.ball) { this._dress(b.ball, b.kind, Math.max(0.05, b.r * out), Math.pow(1 - k, 1.2) * (b.big ? thin : 0.9), 1, b.side); b.ball.position.copy(b.p); }
       if (b.core) { this._dress(b.core, b.kind, Math.max(0.02, b.r * 0.34 * Math.sin(Math.min(1, k * 1.6) * Math.PI)), Math.max(0, 1 - k * 1.6) * 0.75 * thin, 0, b.side); b.core.position.copy(b.p); }
-      if (b.ring) { b.ring.visible = true; b.ring.position.set(b.p.x, 0.03, b.p.z); b.ring.scale.setScalar(Math.max(0.1, b.r * 1.15 * out)); b.ring.material.uniforms.k.value = k; const u = b.ring.material.uniforms; u.c.value.fromArray(b.side ? FIRE : K.color).multiplyScalar(thin); u.c2.value.fromArray(b.side ? BLUE : K.color).multiplyScalar(thin); b.side ? u.side.value.copy(b.side) : u.side.value.set(0, 0, 0); }
+      if (b.ring) { b.ring.visible = true; b.ring.position.set(b.p.x, (b.floor ??= this.ground(b.p.x, b.p.z, b.p.y)) + 0.03, b.p.z); b.ring.scale.setScalar(Math.max(0.1, b.r * 1.15 * out)); b.ring.material.uniforms.k.value = k; const u = b.ring.material.uniforms; u.c.value.fromArray(b.side ? FIRE : K.color).multiplyScalar(thin); u.c2.value.fromArray(b.side ? BLUE : K.color).multiplyScalar(thin); b.side ? u.side.value.copy(b.side) : u.side.value.set(0, 0, 0); }
       if (b.kind !== 'fire' && k < 0.75) {
         const m = b.big ? (b.pure ? 9 : b.kind === 'both' ? 16 : 13) : 6;
         for (let i = 0; i < m; i++) {
-          const a = i / m * 6.283 + Math.floor(tick / 2) * 1.7, e = this._a.set(Math.cos(a), b.big ? (i % 3 ? -b.p.y / (b.r * out + 0.01) : 0.7) : Math.sin(i * 5), Math.sin(a)), C = b.side ? this._half(K, e, b.side).color : b.kind === 'both' && !b.pure && i % 4 === 0 ? FIRE : K.color; e.multiplyScalar(b.r * out).add(b.p); e.y = Math.max(0.03, e.y);
+          const a = i / m * 6.283 + Math.floor(tick / 2) * 1.7, e = this._a.set(Math.cos(a), b.big ? (i % 3 ? -b.p.y / (b.r * out + 0.01) : 0.7) : Math.sin(i * 5), Math.sin(a)), C = b.side ? this._half(K, e, b.side).color : b.kind === 'both' && !b.pure && i % 4 === 0 ? FIRE : K.color; e.multiplyScalar(b.r * out).add(b.p); e.y = Math.max((b.floor ?? 0) + 0.03, e.y);
           this.bolts.bolt(b.p, e, { color: C, width: b.big ? 0.014 : 0.006, jag: 0.17, depth: 5, seed: tick + i * 19, power: (1 - k) * 1.7, forks: b.big ? 2 : 0 });
         }
       }
@@ -335,7 +336,7 @@ export class Effects {
     this._burnZones(dt, tick); this.ails.update(dt);
     for (const s of this.strikes) {
       s.t += dt; const k = s.t / s.life, f = Math.pow(1 - Math.min(1, k), 1.3), re = Math.floor(s.t * 14);
-      for (let i = 0; i < 5; i++) this.bolts.bolt(new THREE.Vector3(s.p.x + Math.sin(i * 2.1 + s.seed) * 3, 30, s.p.z + Math.cos(i * 1.7 + s.seed) * 3), new THREE.Vector3(s.p.x + (i ? rand(0.7) : 0), 0.03, s.p.z + (i ? rand(0.7) : 0)), { color: KINDS[s.kind].color, width: (i ? 0.030 : 0.085) * (1 + 0.8 * s.power), jag: i ? 0.05 : 0.025, depth: 6, seed: s.seed + i * 37 + re, power: 1.8 * f, forks: i ? 2 : 5, taper: 0.9 });
+      for (let i = 0; i < 5; i++) this.bolts.bolt(new THREE.Vector3(s.p.x + Math.sin(i * 2.1 + s.seed) * 3, 30, s.p.z + Math.cos(i * 1.7 + s.seed) * 3), new THREE.Vector3(s.p.x + (i ? rand(0.7) : 0), this.ground(s.p.x, s.p.z, s.p.y) + 0.03, s.p.z + (i ? rand(0.7) : 0)), { color: KINDS[s.kind].color, width: (i ? 0.030 : 0.085) * (1 + 0.8 * s.power), jag: i ? 0.05 : 0.025, depth: 6, seed: s.seed + i * 37 + re, power: 1.8 * f, forks: i ? 2 : 5, taper: 0.9 });
       if (k >= 1) s.done = true;
     }
     this.strikes = this.strikes.filter((s) => !s.done);
