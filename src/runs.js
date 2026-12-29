@@ -1,4 +1,5 @@
 import { LIBRARY } from './library/index.js';
+import { CLOISTER } from './cloister/index.js';
 import { TOWER_RUN } from './belltower.js';
 
 /**
@@ -16,7 +17,7 @@ import { TOWER_RUN } from './belltower.js';
  * build(world, kit): makes the rooms. kit: { scene, shared, flags, cut }, as Crypt takes them. Returns { solids, levels, exits, starts, mids, ceiling, spawns }, by level where it matters, like those of World.
  *   A level may have live(dt, hero, fx, play), called each frame the owl is on it, for things in the room that move, hurt or make a sound: play(name, position, how) as in audio.js.
  *   An exit may be apart, when the next level cannot be seen through it, with through(position), dark(position), how dark the screen is on the way, and emerge(hero), which puts him in place on the other side.
- * people(world): async, makes who lives there: { crews: { key: Guards }, halves: { key: boss } }. A boss answers to what the ghost and the stone lion do.
+ * people(world, hero): async, makes who lives there: { crews: { key: Guards }, halves: { key: boss } }. A boss answers to what the ghost and the stone lion do.
  * ending: optional, for the last run: { stand: [x, z] where the owl waits, shots, stay: the words on the menu for staying there }. Without one the sun comes up over the cathedral.
  */
-export const RUNS = [LIBRARY, TOWER_RUN];
+export const RUNS = [LIBRARY, CLOISTER, TOWER_RUN];

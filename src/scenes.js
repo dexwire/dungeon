@@ -73,7 +73,7 @@ const FADE = 1.3;                                                         // sec
 const HALVES = { yard: { name: 'The Stained Glass Ghost', title: [3.9, 2.8] }, crypt: { name: 'The Stone Lion', title: [2.5, 2.5] } };
 for (const r of RUNS) { Object.assign(LEVELS, r.scenes); for (const [k, b] of Object.entries(r.bosses)) HALVES[k] = { name: b.scene ?? b.name, title: b.title }; }
 
-const COUNT = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const COUNT = ['One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty'];
 
 export class Scenes {
   /** el: the element that holds the bars, the title and the skip button. calm: the player asked for less motion. */

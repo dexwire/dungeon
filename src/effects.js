@@ -14,6 +14,7 @@ export const KINDS = {
   ink: { color: [0.24, 0.18, 1.15], light: 0x4a3cff, hot: [0.30, 0.22, 1.15], cool: [0.02, 0.01, 0.16], radius: 4, damage: 0 },
   page: { color: [1.35, 1.05, 0.58], light: 0xffdf9a, hot: [1.30, 1.00, 0.55], cool: [0.30, 0.15, 0.05], radius: 4, damage: 0 },
   gilt: { color: [2.0, 1.15, 0.22], light: 0xffb83c, hot: [2.0, 1.10, 0.22], cool: [0.70, 0.22, 0.02], radius: 4, damage: 0 },
+  water: { color: [0.22, 0.75, 1.10], light: 0x7fd8ff, hot: [0.40, 0.80, 1.00], cool: [0.03, 0.16, 0.26], radius: 4, damage: 0 },      // in the cloister
 };
 const NOISE = `float h(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
   float n(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
