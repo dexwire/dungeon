@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Gargoyle } from './gargoyle.js';
+import { finish, finishOf, weather } from './finish.js';
 
 /** Enemies of metal and crystal that are built by code, have no animation clips, and fly to pieces when they fall: the chandelier spiders, and everyone in the bell tower. */
 const GLINT = [[1.5, 1.2, 0.9], [0.5, 0.35, 0.2]], rand = (a = 1) => (Math.random() * 2 - 1) * a;
@@ -10,14 +11,15 @@ const GLINT = [[1.5, 1.2, 0.9], [0.5, 0.35, 0.2]], rand = (a = 1) => (Math.rando
 export const wedge = (n, tall = 9) => (x, y, z) => `${Math.floor((Math.atan2(z, x) / 6.2832 + 1) * n)} ${Math.round(y / tall)}`, along = (l) => (x) => Math.floor(x / l), level = (l) => (x, y) => Math.floor(y / l);
 export const lathe = (pts, seg = 14) => new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(...p)), seg);
 
-/** Gathers the parts of a body, each fixed to one of the bones in `names`, into one piece of metal and one that glows. */
-export function forge(names) {
+/** Gathers the parts of a body, each fixed to one of the bones in `names`, into one piece of metal and one that glows. A colour made with `as` says what a part is made of; `plain` is for those that do not. */
+export function forge(names, plain = 'plain') {
   const metal = [], glass = [];
   // cut: a name for the piece that the point [x, y, z] of a part belongs to; without one it stays whole
   const put = (list, geo, colour, bone, cut = () => 0) => {
     const g = geo.index ? geo.toNonIndexed() : geo; if (list === glass) g.computeVertexNormals(); const p = g.attributes.position, at = names.indexOf(bone), n = p.count, out = new THREE.BufferGeometry(), fill = (k, w, type, f) => { const a = new type(n * w); for (let i = 0; i < n; i++) a.set(f(i), i * w); out.setAttribute(k, new THREE.BufferAttribute(a, w)); }, bits = new Map(), of = [];
     for (let i = 0; i < n; i += 3) { const c = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3), key = cut(...c); let b = bits.get(key); if (!b) bits.set(key, b = { sum: [0, 0, 0], n: 0, seed: [Math.random(), Math.random(), Math.random()] }); c.forEach((x, k) => { b.sum[k] += x; }); b.n++; of.push(b); }
     out.setAttribute('position', p); out.setAttribute('normal', g.attributes.normal); fill('color', 3, Float32Array, () => colour); fill('skinIndex', 4, Uint16Array, () => [at, 0, 0, 0]); fill('skinWeight', 4, Float32Array, () => [1, 0, 0, 0]);
+    if (list === metal) { const f = finishOf(colour, plain); fill('fin', 4, Float32Array, () => [f.layer, f.tiles, f.metal, f.rough]); fill('wear', 3, Float32Array, () => [1, 0, f.bump]); }
     fill('mid', 3, Float32Array, (i) => { const b = of[Math.floor(i / 3)]; return b.sum.map((x) => x / b.n); }); fill('seed', 3, Float32Array, (i) => of[Math.floor(i / 3)].seed); list.push(out);
   };
   return { put, metal, glass, merged: () => ({ names, metal: metal.length ? mergeGeometries(metal) : null, glass: mergeGeometries(glass) }) };
@@ -25,13 +27,22 @@ export function forge(names) {
 
 /** Hangs a forged body on its bones. */
 export function clad(scene, bones, model) {
-  const skeleton = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: model.metalness ?? 0.9, roughness: model.roughness ?? 0.34, side: THREE.DoubleSide, ...(model.map && { map: model.map, alphaTest: 0.5 }) }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide });
+  const skeleton = new THREE.Skeleton(bones, bones.map((_, i) => { const m = new THREE.Matrix4(), p = model.placed?.[i]; return p ? m.makeTranslation(-p[0], -p[1], -p[2]) : m; })), metal = new THREE.MeshStandardMaterial({ name: 'Brass', vertexColors: true, metalness: model.metalness ?? 0.9, roughness: model.roughness ?? 0.34, side: THREE.DoubleSide, ...(model.map && { map: model.map, alphaTest: 0.5 }) }), glass = new THREE.MeshStandardMaterial({ name: 'CrystalGlow', vertexColors: true, metalness: 0, roughness: 0.12, emissive: 0xffffff, emissiveIntensity: 1, side: THREE.DoubleSide });
   for (const [g, m] of [[model.metal, metal], [model.glass, glass]]) { const s = new THREE.SkinnedMesh(g, m); s.bind(skeleton, new THREE.Matrix4()); scene.add(s); }
 }
 
+/** Moves the parts of a body from their own bones to where they stand when it is at rest, once for each model, and lets the weather at them. */
+function place(model, tree) {
+  const at = {}; for (const [n, [up, x, y, z]] of Object.entries(tree)) { const o = at[up] ?? [0, 0, 0]; at[n] = [o[0] + x, o[1] + y, o[2] + z]; } const spots = model.placed = model.names.map((n) => at[n]);
+  for (const g of [model.metal, model.glass]) if (g && !g.userData.placed) { const si = g.attributes.skinIndex, p = g.attributes.position, m = g.attributes.mid; g.userData.placed = true; for (let i = 0; i < p.count; i++) { const [x, y, z] = spots[si.getX(i)]; p.setXYZ(i, p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z); m.setXYZ(i, m.getX(i) + x, m.getY(i) + y, m.getZ(i) + z); } }
+  if (model.sculpt) model.metal = model.metal ? join(model.metal, model.sculpt) : model.sculpt; if (model.metal.attributes.fin) { weather(model.metal); model.metal.userData.finished = true; }
+}
+/** Forged parts and a sculpted body in one. */
+const join = (a, b) => { if (!a.index) a.setIndex([...Array(a.attributes.position.count).keys()]); return mergeGeometries([a, b]); };
+
 /** The shape Gargoyle expects from a loaded model. tree: { name: [parent, x, y, z] }, parents first, with the same names in the same order as the model. */
 export function rig(model, tree) {
-  const scene = new THREE.Group(), bones = {}; for (const [n, [up, x, y, z]] of Object.entries(tree)) { const b = bones[n] = new THREE.Bone(); b.name = n; b.position.set(x, y, z); (bones[up] ?? scene).add(b); }
+  if (!model.placed) place(model, tree); const scene = new THREE.Group(), bones = {}; for (const [n, [up, x, y, z]] of Object.entries(tree)) { const b = bones[n] = new THREE.Bone(); b.name = n; b.position.set(x, y, z); (bones[up] ?? scene).add(b); }
   clad(scene, model.names.map((n) => bones[n]), model); return { scene, animations: [] };
 }
 
@@ -59,7 +70,7 @@ export class Brass extends Gargoyle {
   constructor(gltf, c, world) {
     super(gltf, null, c, world); this.clock = { Walk: 0, Fly: 0 }; this.w = {};
     this.glow.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'float face = clamp(dot(normalize(vViewPosition), normal), 0., 1.); outgoingLight = (outgoingLight - totalEmissiveRadiance) * .3 + (totalEmissiveRadiance * vColor.rgb) * (.18 + .82 * pow(face, 2.2)) + vec3(.40, .20, .10) * pow(1. - face, 3.) * totalEmissiveRadiance;\n#include <opaque_fragment>').replace('#include <emissivemap_fragment>', ''); }; this.glow.customProgramCacheKey = () => 'lustre';
-    const v = () => new THREE.Vector3(); Object.assign(this.u, { broke: { value: 0 }, heart: { value: v() }, carry: { value: v() }, stop: { value: 0 }, ground: { value: 0 } }); for (const m of this.meshes) brittle(m.material, this.u);
+    const v = () => new THREE.Vector3(); Object.assign(this.u, { broke: { value: 0 }, heart: { value: v() }, carry: { value: v() }, stop: { value: 0 }, ground: { value: 0 } }); for (const m of this.meshes) { brittle(m.material, this.u); if (m.geometry.userData.finished) finish(m.material); }
   }
 
   reset() { super.reset(); this.broken = false; if (this.u.broke) this.u.broke.value = 0; }
