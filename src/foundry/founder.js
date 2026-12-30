@@ -10,19 +10,21 @@ import { FURNACE } from './rooms.js';
  * The Bellfounder: the giant who cast every bell and statue in the game, with a bell for a helm, a hammer in one hand and a ladle in the other.
  * Six plates of bronze hang on him, shown as marks under his bar, and while he has any only a third of a blow gets through. Every few blows break one off, lightning much sooner than fire.
  * Once the last is gone he reels, and fights on bare for a while. Then he walks to the furnace and casts himself new ones, one after another: hit him hard enough there and the bronze bursts before it has set. If he finishes, they are red hot for a while, and burn whoever comes near.
+ * Every time the hammer lands on the floor it rings like a bell, and the ring knocks an owl out of the air. When the owl keeps to the air he rings it for that alone, louder and all the way across the hall.
  * He swings the hammer, brings it down so that a wave runs over the floor, throws what is in his ladle, charges, and beats on the floor to have the ladles overhead emptied on the owl.
  */
 export const FOUNDER = {
   boss: true, hp: 100, pace: 0.9, scale: 1, size: 1.5, wakeRange: 99, ledge: BANK, near: 4.2, body: 1.9, tall: 4.6, poise: 11, dust: 2, end: 2.2, gone: 1e9, fx: 'gilt', ail: 'burn', tint: [1, 1, 1], dead: '0.80, 0.62, 0.40', edge: 0.5, heat: [2.2, 0.7, 0.1], gait: {}, dodge: 0, hop: 0,
   turn: 3, walk: 3.0, roam: 13.2, plates: 6, plate: 3.0, shell: 0.35,      // plate: how much breaks one off; shell: the share of a blow that gets through while he has any
   swat: { damage: 17, reach: 5.6, arc: 1.35, from: 5.2 }, chop: { damage: 24, radius: 2.6, ahead: 3.9, wave: 12 }, fling: { damage: 12, count: [3, 5], radius: 1.7 }, lunge: { damage: 20, speed: 11, time: 1.5, reach: 2.6 }, rain: { damage: 13, count: [5, 8], radius: 1.9 },
+  toll: { damage: 8, far: 30, near: 14, speed: 15, high: 1.1, again: 0.7 },      // the ring of the hammer. far: how far the great one carries, near: the others; high: how far off the floor an owl has to be for it to take him
   recast: { each: 0.8, stop: 9 }, bare: 13, fresh: 9, daze: 2.6,          // recast: seconds for each plate, and the damage that spoils it; bare: how long he goes without; fresh: how long new ones stay hot
 };
 const { clamp, lerp, smoothstep } = THREE.MathUtils, TAU = 6.28319, PLATES = ['pChest', 'pBack', 'pArmR', 'pArmL', 'pLegR', 'pLegL'];
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), rand = (a = 1) => (Math.random() * 2 - 1) * a;
 const HIP = 2.28, THIGH = 1.18, SHIN = 1.12, HEARTH = [0, FURNACE.hearth.z - 3.6], MID = FURNACE.z;
 const BRONZE = [0.30, 0.135, 0.040], EMBER = [2.2, 0.60, 0.07], EYES = [2.6, 1.1, 0.22];
-const SIDES = [['L', 1], ['R', -1]], DURATION = { Walk: 1, Wake: 1, Hit: 0.65, Land: 0.6, Taunt: 1.5, Idle: 1, Fly: 1, Perch: 1, Hop: 1, Swat: 1.25, Chop: 1.75, Fling: 1.5, Rain: 1.9, Clang: 2.3 };
+const SIDES = [['L', 1], ['R', -1]], DURATION = { Walk: 1, Wake: 1, Hit: 0.65, Land: 0.6, Taunt: 1.5, Idle: 1, Fly: 1, Perch: 1, Hop: 1, Swat: 1.25, Chop: 1.75, Fling: 1.5, Rain: 1.9, Clang: 2.3, Toll: 2.1 };
 const TREE = { hips: [null, 0, HIP, 0], chest: ['hips', 0, 0.45, 0], head: ['chest', 0, 1.42, 0.22], mouth_socket: ['head', 0, 0.05, 0.55], ...Object.fromEntries(SIDES.flatMap(([S, k]) => [[`arm${S}`, ['chest', k * 1.12, 1.02, 0]], [`fore${S}`, [`arm${S}`, 0, -1.08, 0]], [`hand${S}`, [`fore${S}`, 0, -1.02, 0]], [`leg${S}`, ['hips', k * 0.52, 0, 0]], [`shin${S}`, [`leg${S}`, 0, -THIGH, 0]], [`foot${S}`, [`shin${S}`, 0, -SHIN, 0]]])), pChest: ['chest', 0, 0, 0], pBack: ['chest', 0, 0, 0], pArmR: ['armR', 0, 0, 0], pArmL: ['armL', 0, 0, 0], pLegR: ['legR', 0, 0, 0], pLegL: ['legL', 0, 0, 0] };
 
 function build() {
@@ -49,10 +51,13 @@ export class Founder extends Brass {
       const g = new THREE.Group(), a = new THREE.Mesh(wall, mat('float y=q.y, a=atan(q.x,q.z), j=.5+.5*sin(a*46.+t*9.)*sin(a*17.-t*6.), top=.45+.55*j; if(y>top) discard; float e=exp(-y*3.2)*1.5+smoothstep(top-.14,top,y)*.9; gl_FragColor=vec4(mix(vec3(2.,.62,.08),vec3(1.2,.12,.01),y)*e*k*smoothstep(.6,4.,far),1.);', THREE.DoubleSide)), b = new THREE.Mesh(disc, mat('float l=length(q.xz), d=(1.-l)*r; if(d<0.) discard; float a=atan(q.x,q.z); float e=smoothstep(0.,.1,d)*exp(-d*1.6)+.3*exp(-d*.7)*pow(.5+.5*sin(a*23.+sin(d*3.)*2.),4.); gl_FragColor=vec4(vec3(1.9,.45,.05)*e*k,1.);', THREE.FrontSide));
       b.position.y = 0.05; g.add(a, b); for (const m of [a, b]) { m.frustumCulled = false; m.renderOrder = 3; } g.visible = false; this.group.add(g); return { g, a, b };
     });
+    const skin = new THREE.SphereGeometry(1, 72, 20, 0, TAU, 0, Math.PI / 2); this.tones = Array.from({ length: 4 }, () => {      // the sound of the hammer, a dome that grows until it is gone
+      const m = new THREE.Mesh(skin, mat('float a=atan(q.x,q.z), y=q.y; float e=.10+.9*pow(.5+.5*sin(y*34.-t*16.),6.)*(1.-.55*y)+1.6*exp(-y*16.); e*=.8+.2*sin(a*9.+t*3.); gl_FragColor=vec4(vec3(1.5,.86,.30)*e*k*.55*smoothstep(1.,5.,far),1.);', THREE.DoubleSide)); m.frustumCulled = false; m.renderOrder = 3; m.visible = false; this.group.add(m); return m;
+    });
     this.mark = new THREE.Mesh(disc, mat('float l=length(q.xz); if(l>1.) discard; float a=atan(q.x,q.z); float e=smoothstep(.88,.94,l)*smoothstep(1.,.97,l)+.5*smoothstep(.05,.0,abs(l-(1.-k)))+.18*l*l; gl_FragColor=vec4(vec3(2.,.55,.07)*e*(.4+.6*k),1.);', THREE.FrontSide)); this.mark.visible = false; this.mark.frustumCulled = false; this.mark.renderOrder = 3; this.group.add(this.mark);
     // what is left of a plate that comes off
     const scrap = new THREE.CylinderGeometry(0.62, 0.52, 0.8, 12, 2, true, -0.7, 1.4).translate(0, 0, -0.5), brass = new THREE.MeshStandardMaterial({ color: new THREE.Color(...BRONZE), metalness: 0.85, roughness: 0.4, side: THREE.DoubleSide }); this.scraps = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(scrap, brass); m.castShadow = true; m.visible = false; this.group.add(m); return { m, v: v3(0, 0, 0), w: v3(0, 0, 0), t: 0 }; });
-    this.pours = new Pours(this.group, 8); this.blobs = []; this.waves = []; this.risen = this.intro = false; this.made = true; this.may = () => true; this.seal(true); this.reset(); this._hide();
+    this.pours = new Pours(this.group, 8); this.blobs = []; this.waves = []; this.peals = []; this.risen = this.intro = false; this.made = true; this.may = () => true; this.seal(true); this.reset(); this._hide();
   }
   _plinth() {}
   _hide() { this.position.set(HEARTH[0], BANK, HEARTH[1]); this.heading = this.lastYaw = 0; this.plates = 0; this.on.fill(0); this.arm = [...HOLD.furnace]; this._pose(1 / 60); }
@@ -70,7 +75,7 @@ export class Founder extends Brass {
   /** After the owl falls he waits in the middle, whole again. */
   retry() { if (!this.risen || this.beaten || this.state === 'dead') return; this._still(); this.reset(); this.position.set(this.c.home[0], BANK, this.c.home[1]); this.heading = this.lastYaw = Math.PI; this._go('ready', 'Idle'); }
   clear() { this._still(); this.risen = true; this.target.dead = 1e9; this.target.awake = false; this.root.visible = false; this._go('gone', null); }
-  _still() { this.intro = false; this.waves.length = this.blobs.length = 0; for (const m of this.rings) m.g.visible = false; this.mark.visible = false; this.pours.clear(); for (const s of this.scraps) s.m.visible = false; }
+  _still() { this.intro = false; this.waves.length = this.blobs.length = this.peals.length = 0; for (const m of this.tones) m.visible = false; for (const m of this.rings) m.g.visible = false; this.mark.visible = false; this.pours.clear(); for (const s of this.scraps) s.m.visible = false; }
 
   /** Where the camera should be during his entrance: how much it counts (0..1), where it stands and what it looks at. */
   shot(hero, out) {
@@ -83,7 +88,7 @@ export class Founder extends Brass {
     if (this.intro || !this.risen || !d || this.target.dead > 0) return; const bolt = kind === 'bolt' || kind === 'both', s = this.state; let pass = 1;
     if (s === 'recast') { this.quench += d * (bolt ? 1.5 : kind === 'burn' ? 0.4 : 1); if (this.quench >= this.c.recast.stop) this._burst(); }
     else if (this.plates > 0) { pass = this.c.shell; if (kind !== 'burn') { this.crack += d * (bolt ? 1.6 : 0.9) * (this.fresh > 0 && bolt ? 1.5 : 1); if (bolt) this.u.chill.value = 0.45; while (this.crack >= this.c.plate && this.plates > 0) { this.crack -= this.c.plate; this._lose(); } } }
-    if (['chop', 'lunge', 'rain', 'retreat', 'recast', 'daze'].includes(this.state) || this.guard > 0 || this.plates > 0) this.hurtSum = 0; super.hurt(d * pass * (this.state === 'daze' ? 1.3 : 1), kind); if (this.state === 'hit') this.guard = 6; this.shake = Math.max(this.shake, 0.3);
+    if (['chop', 'lunge', 'rain', 'toll', 'retreat', 'recast', 'daze'].includes(this.state) || this.guard > 0 || this.plates > 0) this.hurtSum = 0; super.hurt(d * pass * (this.state === 'daze' ? 1.3 : 1), kind); if (this.state === 'hit') this.guard = 6; this.shake = Math.max(this.shake, 0.3);
   }
   stun(s) { if (this.intro || this.target.dead > 0) return false; if (this.state === 'recast') { this._burst(); return true; } const r = super.stun(s); if (r) this.mark.visible = false; return r; }
   /** One plate comes off. */
@@ -98,16 +103,16 @@ export class Founder extends Brass {
   // ---------------------------------------------------------------- behaviour
   update(dt, hero, fx, solids, camera) {
     this.fx_ = fx; this.guard -= dt; if (this.intro) this.shown += dt; if (!this.intro && this.fresh > 0) this.fresh -= dt; if (this.plates === 0 && !['retreat', 'recast'].includes(this.state)) this.bare -= dt;
-    super.update(dt, hero, fx, solids, camera); this._waves(dt, hero, fx); this._throwing(dt, fx); this.pours.update(dt, hero, fx, (n, at, how) => this.hall.play?.(n, at, how), (d, at) => this._strike(hero, fx, d, () => true, at));
+    super.update(dt, hero, fx, solids, camera); this._waves(dt, hero, fx); this._peals(dt, hero, fx); this._throwing(dt, fx); this.pours.update(dt, hero, fx, (n, at, how) => this.hall.play?.(n, at, how), (d, at) => this._strike(hero, fx, d, () => true, at));
     for (const s of this.scraps) if (s.m.visible) { s.t += dt; const p = s.m.position; if (p.y > BANK + 0.12 || s.v.y > 0) { s.v.y -= 14 * dt; p.addScaledVector(s.v, dt); s.m.rotation.x += s.w.x * dt; s.m.rotation.y += s.w.y * dt; if (p.y < BANK + 0.12 && s.v.y < 0) { p.y = BANK + 0.12; if (s.v.y < -3) { s.v.multiplyScalar(0.35); s.v.y = Math.abs(s.v.y); s.w.multiplyScalar(0.4); } } } s.m.scale.setScalar(1 - smoothstep(s.t, 5, 6)); if (s.t > 6) s.m.visible = false; }
     const h = hero.position, p = this.position; if (this.fresh > 0 && this.plates > 0 && this.awake && !this.intro && (this.burnt -= dt) < 0 && Math.hypot(h.x - p.x, h.z - p.z) < 2.5 && h.y < 5) { if (this._strike(hero, fx, 5, () => true)) this.burnt = 1.2; }      // too hot to stand next to
     if (this.fresh > 0 && this.awake && Math.random() < dt * 24) { const q = this._v[0].copy(this.target.pos); q.x += rand(1); q.z += rand(0.8); q.y += rand(1); drops(fx, q, 2, 0.1, 0.4, 0.08); }
   }
 
   _pick(flat, high) {
-    const r = Math.random(), was = this.plan, all = high > 3 ? [['fling', 0.5], ['rain', 0.35], ['chop', 0.15]] : flat < this.c.swat.from ? [['swat', 0.44], ['chop', 0.34], ['rain', 0.10], ['fling', 0.12]] : [['fling', 0.30], ['lunge', 0.30], ['rain', 0.20], ['chop', 0.20]], can = all.filter(([n]) => n !== was); let sum = can.reduce((a, [, w]) => a + w, 0) * r; for (const [n, w] of can) if ((sum -= w) <= 0) return (this.plan = n); return (this.plan = can[0][0]);
+    const r = Math.random(), was = this.plan, all = high > 3 ? [['toll', 0.42], ['fling', 0.30], ['rain', 0.20], ['chop', 0.08]] : flat < this.c.swat.from ? [['swat', 0.44], ['chop', 0.34], ['rain', 0.10], ['fling', 0.12]] : [['fling', 0.30], ['lunge', 0.30], ['rain', 0.20], ['chop', 0.20]], can = all.filter(([n]) => n !== was); let sum = can.reduce((a, [, w]) => a + w, 0) * r; for (const [n, w] of can) if ((sum -= w) <= 0) return (this.plan = n); return (this.plan = can[0][0]);
   }
-  _begin(n) { const D = { swat: 'Swat', chop: 'Chop', fling: 'Fling', rain: 'Rain' }; if (n === 'swat') this.combo = (this.fierce ? 1 : 0) + (Math.random() < 0.4 ? 1 : 0); this.bit = false; this._go(n, D[n] ?? 'Idle'); }
+  _begin(n) { const D = { swat: 'Swat', chop: 'Chop', fling: 'Fling', rain: 'Rain', toll: 'Toll' }; if (n === 'swat') this.combo = (this.fierce ? 1 : 0) + (Math.random() < 0.4 ? 1 : 0); this.bit = false; this._go(n, D[n] ?? 'Idle'); }
 
   _act(dt, o) {
     const { hero, fx, h, p, flat, off, alive } = o, c = this.c, s = this.state, st = this.st, F = this.fierce ? 1 : 0, D = DURATION;
@@ -127,7 +132,7 @@ export class Founder extends Brass {
     }
     if (s === 'chop') {
       const k = st / D.Chop, at = this._v[0].set(p.x + Math.sin(this.heading) * c.chop.ahead, BANK, p.z + Math.cos(this.heading) * c.chop.ahead); if (!this.done) { this.mark.visible = true; this.mark.position.copy(at).y += 0.04; this.mark.scale.setScalar(c.chop.radius); this.mark.material.uniforms.k.value = clamp(k / 0.5, 0, 1); }
-      if (!this.done && k > 0.5) { this.done = true; this.mark.visible = false; const q = at.clone(); this._thud(fx, q); if (this._strike(hero, fx, c.chop.damage, () => Math.hypot(h.x - q.x, h.z - q.z) < c.chop.radius && h.y < 2.4, q)) hero.knock.multiplyScalar(1.4); this._wave(q, F ? 20 : c.chop.wave, 13); if (F) this.again = 0.32; }
+      if (!this.done && k > 0.5) { this.done = true; this.mark.visible = false; const q = at.clone(); this._thud(fx, q); this._ring(q, c.toll.near); if (this._strike(hero, fx, c.chop.damage, () => Math.hypot(h.x - q.x, h.z - q.z) < c.chop.radius && h.y < 2.4, q)) hero.knock.multiplyScalar(1.4); this._wave(q, F ? 20 : c.chop.wave, 13); if (F) this.again = 0.32; }
       if (this.again > 0 && (this.again -= dt) <= 0) this._wave(at, 20, 13); if (k >= 1) this._stalk(1 + 0.4 * Math.random()); return [k < 0.4 ? 2.6 : 0, k < 0.4 ? clamp(flat - c.chop.ahead, -1, 2.5) : 0];      // the hammer stays stuck for a moment: the time to strike
     }
     if (s === 'fling') {
@@ -135,8 +140,13 @@ export class Founder extends Brass {
       if (k >= 1) this._stalk(0.9 + 0.5 * Math.random()); return [k < 0.5 ? 4 : 0, 0];
     }
     if (s === 'rain') {                                                 // two blows on the floor, and up above the ladles tip
-      const k = st / D.Rain, n = c.rain.count[F]; for (const [i, t] of [[0, 0.30], [1, 0.62]]) if ((this.beat ?? 0) === i && k > t) { this.beat = i + 1; this._thud(fx, v3(p.x + Math.sin(this.heading) * 3.6, BANK, p.z + Math.cos(this.heading) * 3.6), 0.7); if (i) for (let j = 0; j < n; j++) { const a = j * 2.4 + Math.random(), r = j ? 1.6 + 1.5 * j : 0, x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r, d = Math.hypot(x, z - MID); if (d < FURNACE.dais + 5) this.pours.call(x, z, { r: c.rain.radius, warn: 1.35 + j * 0.16, time: 0.8, stay: 1.8, damage: c.rain.damage, top: 20, y: d < FURNACE.dais || this.hall.dryAt(x, z) ? BANK : 0.1 }); } }
+      const k = st / D.Rain, n = c.rain.count[F]; for (const [i, t] of [[0, 0.30], [1, 0.62]]) if ((this.beat ?? 0) === i && k > t) { this.beat = i + 1; const q = v3(p.x + Math.sin(this.heading) * 3.6, BANK, p.z + Math.cos(this.heading) * 3.6); this._thud(fx, q, 0.7); if (i) this._ring(q, c.toll.near); if (i) for (let j = 0; j < n; j++) { const a = j * 2.4 + Math.random(), r = j ? 1.6 + 1.5 * j : 0, x = h.x + Math.sin(a) * r, z = h.z + Math.cos(a) * r, d = Math.hypot(x, z - MID); if (d < FURNACE.dais + 5) this.pours.call(x, z, { r: c.rain.radius, warn: 1.35 + j * 0.16, time: 0.8, stay: 1.8, damage: c.rain.damage, top: 20, y: d < FURNACE.dais || this.hall.dryAt(x, z) ? BANK : 0.1 }); } }
       if (k >= 1) { this.beat = 0; this._stalk(0.8); } return [k < 0.3 ? 2 : 0, 0];
+    }
+    if (s === 'toll') {                                                 // one great blow, for an owl that will not come down
+      const at = this._v[0].set(p.x + Math.sin(this.heading) * 3.6, BANK, p.z + Math.cos(this.heading) * 3.6); if (!this.done) { fx.charge('gilt', this.bones.handR.localToWorld(this._v[1].set(0, -0.18, 2.05)).clone(), clamp(st / 0.95, 0, 1), 0.7); this.flare = Math.max(this.flare, 0.5 * st); }
+      if (!this.done && st > 0.95) { this.done = true; this._thud(fx, at.clone()); this._ring(at, c.toll.far, c.toll.damage); if (F) this.again = c.toll.again; } if (this.again > 0 && (this.again -= dt) <= 0) this._ring(at, c.toll.far, c.toll.damage);
+      if (st > D.Toll) this._stalk(0.4); return [st < 0.8 ? 3 : 0, 0];
     }
     if (s === 'lunge') {
       const wind = 0.85, t = st - wind; if (t < 0) { if (Math.random() < 0.3) this._dust(fx, 4); return [5, -0.6]; } this._dust(fx, 2); const rim = Math.hypot(p.x + Math.sin(this.heading) * 0.8, p.z + Math.cos(this.heading) * 0.8 - MID) > c.roam; if (!this.bit && flat < c.lunge.reach && h.y < 4) { this.bit = this._strike(hero, fx, c.lunge.damage, () => true, p, this.fresh > 0 ? 'burn' : null) || !!hero.dash; if (this.bit) hero.knock.multiplyScalar(1.9); }
@@ -163,6 +173,15 @@ export class Founder extends Brass {
   _thud(fx, at, k = 1) { fx.kick = Math.max(fx.kick, 1.2 * k); this.landed = true; this.shake = Math.max(this.shake, 0.5 * k); fx.explode('gilt', at.clone().setY(BANK + 0.2), 1.1 * k, true, 0); this._dust(fx, 34, at); for (let i = 0; i < 60 * k * fx.rich; i++) { const a = Math.random() * TAU, v = 3 + Math.random() * 7; fx.sparks.add(at.x, BANK + 0.2, at.z, Math.cos(a) * v, 1 + Math.random() * 5, Math.sin(a) * v, 0.4 + Math.random() * 0.6, 0.075, HOT, COOL, { rise: -9, drag: 0.8 }); } }
   _throwing(dt, fx) { for (const b of this.blobs) { b.t += dt; const k = b.t / b.time, p = v3(0, 0, 0).lerpVectors(b.a, b.b, k); p.y += 4 * 2.6 * k * (1 - k); if (k < 1) { fx.frameBalls.push(['gilt', p, 0.34, 1]); fx.sparks.add(p.x, p.y, p.z, rand(0.5), 0, rand(0.5), 0.5, 0.16, HOT, COOL, { rise: -4 }); } else b.done = true; } this.blobs = this.blobs.filter((b) => !b.done); }
 
+  /** The hammer rings. Whoever is in the air when the sound comes by drops out of it: on the floor, in a dash or on the way up in a launch he is safe. */
+  _ring(at, far, damage = 0) { this.hall.play?.('toll', at.clone(), { gain: damage ? 1.8 : 1.1, rate: damage ? 0.85 : 1.25, wet: 1, gap: 0 }); const m = this.tones.find((q) => !this.peals.some((w) => w.m === q)); if (m) this.peals.push({ m, x: at.x, z: at.z, r: 0.5, far, damage, hit: false }); }
+  _peals(dt, hero, fx) {
+    if (!this.peals.length) return; const h = hero.position, c = this.c.toll; for (const w of this.peals) {
+      const was = w.r; w.r += c.speed * dt; const d = Math.hypot(h.x - w.x, h.y + 1 - BANK, h.z - w.z), u = w.m.material.uniforms; w.m.visible = w.r < w.far; w.m.position.set(w.x, BANK, w.z); w.m.scale.setScalar(w.r); u.r.value = w.r; u.t.value = this.t; u.k.value = (w.damage ? 1 : 0.6) * (1 - smoothstep(w.r, w.far * 0.6, w.far));
+      if (!w.hit && !hero.down && d > was - 0.5 && d < w.r + 0.3 && w.r < w.far) { if (hero.dash) w.hit = true; else if (!hero.grounded && h.y > BANK + c.high) { if (w.damage) this._strike(hero, fx, w.damage, () => true, this._v[4].set(w.x, 0, w.z)); w.hit = true; if (hero.plummet()) fx.kick = Math.max(fx.kick, 0.7); } }
+    } if (this.peals.some((w) => w.r >= w.far)) this.peals = this.peals.filter((w) => w.r < w.far || (w.m.visible = false));
+  }
+
   _wave(at, far, damage) { const m = this.rings.find((q) => !this.waves.some((w) => w.m === q)); if (m) this.waves.push({ m, x: at.x, z: at.z, r: 1.4, far, damage, hit: !damage }); }
   _waves(dt, hero, fx) {
     const h = hero.position; for (const w of this.waves) {
@@ -182,7 +201,7 @@ export class Founder extends Brass {
 
   _pose(dt) {
     if (!this.made || this.state === 'gone') return; const B = this.bones, s = this.state, st = this.st, t = this.t, A = this.arm, D = DURATION; let to = HOLD.idle, fast = 6;
-    if (['statue', 'dress', 'recast'].includes(s)) { to = HOLD.furnace; fast = 4; } else if (s === 'swat') { const k = st / D.Swat; to = k < 0.38 ? HOLD.back : k < 0.72 ? HOLD.swat : HOLD.idle; fast = k < 0.38 ? 7 : k < 0.72 ? 17 : 5; } else if (s === 'chop') { const k = st / D.Chop; to = k < 0.43 ? HOLD.raise : k < 0.86 ? HOLD.strike : HOLD.idle; fast = k < 0.43 ? 6 : k < 0.86 ? 24 : 5; } else if (s === 'clang') { to = st < 0.82 ? HOLD.raise : st < 1.7 ? HOLD.strike : HOLD.idle; fast = st < 0.82 ? 6 : st < 1.7 ? 26 : 5; } else if (s === 'rain') { const k = st / D.Rain; to = k < 0.24 || (k > 0.38 && k < 0.56) ? HOLD.raise : k < 0.80 ? HOLD.strike : HOLD.idle; fast = to === HOLD.strike ? 24 : 9; } else if (s === 'fling') { const k = st / D.Fling; to = k < 0.48 ? HOLD.dip : k < 0.78 ? HOLD.throw : HOLD.idle; fast = k < 0.48 ? 6 : 16; } else if (s === 'lunge') { to = HOLD.charge; } else if (s === 'daze' || s === 'dead') { to = HOLD.daze; fast = 4; } else if (s === 'hit') { to = HOLD.reel; fast = 12; } else if (s === 'emerge') { to = HOLD.raise; fast = 5; }
+    if (['statue', 'dress', 'recast'].includes(s)) { to = HOLD.furnace; fast = 4; } else if (s === 'swat') { const k = st / D.Swat; to = k < 0.38 ? HOLD.back : k < 0.72 ? HOLD.swat : HOLD.idle; fast = k < 0.38 ? 7 : k < 0.72 ? 17 : 5; } else if (s === 'chop') { const k = st / D.Chop; to = k < 0.43 ? HOLD.raise : k < 0.86 ? HOLD.strike : HOLD.idle; fast = k < 0.43 ? 6 : k < 0.86 ? 24 : 5; } else if (s === 'clang' || s === 'toll') { to = st < 0.82 ? HOLD.raise : st < 1.7 ? HOLD.strike : HOLD.idle; fast = st < 0.82 ? 6 : st < 1.7 ? 26 : 5; } else if (s === 'rain') { const k = st / D.Rain; to = k < 0.24 || (k > 0.38 && k < 0.56) ? HOLD.raise : k < 0.80 ? HOLD.strike : HOLD.idle; fast = to === HOLD.strike ? 24 : 9; } else if (s === 'fling') { const k = st / D.Fling; to = k < 0.48 ? HOLD.dip : k < 0.78 ? HOLD.throw : HOLD.idle; fast = k < 0.48 ? 6 : 16; } else if (s === 'lunge') { to = HOLD.charge; } else if (s === 'daze' || s === 'dead') { to = HOLD.daze; fast = 4; } else if (s === 'hit') { to = HOLD.reel; fast = 12; } else if (s === 'emerge') { to = HOLD.raise; fast = 5; }
     for (let i = 0; i < A.length; i++) A[i] = damp(A[i], to[i], fast, dt); this.flare = Math.max(0, this.flare - 1.6 * dt); this.shake = Math.max(0, this.shake - 1.6 * dt); const far = Math.min(1, Math.abs(this.speed) / 1.6), run = clamp((Math.abs(this.speed) - 4) / 5, 0, 1); this.stride += this.speed * dt * lerp(1.05, 0.72, run); if (Math.floor(this.stride / Math.PI) !== this.trod) { this.trod = Math.floor(this.stride / Math.PI); this.clock.Walk += 0.5; if (far > 0.3 && this.fx_ && !this.intro) this.fx_.kick = Math.max(this.fx_.kick, 0.12); }
     const tremble = this.shake * 0.04 * Math.sin(t * 70), breath = Math.sin(t * 1.7), bob = 0.09 * Math.abs(Math.sin(this.stride)) * far, woozy = s === 'daze' ? Math.sin(st * 3.6) : 0, hip = HIP - A[12] - bob + 0.03 * breath * (1 - far) - (s === 'dead' ? 0.9 * smoothstep(st, 0.2, 1.4) : 0), sway = Math.sin(this.stride) * far;
     B.hips.position.set(0.10 * sway + 0.12 * woozy, hip, 0); B.hips.rotation.set(0, 0.10 * sway + A[11] * 0.25, 0.03 * sway); B.chest.rotation.set(A[10] + 0.10 * far - this.nod * 0.5 + tremble, A[11] * 0.75 - 0.16 * sway, 0.10 * woozy + this.tilt * 0.25 - 0.03 * sway, 'YXZ'); B.head.rotation.set(-A[10] * 0.65 + 0.02 * breath + 0.1 * woozy, -A[11] * 0.7, 0.12 * woozy - this.tilt * 0.3);

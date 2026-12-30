@@ -399,12 +399,15 @@ She is `src/glasshouse/rose.js`, with her numbers in `ROSE`.
 
 The boss of the foundry, a giant in bronze with a bell for a helm. 100 health, and six plates of armour, shown as marks under his bar. While he wears any, only a third of a blow gets through, but every few blows break a plate off, lightning much sooner than fire. Without the last he reels for 2.6 seconds, then fights on unarmoured for 13. After that he walks to the furnace and casts himself six new plates, one at a time: 9 damage while he does it, or LB + RB, and they burst before they have set. If he finishes, they are red hot for 9 seconds and burn (5) whoever stands next to him, though lightning breaks them faster still. Below half health he is quicker, and there is more of everything. If the owl falls he is back in the middle, whole again.
 
+His hammer rings like a bell whenever it lands on the floor, and the ring knocks an owl within 14 m out of the air, so the wave or the ladles that come with it can reach him.
+
 | Attack | Damage | How to avoid it |
 |---|---|---|
 | Swings the hammer round, then may follow with the next | 17 | Keep 6 m away, or stay behind him |
 | Brings it down on the ring in front of him, and a wave runs out over the floor | 24, wave 13 | Leave the ring and jump the wave. The hammer sticks for a moment |
 | Throws what is in his ladle, three splashes or five | 12 each, burning | Leave the rings |
 | Strikes the floor twice, and the ladles overhead tip, five or eight of them | 13 each, burning | Keep moving, out of the rings |
+| Rings the hammer on the floor when the owl is in the air, twice below half health. A dome of sound crosses the hall | 8, and he falls | Be on the floor when it comes by, or dash through it |
 | Charges with his shoulder | 20 | Step or dash aside. If he runs to the edge of the floor he is dazed |
 
 He is `src/foundry/founder.js`, with his numbers in `FOUNDER`.
