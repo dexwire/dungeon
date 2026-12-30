@@ -153,7 +153,7 @@ function lockOn(hero, dt) {
   }
   cam.mourn = 0; const from = way && fx.focus?.dead > 0 ? fx.nextTarget(camera, way) : null; if (from) { fx.focus = from; cam.manual = true; input.rumble(0.05, 0.3, 60); return from; }
   if (!(fx.focus?.dead <= 0)) { fx.focus = null; cam.manual = false; }
-  if (!cam.manual) fx.focus = fx.autoTarget(hero.position);
+  if (!cam.manual && !(hero.winding && fx.focus)) fx.focus = hero.winding && fx.locked?.dead <= 0 ? fx.locked : fx.autoTarget(hero.position);      // never away from what an attack is being charged for
   const next = way && fx.focus ? fx.nextTarget(camera, way) : null;
   if (next) { fx.focus = next; cam.manual = true; input.rumble(0.05, 0.3, 60); }
   return fx.focus;
@@ -430,7 +430,9 @@ function play(hero, dt, held = false, device = input.device) {
   dir.set(fwd.x * input.move.y - fwd.z * input.move.x, 0, fwd.z * input.move.y + fwd.x * input.move.x);
   if (input.pressed('dash') && hero.startDash(dir)) input.rumble(0.55, 0.3, 200);
   if (input.pressed('swoop')) { if (hero.grounded) hero.startLaunch(); else if (hero.startSwoop()) input.rumble(0.2, 0.5, 220); }
-  const target = fx.pick(camera, hero.position);
+  // while he charges he stays on his target, however he or the camera moves, until the player turns the view to another
+  const looked = Math.hypot(input.look.x, input.look.y); cam.sway = !hero.winding ? 0 : looked > 0.002 ? (cam.sway ?? 0) + looked : 0;
+  const target = fx.pick(camera, hero.position, hero.winding && cam.sway < 0.1);
   fx.hideReticle = cam.blend > 0.4 || scenes.on;
   if (target) aimPoint.copy(target.pos);
   else { camera.getWorldDirection(aimPoint); aimPoint.multiplyScalar(20).add(camera.position); if (aimPoint.y < 0.5) aimPoint.y = 0.5; }

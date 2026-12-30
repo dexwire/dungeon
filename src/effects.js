@@ -230,9 +230,10 @@ export class Effects {
     return best;
   }
 
-  /** Best target near the middle of the view and in range. */
-  pick(camera, from) {
+  /** Best target near the middle of the view and in range. hold: stay on the last one for as long as it stands. */
+  pick(camera, from, hold = false) {
     if (this.focus?.dead <= 0) return (this.locked = this.focus);
+    if (hold && this.locked?.dead <= 0 && this.targets.includes(this.locked)) return this.locked;
     const f = camera.getWorldDirection(this._a); let best = null, score = -Infinity;
     for (const t of this.targets) {
       if (t.dead > 0) continue;

@@ -32,6 +32,7 @@ A third-person action RPG, starting with its hero: a storm-charged owl.
 | Volume | D-pad left / right | - and =, M to mute |
 
 Xbox names are shown; the on-screen help switches to PlayStation or Nintendo labels. Touch controls appear on phones.
+While an attack is being charged the target stays the same, however the owl moves, until it falls or the right stick (or mouse) turns the view to another.
 The circle on the target takes on the look of the attack in hand: flame, lightning, half of each, or a purple void (`src/reticle.js`). The camera hangs on a loose leash, so the owl can move about on screen before it follows (`LEASH` in `src/main.js`). Locked on, it turns with the enemy and keeps it in view (`LOCK`), and with a wall behind the owl it looks over his head (`SQUEEZE`). Movement and combat numbers are in `TUNE` in `src/hero.js`, and damage and radius are in `KINDS` in `src/effects.js`.
 
 ## Menus and tutorial
