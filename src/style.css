@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #hints.pad kbd { border-radius: 14px; }
 .life i { display: block; height: 10px; border-radius: 5px; background: #0c1218cc; border: 1px solid #ffffff3a; overflow: hidden; }
 .life b { display: block; height: 100%; transform-origin: left; transition: transform .25s; }
-/* the ability arch with the two bars under it; on touch the bars go top left and the buttons show the waits */
+/* the ability arch with the three bars under it; on touch the bars go top left and the buttons show the waits */
 #deck { --w: min(420px, 88vw, 66vh); position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); width: var(--w); translate: -50%; display: flex; flex-direction: column; align-items: center; gap: 5px; pointer-events: none; }
 #deck[hidden], #ails[hidden], #ails [hidden], #deck.touch svg { display: none; }
 #deck svg { display: block; width: 100%; overflow: visible; }
@@ -27,13 +27,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #deck .life b { position: relative; clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 6px 100%, 0 50%); }
 #hp b { background: linear-gradient(#ffe08a, #ff8a2b 45%, #c8430f); }
 #hp.low b { background: linear-gradient(#ff9a7a, #e5321e 50%, #8c1408); }
-#deck #stamina { width: 78%; }
-#deck #stamina i { height: 9px; }
+#deck #shots { width: 85%; } #deck #stamina { width: 78%; }
+#deck :is(#shots, #stamina) i { height: 9px; }
 #stamina b { background: linear-gradient(90deg, #b469ff, #58b4ff 60%, #a8e4ff); transition: transform .12s; }
-#stamina i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--dash) - 2px), #05080d calc(var(--dash) - 2px) var(--dash)); }
-#stamina.low b { background: #5b6f8c; }
+:is(#shots, #stamina) i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--dash) - 2px), #05080d calc(var(--dash) - 2px) var(--dash)); }
+#shots b { background: linear-gradient(90deg, #ff8a2b, #ffd07a 45%, #cfeaff 60%, #58b4ff); transition: transform .12s; }
+:is(#shots, #stamina).low b { background: #5b6f8c; }
 #deck.touch { --w: min(260px, 40vw); left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); bottom: auto; translate: none; align-items: flex-start; }
-#deck.touch .life { width: 100%; } #deck.touch #stamina { width: 86%; } #deck.touch #ails { order: 1; justify-content: flex-start; width: min(320px, 46vw); }
+#deck.touch .life { width: 100%; } #deck.touch #shots { width: 93%; } #deck.touch #stamina { width: 86%; } #deck.touch #ails { order: 1; justify-content: flex-start; width: min(320px, 46vw); }
 #deck text { font: 700 11px "Avenir Next", "Segoe UI", system-ui, sans-serif; fill: #f4ecdd; text-anchor: middle; }
 #deck .secs { font-size: 21px; paint-order: stroke; stroke: #05080d; stroke-width: 4px; }
 #deck .fire { --c: #ff9a3d; --i: #ffc46b; } #deck .bolt { --c: #58b4ff; --i: #a8e0ff; } #deck .both { --c: #b469ff; --i: #dfc2ff; } #deck .twin { --c: url(#twin); --i: #f0dcff; }
@@ -44,7 +45,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #deck .ring { fill: none; stroke: var(--c); stroke-width: 2.4; } #deck .wait { fill: none; stroke: #05080d; stroke-opacity: .72; stroke-dasharray: 0 100; }
 #deck .fill { fill: none; stroke: #fff; stroke-width: 4; stroke-dasharray: 0 200; opacity: 0; } #deck .live .fill { opacity: 1; stroke: var(--i); }
 #deck .key rect { fill: #0c1218; stroke: #ffffff4d; }
-#deck .cooling .icon { opacity: .42; } #deck .cooling .ring { stroke-opacity: .45; } #deck .cooling .glow { opacity: 0; }
+#deck :is(.cooling, .dry) .icon { opacity: .42; } #deck .cooling .ring { stroke-opacity: .45; } #deck .cooling .glow { opacity: 0; }
 #deck .live .glow { opacity: 1; } #deck .full .fill, #deck .fused .fill { stroke: #fff; } #deck [data-ability=both] .icon { fill: url(#twin); } #deck .twin.full, #deck [data-ability=both].full .icon { --c: #b469ff; --i: #dfc2ff; fill: #dfc2ff; }
 #deck .fused { --c: #b469ff; --i: #dfc2ff; }
 #deck .off { opacity: .5; } #deck .off .glow { opacity: 0; } #deck .body { transform-box: view-box; }
