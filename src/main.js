@@ -110,6 +110,13 @@ const speaker = $('#sound');
 audio.onChange = (v) => { speaker.dataset.level = v; speaker.setAttribute('aria-pressed', v === 0); speaker.querySelectorAll('i').forEach((b, i) => b.classList.toggle('on', i < v)); };
 audio.onChange(audio.level); speaker.hidden = !audio.ac;
 speaker.addEventListener('click', () => { audio.mute(); speaker.blur(); });      // keep Space for jumping
+// the whole screen. A page that loads afresh has to leave it, so the next click or key brings it back
+const page = document.documentElement, whole = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement), frame = $('#full'); let wished = false;      // wished: he means to leave it
+const fill = async () => { try { await (page.requestFullscreen?.({ navigationUI: 'hide' }) ?? page.webkitRequestFullscreen?.()); await navigator.keyboard?.lock?.(['Escape']); } catch { /* not allowed here */ } };      // with the lock Esc still pauses, and leaves only when held
+const unfill = () => { wished = true; try { (document.exitFullscreen ?? document.webkitExitFullscreen)?.call(document)?.catch?.(() => {}); } catch { /* already out */ } };
+frame.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled); frame.addEventListener('click', () => { if (whole()) unfill(); else fill(); frame.blur(); });
+for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { const on = whole(); frame.classList.toggle('on', on); frame.title = on ? 'Leave fullscreen' : 'Fullscreen'; frame.setAttribute('aria-label', frame.title); if (!on) { navigator.keyboard?.unlock?.(); if (!wished && !menu.on) { input.trigger('pause'); input.release('pause'); } } wished = false; });
+try { if (sessionStorage.getItem('whole')) { sessionStorage.removeItem('whole'); const back = (e) => { if (e.code === 'Escape') return; for (const n of ['click', 'keydown']) removeEventListener(n, back, true); if (!frame.contains(e.target) && !whole()) fill(); }; for (const n of ['click', 'keydown']) addEventListener(n, back, true); } } catch { /* storage blocked */ }
 $('#pause').addEventListener('click', (e) => { input.trigger('pause'); input.release('pause'); e.currentTarget.blur(); });
 
 // ---------------------------------------------------------------- third-person camera
@@ -343,15 +350,19 @@ function restart(hero) {
   hero.halt(); hero.revive(world.start); fx.clear(); if (world.level === 'hall') foe?.reset(); guards?.retry(); halves[world.level]?.retry(); if (!guards) for (const s of hung) s.reset();
   Object.assign(cam, { yaw: 0, pitch: 0.16, init: false, portrait: 0, blend: 0, focus: false, manual: false });
 }
+/** Out of the run and back to the title, which is a page loaded afresh. */
+const QUIT = { label: 'Quit', sure: 'Lose this run and quit?', act: () => { const u = new URL(location.href); u.searchParams.delete('level'); if (u.href === location.href) location.reload(); else location.replace(u); } };
+/** From the title there is only the page itself to leave, and a browser lets a game close only a tab that has shown nothing else. */
+function goodbye(hero) { if (whole()) unfill(); window.close(); setTimeout(() => { if (menu.on && !begun) mainMenu(hero, 'The browser keeps this tab open. Close it to quit.', false, 'Quit'); }, 250); }
 function pause(hero) {
   audio.hush();
   if (lessons.on) menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Skip this lesson', act: () => { lessons.skip(); resume(); } }, { label: 'Leave the tutorial', act: () => leaveLessons(hero) }] });
-  else menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Restart checkpoint', act: () => { scenes.cut(); restart(hero); resume(); } }, { label: 'Menu', act: () => mainMenu(hero) }] });
+  else menu.show({ kind: 'pause', title: 'Paused', back: resume, items: [{ label: 'Resume', act: resume }, { label: 'Restart checkpoint', act: () => { scenes.cut(); restart(hero); resume(); } }, { label: 'Menu', act: () => mainMenu(hero) }, QUIT] });
 }
 /** Loads the page afresh at a level, and goes straight in: everything beaten and opened lives in the page. */
 function startAt(level) {
   const u = new URL(location.href); if (level === 'gallery') u.searchParams.delete('level'); else u.searchParams.set('level', level === 'hall' ? 'cathedral' : level);
-  try { sessionStorage.setItem('begin', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u);
+  try { sessionStorage.setItem('begin', '1'); if (whole()) sessionStorage.setItem('whole', '1'); } catch { /* storage blocked */ } if (u.href === location.href) location.reload(); else location.replace(u);
 }
 /** The list of levels: first the eight places, then the four levels of the one chosen. All are open from the start. */
 const PLACES = [{ name: 'The Cathedral', levels: FIRST }, ...RUNS];
@@ -366,7 +377,7 @@ function levelMenu(hero, back, place = begun ? PLACES.findIndex((p) => p.levels.
 function mainMenu(hero, note, won = false, at = '') {
   const play = () => { audio.cue('bell', { wet: 1.2, vary: 0 }); begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
   const anew = () => startAt('gallery'), pick = { label: 'Levels', act: () => levelMenu(hero, () => mainMenu(hero, note, won, 'Levels')) };
-  const items = won ? [{ label: 'New game', act: anew }, pick, { label: world.run.module?.ending?.stay ?? 'Stay in the cathedral', act: resume }] : begun ? [{ label: 'Continue', act: resume }, pick, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }] : [{ label: 'Play', act: play }, pick, lesson];
+  const items = won ? [{ label: 'New game', act: anew }, pick, { label: world.run.module?.ending?.stay ?? 'Stay in the cathedral', act: resume }, { ...QUIT, sure: undefined }] : begun ? [{ label: 'Continue', act: resume }, pick, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }, QUIT] : [{ label: 'Play', act: play }, pick, lesson, { label: 'Quit', act: () => goodbye(hero) }];
   menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items, at: Math.max(0, items.findIndex((it) => it.label === at)) });
 }
 function leaveLessons(hero, note) { lessons.end(); play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, note); }      // one breath of the real game, so the picture behind the menu is of it
