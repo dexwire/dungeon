@@ -419,6 +419,9 @@ export class Hero {
     return l ? ['fire', L.draw] : r ? ['bolt', R.draw] : null;
   }
 
+  /** Whether an attack is being wound up. */
+  get winding() { const { L, R } = this.aim; return !!(L.held || L.pending || R.held || R.pending || (this.burst && !this.burst.fired) || (this.launch && !this.launch.fired) || (this.swoop && !this.swoop.let)); }
+
   launchKind(side) { return (this.launch ?? this.swoop)?.power === 1 ? 'both' : side === 'L' ? 'fire' : 'bolt'; }
 
   // ---------------------------------------------------------------- energy

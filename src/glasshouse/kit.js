@@ -95,7 +95,7 @@ export class House extends Court {
     for (const [u, y, r] of windows) { const h = Array.from({ length: 20 }, (_, i) => new THREE.Vector2(u + cos(i / 20 * TAU) * r, y + sin(i / 20 * TAU) * r)); s.holes.push(new THREE.Path(h)); this.k.add(sweep([...trim(h, 0), v3(u + r, y, 0)], 0.13), PALE, F, SMOOTH); for (let i = 0; i < 4; i++) this.k.add(new THREE.CylinderGeometry(0.035, 0.035, r * 2, 5).rotateZ(i * PI / 4).translate(u, y, 0.35), PAINT, F, PLAIN); const g = (x, q) => v3(u + x, y + q, 0.4).applyMatrix4(F); this.pane(g(-r, -r), g(r, -r), g(r, r), g(-r, r), 0.4); }
     this.k.add(new THREE.ExtrudeGeometry(s, { depth: deep, bevelEnabled: false }), tint, F);
     if (way) { for (let i = 0; i < 3; i++) this.k.add(sweep([v3(-way.a - i * 0.34, 0, -i * 0.12), ...trim(archPoints(0, way.a + i * 0.34, way.spring, way.rise + i * 0.36), -i * 0.12), v3(way.a + i * 0.34, 0, -i * 0.12)], 0.19), i % 2 ? CLAY : PALE, F, SMOOTH); }
-    this.box(W * 2, 0.3, 0.5, 0, 1.25, -0.02, PALE, F); return F;
+    const gap = way ? way.a + 0.6 : 0; for (const q of [-1, 1]) this.box(W - gap, 0.3, 0.5, q * (W + gap) / 2, 1.25, -0.02, PALE, F); return F;      // a band of stone along the wall, but not across the doorway
   }
 
   /** A slim iron column with brackets at its head. ways: the directions they reach in. */
