@@ -366,16 +366,16 @@ He is `src/library/dragon.js`, with his numbers in `DRAGON`.
 
 ## The Moon Heron
 
-The boss of the cloister, a marble bird who fights in the air and from the stumps of the columns, and never comes down by herself. 140 health. Enough damage in a row, or LB + RB, brings her down into the water for about 5 seconds, where every blow counts for half as much again. Below half health she is quicker and has one more attack. If the owl falls she is back on her column, whole again.
+The boss of the cloister, a marble bird who fights in the air and from the stumps of the columns, and never comes down by herself. 190 health. Enough damage in a row, or LB + RB, brings her down into the water for about 4 seconds, where every blow counts for half as much again; after that she cannot be brought down for 12 seconds. The more she is hit between attacks, the sooner the next one comes. Below half health she is quicker and has one more attack. If the owl falls she is back on her column, whole again.
 
 | Attack | Damage | How to avoid it |
 |---|---|---|
-| Draws a line of light through the owl and dives along it | 18, bleeding | Dash as she stops following him. With a column behind him her beak sticks in it for 3.4 seconds |
-| Seven quills in a fan, twice below half health | 7 each, bleeding | Dash between them |
-| Two blades of moonlight off her wings, then three | 13 each | They slant: jump, or stay under the high end |
-| Beats a storm down into the pool | 16 | Be out of the water when the glow reaches the edge |
-| Pecks from a stump, up to 5 m | 10, bleeding | Keep away, or behind her |
-| Spears of water under the owl, below half health | 14 each | Leave the ring, or fly above 4 m |
+| Draws a line of light through the owl and dives along it, twice running, three times below half health | 20, bleeding | Dash as she stops following him. With a column behind him her beak sticks in it for 2.8 seconds |
+| Seven quills in a fan, twice, then three times below half health | 8 each, bleeding | Dash between them |
+| Three blades of moonlight off her wings, then four | 14 each | They slant: jump, or stay under the high end |
+| Beats a storm down into the pool | 18 | Be out of the water when the glow reaches the edge |
+| Pecks from a stump, up to 5 m | 12, bleeding | Keep away, or behind her |
+| Five spears of water under the owl, below half health | 15 each | Leave the ring, or fly above 4 m |
 
 She is `src/cloister/heron.js`, with her numbers in `HERON`.
 
