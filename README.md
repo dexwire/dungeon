@@ -299,8 +299,8 @@ The Hall of Mirrors has dancers and hands. Their numbers are in `src/mirrors/foe
 
 | In the hall of mirrors | Health | What it does |
 | --- | --- | --- |
-| Waltzing armor | 11 each | Always two together. They whirl at the owl arm in arm (9), part, and lunge from both sides at once (12). If he flies, one throws the other up at him (11). Beat one and the other grieves for two seconds, then fights on alone and faster |
-| The hosts | 25 each | The same, a head taller: 13, 16 and 15 |
+| Waltzing armor | 14 each | Always two together. They whirl at the owl arm in arm (9), part, and lunge from both sides at once (12). If he flies, one throws the other up at him (11). Beat one and the other grieves for two seconds, then fights on alone and faster |
+| The hosts | 31 each | The same, a head taller: 13, 16 and 15 |
 | Hand in the glass | 9 | Moves from mirror to mirror; the glass ripples where it is about to come out. Swipes (11), slams (14) and flings splinters (9). It can only be hurt while it is out |
 | Great hand | 24 | The same with a longer reach: 15, 19 and five splinters of 11 |
 
