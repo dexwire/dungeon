@@ -54,7 +54,7 @@ The list on screen is `src/menu.js`, what is on it is in `src/main.js`, and the 
 | Blast off | 6 seconds |
 | Swoop | 5 seconds |
 
-The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. Fire and lightning shots (LT, RT) share a bar of twelve: one for each shot, charged or not, and two for the purple one. It fills again from a second after the last one, at 2.4 shots a second, so a volley can be as fast as the triggers allow but not go on for ever. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
+The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. Fire and lightning shots (LT, RT) come four at a time, counted together on the bar under his health: one for each shot, charged or not, and two for the purple one. A second without a shot brings all four back. Using the last one holds up both triggers for three seconds. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
 
 The display at the bottom of the screen shows all of this, with lines between the buttons that combine. On touch the buttons themselves fill up. It is in `src/deck.js`.
 

@@ -35,7 +35,7 @@ const LESSONS = [
     ['focus', 'Turn the camera to a target', ({ fx }) => +!!fx.focus],
     ['flick', 'Flick sideways to change target', ({ fx, was }) => +(!!fx.focus && !!was.focus && fx.focus !== was.focus)],
   ] },
-  { title: 'Fire and lightning', note: 'Fire sets enemies burning. Lightning leaps on to others close by. Each shot uses a notch of the orange and blue bar, which fills up again once you pause.', tasks: [
+  { title: 'Fire and lightning', note: 'Fire sets enemies burning. Lightning leaps on to others close by. Four quick shots in a row and you wait three seconds. Pause for one second before the fourth and you have all four again.', tasks: [
     ['L', 'Tap to throw fire', ({ hero }) => +(hero.fired === 'fire')],
     ['R', 'Tap to throw lightning', ({ hero }) => +(hero.fired === 'bolt')],
   ] },
