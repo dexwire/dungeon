@@ -1,5 +1,6 @@
 {
-  "about": "A slow, dark waltz in A minor. New.",
+  "about": "A slow, dark waltz in A minor. New. trim: see pange-lingua.json.",
+  "trim": {"drive": -0.5, "full": -0.5},
   "seconds": 64,
   "beats": 96,
   "phrases": [

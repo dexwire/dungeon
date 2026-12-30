@@ -6,10 +6,10 @@ import { ORDER } from './scenes.js';
 // every piece is three layers, always playing together: loudness of each
 const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, PAD = 0.25, PRELUDE = 5.6, CHANGE = 1.6;      // seconds of the opening chord before the first piece begins, and of the old piece before a new one does
 // the pieces in assets/music and how many seconds each lasts; then one row for each place, with a piece for each of its four levels
-const PIECES = { 'dies-irae': 64, 'pange-lingua': 66, lament: 62, 'mirror-waltz': 64 }, [DIES, PANGE, LAMENT, WALTZ] = Object.keys(PIECES);
+const PIECES = { vigil: 66, 'pange-lingua': 66, lament: 62, 'mirror-waltz': 64 }, [VIGIL, PANGE, LAMENT, WALTZ] = Object.keys(PIECES);
 const PLACES = [
-  [DIES, PANGE, LAMENT, DIES], [PANGE, LAMENT, DIES, PANGE], [LAMENT, WALTZ, PANGE, LAMENT], [WALTZ, DIES, LAMENT, WALTZ],      // cathedral, library, cloister, glasshouse
-  [DIES, LAMENT, PANGE, DIES], [LAMENT, PANGE, WALTZ, LAMENT], [PANGE, WALTZ, DIES, PANGE], [WALTZ, DIES, PANGE, WALTZ],      // foundry, bell tower, observatory, mirrors
+  [VIGIL, PANGE, LAMENT, VIGIL], [PANGE, LAMENT, VIGIL, PANGE], [LAMENT, WALTZ, PANGE, LAMENT], [WALTZ, VIGIL, LAMENT, WALTZ],      // cathedral, library, cloister, glasshouse
+  [VIGIL, LAMENT, PANGE, VIGIL], [LAMENT, PANGE, WALTZ, LAMENT], [PANGE, WALTZ, VIGIL, PANGE], [WALTZ, VIGIL, PANGE, WALTZ],      // foundry, bell tower, observatory, mirrors
 ];
 // recordings of real animals, cut to length by tools/voices/build.py: loudness, then one file for each take
 const VOICES = {

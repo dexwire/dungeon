@@ -1,9 +1,7 @@
 # Music credits
 
-`opening.mp3` and the three files in each folder are rendered by `tools/music/build.py` from:
+Nothing in this folder needs a credit. `opening.mp3` and the three files in each folder are made by `tools/music/build.py` from:
 
-- **Organ pipes:** the GrandOrgue demo sample set, recordings by Lars Palo, copyright 2006 Milan Digital Audio LLC and 2009-2015 GrandOrgue contributors, licensed [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) (or GPL 2 or later). Source: https://github.com/GrandOrgue/grandorgue. Changes: retuned, levelled, arranged and given a synthetic cathedral echo.
-- **Timpani and bells:** the MuseScore_General sound font by S. Christian Collins, based on Fluid (R3) by Frank Wen, MIT licence.
-- **Melodies:** the chants *Dies irae* and *Pange lingua*, public domain, begin the pieces named after them. `lament` and `mirror-waltz` are new.
-
-All the music files are shared under [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/).
+- **Organ, bell and echo:** computed from scratch by `tools/music/organ.py` and `tools/music/build.py`. No recordings or sound fonts.
+- **Kettledrum:** recordings from VSCO 2 Community Edition by Versilian Studios, given to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+- **Melodies:** `pange-lingua` begins with the Gregorian chant of that name, public domain. The other pieces are new.
