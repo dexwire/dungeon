@@ -378,7 +378,7 @@ function mainMenu(hero, note, won = false, at = '') {
   const play = () => { audio.cue('bell', { wet: 1.2, vary: 0 }); begun = true; resume(); }, lesson = { label: 'Tutorial', act: () => { menu.hide(); lessons.begin([...(guards?.list ?? hung), halves[world.level], foe]); input.flush(); } };
   const anew = () => startAt('gallery'), pick = { label: 'Levels', act: () => levelMenu(hero, () => mainMenu(hero, note, won, 'Levels')) };
   const items = won ? [{ label: 'New game', act: anew }, pick, { label: world.run.module?.ending?.stay ?? 'Stay in the cathedral', act: resume }, { ...QUIT, sure: undefined }] : begun ? [{ label: 'Continue', act: resume }, pick, lesson, { label: 'New game', sure: 'Lose this run and start over?', act: anew }, QUIT] : [{ label: 'Play', act: play }, pick, lesson, { label: 'Quit', act: () => goodbye(hero) }];
-  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Dungeon', note, back: won ? resume : begun ? () => pause(hero) : null, items, at: Math.max(0, items.findIndex((it) => it.label === at)) });
+  menu.show({ kind: begun ? 'main' : 'title', title: won ? 'The End' : 'Owlin’s Cathedral', note, back: won ? resume : begun ? () => pause(hero) : null, items, at: Math.max(0, items.findIndex((it) => it.label === at)) });
 }
 function leaveLessons(hero, note) { lessons.end(); play(hero, 1 / 240, true); audio.hush(); mainMenu(hero, note); }      // one breath of the real game, so the picture behind the menu is of it
 

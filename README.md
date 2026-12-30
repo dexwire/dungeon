@@ -1,4 +1,4 @@
-# Dungeon
+# Owlin's Cathedral
 
 A third-person action RPG, starting with its hero: a storm-charged owl.
 
