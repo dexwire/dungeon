@@ -46,7 +46,7 @@ const LESSONS = [
   { title: 'The purple shot', note: 'Fire and lightning together turn purple, and purple stuns.', tasks: [
     ['LR', 'Hold both until they turn purple, then let go', ({ hero }) => +(hero.fired === 'both')],
   ] },
-  { title: 'Sweep and strike', note: 'These need a few seconds before you can use them again. The display counts them down.', touch: 'These need a few seconds before you can use them again. The buttons fill up as they get ready.', tasks: [
+  { title: 'Sweep and strike', note: 'Walk up to the dummies first: these do not reach as far, and need a few seconds before you can use them again.', touch: 'Walk up to the dummies first: these do not reach as far. The buttons fill up as they get ready again.', tasks: [
     ['fire', 'Sweep fire at everything in front', ({ hero }) => +(hero.burstFired === 'fire')],
     ['bolt', 'Call lightning down on the target', ({ hero }) => +(hero.burstFired === 'bolt')],
   ] },
@@ -94,7 +94,8 @@ class Dummy {
 }
 
 // ---------------------------------------------------------------- running it
-const SPOT = 3.5, AHEAD = 7.5;                                            // metres from the level's entrance to the owl, and from him to the dummies: room behind him for the camera, and well short of the first enemies
+const SPOT = 3.5, FAR = 14.5, NEAR = 7.5;                                 // metres from the level's entrance to the owl, which leaves room behind him for the camera, and from him to the dummies: as far as the level allows, between these two
+const SPREAD = [[0, 0], [-3, -1], [3, -1]];                               // the dummies, round the middle one
 const PAUSE = 1.2;                                                        // seconds to enjoy the ticks before the next lesson
 const HERO = ['hp', 'stamina', 'shots', 'eased', 'wait', 'waitOf', 'heading', 'base', 'vy', 'grounded', 'flying', 'gliding', 'noFly', 'down', 'hurtT', 'rested'];
 
@@ -105,24 +106,34 @@ export class Tutorial {
   /** Call when the player picks up another device. */
   label(names) { this.names = names; if (this.on) this._write(); }
 
-  /** enemies: everyone in the level. Those already awake step out of sight. */
+  /** enemies: everyone in the level. Those awake, or standing where the lessons are, are put away until the end. */
   begin(enemies) {
     const { hero, fx, world, scene, scenes, cam } = this.game, [x, z] = [world.start[0], world.start[1] + SPOT]; this.on = true;
     // the game as it stands, to go back to
-    this.kept = { hero: Object.fromEntries(HERO.map((k) => [k, hero[k]])), at: hero.position.clone(), ails: hero.ails.on, cam: { ...cam }, focus: fx.focus, targets: fx.targets, burning: fx.ails.on, scene: scenes.now, film: document.body.classList.contains('film'), hidden: enemies.filter((e) => e?.group.visible && (e.target.awake || e.shots?.length)) };
-    for (const e of this.kept.hidden) e.group.visible = false;
+    this.kept = { hero: Object.fromEntries(HERO.map((k) => [k, hero[k]])), at: hero.position.clone(), ails: hero.ails.on, cam: { ...cam }, focus: fx.focus, targets: fx.targets, burning: fx.ails.on, scene: scenes.now, film: document.body.classList.contains('film'), hidden: [], solids: [] };
+    this.ahead = this._room(x, z); const edge = z + this.ahead + 4;
+    for (const e of enemies) if (e?.group.visible && (e.target.awake || e.shots?.length || (e.position && e.position.y < 3 && e.position.z < edge))) { e.group.visible = false; this.kept.hidden.push(e); const i = world.solids.indexOf(e.solid); if (i >= 0) this.kept.solids.push(...world.solids.splice(i, 1)); }
     scenes.now = null; document.body.classList.remove('film'); hero.ails.on = {}; fx.ails.on = new Map(); fx.focus = fx.locked = null;
-    this.dummies = [[0, AHEAD], [-3, AHEAD - 1], [3, AHEAD - 1]].map(([a, b]) => new Dummy(x + a, z + b)); fx.targets = this.dummies.map((d) => d.target);
+    this.dummies = SPREAD.map(([a, b]) => new Dummy(x + a, z + this.ahead + b)); fx.targets = this.dummies.map((d) => d.target);
     for (const d of this.dummies) { scene.add(d.group); d.solid.alive = true; world.solids.push(d.solid); }
     this._place([x, z]); Object.assign(cam, { yaw: 0, pitch: 0.16, portrait: 0, blend: 0, focus: false, manual: false, re: 0 });
     document.body.classList.add('lesson'); this.el.hidden = false; this.i = -1; this._next();
+  }
+
+  /** How far off the dummies can be, with an open floor for each and nothing but enemies between them and the owl. */
+  _room(x, z) {
+    const { solids } = this.game.world, eye = new THREE.Vector3(x, 1.5, z), p = new THREE.Vector3(), q = new THREE.Vector3(), rest = solids.filter((s) => s.alive);
+    for (const s of rest) solids.splice(solids.indexOf(s), 1);
+    const open = (a, b) => { p.set(x + a, 0.05, z + b); q.copy(p); solids.resolve(q, { r: 0.6, h: 2.1 }); return p.distanceTo(q) < 0.02 && solids.ground(p.x, p.z, 1) < 0.05 && solids.sight(eye, q.set(p.x, 1.3, p.z), 0.1) > 0.99; };
+    let d = FAR; while (d > NEAR && !SPREAD.every(([a, b]) => open(a, d + b))) d -= 0.5;
+    solids.push(...rest); return Math.max(d, NEAR);
   }
 
   /** Puts everything back. */
   end() {
     if (!this.on) return; const { hero, fx, world, scene, scenes, cam } = this.game, k = this.kept; this.on = false; this.kept = null;
     for (const d of this.dummies) { scene.remove(d.group); d.group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); world.solids.splice(world.solids.indexOf(d.solid), 1); }
-    fx.targets = k.targets; for (const e of k.hidden) e.group.visible = true;
+    fx.targets = k.targets; for (const e of k.hidden) e.group.visible = true; world.solids.push(...k.solids);
     this._place([k.at.x, k.at.z]); hero.position.copy(k.at); Object.assign(hero, k.hero); hero.ails.on = k.ails; fx.ails.on = k.burning; fx.focus = k.focus; Object.assign(cam, k.cam, { init: false, y: undefined, shake: 0 });
     scenes.now = k.scene; document.body.classList.toggle('film', k.film); document.body.classList.remove('lesson'); this.el.hidden = true;
   }
@@ -151,7 +162,7 @@ export class Tutorial {
   /** Call once a frame after the owl has moved and let fly. Returns 'task' or 'lesson' when one is completed, and 'over' at the very end. */
   update(dt, input) {
     const { hero, fx, world, cam } = this.game; for (const d of this.dummies) d.update(dt, hero);
-    hero.hp = Math.max(hero.hp, 45); hero.position.z = THREE.MathUtils.clamp(hero.position.z, world.start[1] + 1.5, world.start[1] + SPOT + AHEAD + 4);      // he cannot fall, or wander off
+    hero.hp = Math.max(hero.hp, 45); hero.position.z = THREE.MathUtils.clamp(hero.position.z, world.start[1] + 1.5, world.start[1] + SPOT + this.ahead + 4);      // he cannot fall, or wander off
     if (!this.lesson) { this.t += dt; return this.t > 2.4 ? 'over' : null; }
     if (this.done) { this.t += dt; if (this.t > PAUSE && (hero.grounded || this.t > PAUSE + 1)) this._next(); return null; }
     const g = { hero, input, fx, cam, dt, was: this.was }; let news = null, stale = false;
