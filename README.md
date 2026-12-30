@@ -181,6 +181,7 @@ Add `?level=promenade`, `?level=cabinet`, `?level=ballroom` or `?level=glass` to
 | `src/foundry/kit.js` | Bells, ladles, wheels, moulds, anvils, spouts, and what every room of it has |
 | `src/foundry/bronze.js` | The molten bronze: how it runs, burns, sets when lightning strikes it, and falls from a ladle |
 | `src/belltower.js` | The Bell Tower as a run: who stands where (`ROOMS`), names, scenes and sounds |
+| `src/skyline.js` | The castles that stand in the cloud round the top of the bell tower |
 | `src/tower.js` | Its rooms and hatches: layout (`TOWER`), lighting, collision, and everything in them that moves |
 | `src/doors.js` | The doors between them (`exits` in `src/world.js`) |
 | `src/observatory/index.js` | The Frozen Observatory as a run: who stands where (`spawns`), names, scenes and sounds |

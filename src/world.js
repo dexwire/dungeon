@@ -154,7 +154,7 @@ export class World {
   _show() {
     const names = Object.keys(this.levels), here = this.view ?? this.level, ajar = (l) => !!this.exits[l] && !this.exits[l].apart && (this.exits[l].ajar || this.exits[l].want > 0);
     names.forEach((l, i) => { const at = names.indexOf(here); this.levels[l].group.visible = i === at || (i === at + 1 && ajar(here)) || (i === at - 1 && ajar(l)); });
-    for (const [l, d] of Object.entries(this.exits)) d.show(this.levels[l].group.visible || this.levels[names[names.indexOf(l) + 1]].group.visible);
+    for (const [l, d] of Object.entries(this.exits)) d.show(this.levels[l].group.visible || (!d.apart && this.levels[names[names.indexOf(l) + 1]].group.visible));
   }
 
   /** Moves a body's feet back inside the walkable space, out of walls and piers. */
