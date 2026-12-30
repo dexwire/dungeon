@@ -54,7 +54,7 @@ The list on screen is `src/menu.js`, what is on it is in `src/main.js`, and the 
 | Blast off | 6 seconds |
 | Swoop | 5 seconds |
 
-The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. LT and RT have six shots each, counted on the two halves of the bar under his health: every shot takes one, charged or not, and the purple one takes one from each. A second without using a trigger brings all six of its shots back. Its sixth in a row holds it up for three seconds; the other trigger goes on as before. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
+The wait starts when the attack goes off. A button kept down while it waits starts charging as soon as it is ready. LT and RT have six shots each, counted on the two halves of the bar under his health: every shot takes one, charged or not, and the purple one takes one from each. A second without using a trigger brings all six of its shots back. Its sixth in a row holds it up for three seconds; the other trigger goes on as before. Enemies cannot break off a launch or a double blast: a hit still hurts, but the charge goes on, and nothing knocks the owl down while he is on his way up. Dashes use a quarter of the stamina bar each, and it fills again from 0.7 seconds after the last one, at 22% a second. Jumping, flying and gliding cost nothing.
 
 The display at the bottom of the screen shows all of this, with lines between the buttons that combine. On touch the buttons themselves fill up. It is in `src/deck.js`.
 

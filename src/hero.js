@@ -104,26 +104,26 @@ export class Hero {
   at(bone, out) { return out.setFromMatrixPosition(this.bones[bone].matrixWorld); }
   get position() { return this.root.position; }
 
-  /** Takes a hit unless he is dashing, smashing, launching or was just hit. Returns whether it landed. */
+  /** Takes a hit unless he is dashing, smashing, launching or was just hit. A hit never breaks a launch or both bumpers, only a single bumper or a swoop that is still charging. Returns whether it landed. */
   hurt(damage, from) {
     if (this.down || this.dash || this.swoop?.let || this.hurtT < TUNE.mercy || (this.launch?.let && this.launch.t < TUNE.launchSafe)) return false;
     const p = this.position, d = this.knock.set(p.x - from.x, 0, p.z - from.z); if (d.lengthSq() < 1e-4) d.set(-Math.sin(this.heading), 0, -Math.cos(this.heading));
     d.normalize().multiplyScalar(TUNE.knock * Math.min(1.3, damage / 15)); this.hp = Math.max(0, this.hp - damage); this.hurtT = 0; this.struck = true;
-    if (this.burst && !this.burst.fired) this.burst = null; if (!this.launch?.fired) this.launch = null; this._unswoop();
+    if (this.burst && !this.burst.fired && this.burst.kind !== 'both') this.burst = null; this._unswoop();
     if (this.hp <= 0) this._collapse();
     return true;
   }
 
-  /** Knocked off the wing: he drops to the floor and cannot spread his wings again before he is down. A dash still works. Returns whether he was in the air. */
+  /** Knocked off the wing: he drops to the floor and cannot spread his wings again before he is down. A dash still works, and a launch carries him through it. Returns whether he was in the air. */
   plummet() {
-    if (this.grounded || this.down) return false;
+    if (this.grounded || this.down || this.launch?.let) return false;
     this._unswoop(); this.launch = this.dash = null; this.flying = this.gliding = false; this.noFly = this.felled = true; this.vy = Math.min(this.vy, -5); return true;
   }
 
   /** Calls off a swoop that is still charging, and hovers on. */
   _unswoop() { if (this.swoop && !this.swoop.let) { this.swoop = null; return true; } return false; }
 
-  _collapse() { this.down = { t: 0 }; this.ails.clear(); this._unswoop(); this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
+  _collapse() { this.down = { t: 0 }; this.launch = null; this.ails.clear(); this._unswoop(); this.flying = this.gliding = false; this.noFly = true; this.burst = null; for (const a of Object.values(this.aim)) a.held = a.pending = false; }
 
   /** Burning, poison or bleeding from an enemy. A boss's stays until both bumpers clear it. */
   afflict(kind, stays) { if (!this.down) this.ails.add(kind, stays); }
@@ -131,7 +131,7 @@ export class Hero {
   /** Damage over time: it does not shove him or break a charge, and he does not heal meanwhile. */
   _suffer(dt) {
     this.sting = Math.max(0, this.sting - dt * 1.2); if (this.down || !this.ails.any) return;
-    const d = this.ails.update(dt); if (d) { this.hp = Math.max(0, this.hp - d); this.sting = 0.35; if (this.hp <= 0) { this.launch = null; this._collapse(); } }
+    const d = this.ails.update(dt); if (d) { this.hp = Math.max(0, this.hp - d); this.sting = 0.35; if (this.hp <= 0) this._collapse(); }
   }
 
   /** Everything ready, full stamina. */
@@ -194,7 +194,7 @@ export class Hero {
 
   /** dir: world-space stick vector; with the stick at rest he dashes the way he faces. Eight directions, measured from the way he faced before the stick moved. */
   startDash(dir) {
-    if (this.dashCool > 0 || this.swoop?.let) return false;
+    if (this.dashCool > 0 || this.swoop?.let || (this.launch?.let && !this.launch.fired)) return false;
     if (this.stamina < TUNE.dashCost) { this.denied = 'dash'; return false; }
     this._unswoop();     this.stamina -= TUNE.dashCost; this.rested = 0; this.launch = null;
     const from = this.gliding ? this.heading : this.focusYaw ?? this.base, ang = dir.length() > 0.1 ? Math.atan2(dir.x, dir.z) : this.heading, n = dir.length() > 0.1 ? Math.round(wrap(ang - from) / (Math.PI / 4)) : 0, face = wrap(ang - n * Math.PI / 4);
