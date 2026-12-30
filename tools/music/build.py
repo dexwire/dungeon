@@ -170,9 +170,11 @@ def level(y, want):
 
 
 def ride(y):
-    """A hand on the swell pedal: evens out half of the difference between loud and soft stretches, round and round like the loop itself."""
-    k = 4 * SR; w = np.zeros(len(y)); w[:k] = np.hanning(k); w = np.roll(w / w.sum(), -k // 2); loud = np.sqrt(np.maximum(np.fft.irfft(np.fft.rfft((y ** 2).mean(1)) * np.fft.rfft(w), len(y)), 1e-9))
-    return y * np.sqrt(np.median(loud) / loud)[:, None]
+    """A hand on the swell pedal: evens out half of the difference between loud and soft stretches, then holds back any note that would stand out. Round and round, like the loop itself."""
+    def loud(seconds):
+        k = int(seconds * SR); w = np.zeros(len(y)); w[:k] = np.hanning(k); w = np.roll(w / w.sum(), -k // 2); return np.sqrt(np.maximum(np.fft.irfft(np.fft.rfft((y ** 2).mean(1)) * np.fft.rfft(w), len(y)), 1e-9))
+    now = loud(4); y = y * np.sqrt(np.median(now) / now)[:, None]
+    now = loud(.8); return y * np.minimum(1, 1.15 * np.sqrt((y ** 2).mean()) / now)[:, None]
 
 
 def layer(job):
@@ -188,7 +190,7 @@ def layer(job):
         roll = [(when(a + i / 8), n, int(30 + 60 * i / 8 / (b - a))) for a, b, n in S['rolls'] for i in range(round((b - a) * 8))]
         dry += .34 * struck(roll + on(S['strokes']), 47) + .10 * struck(on(S['peals']), 14)
     x = place(dry, *{'calm': (1.0, .28), 'drive': (.55, .55), 'full': (.85, .5)}[name]); x = voice(x); n = LENGTH * SR; y = x[:n].copy(); y[:N - n] += x[n:]      # the last echo falls over the start, so the loop has no seam
-    y = ride(y); y *= .8 / np.abs(y).max(); p = int(PAD * SR); y = np.concatenate([y[-p:], y, y[:p]]); y = level(y, LOUD[name]); os.makedirs(os.path.join(OUT, piece), exist_ok=True); out = os.path.join(OUT, piece, name + '.mp3')
+    y = ride(y); y *= .8 / np.abs(y).max(); p = int(PAD * SR); y = np.concatenate([y[-p:], y, y[:p]]); y = level(y, LOUD[name] + S.get('trim', {}).get(name, 0)); os.makedirs(os.path.join(OUT, piece), exist_ok=True); out = os.path.join(OUT, piece, name + '.mp3')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return piece, name, len(keys), os.path.getsize(out)
 
 
