@@ -1,9 +1,16 @@
 import * as THREE from 'three';
 import { renderAll, hall } from './sounds.js';
 import { RUNS } from './runs.js';
+import { ORDER } from './scenes.js';
 
-// the score is three layers of one piece, always playing together: loudness of each
-const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, LOOP = 64, PAD = 0.25, PRELUDE = 5.6;      // seconds of the opening chord before the piece begins
+// every piece is three layers, always playing together: loudness of each
+const SCORE = { calm: 0.30, drive: 0.42, full: 0.56 }, PAD = 0.25, PRELUDE = 5.6, CHANGE = 1.6;      // seconds of the opening chord before the first piece begins, and of the old piece before a new one does
+// the pieces in assets/music and how many seconds each lasts; then one row for each place, with a piece for each of its four levels
+const PIECES = { 'dies-irae': 64, 'pange-lingua': 66, lament: 62, 'mirror-waltz': 64 }, [DIES, PANGE, LAMENT, WALTZ] = Object.keys(PIECES);
+const PLACES = [
+  [DIES, PANGE, LAMENT, DIES], [PANGE, LAMENT, DIES, PANGE], [LAMENT, WALTZ, PANGE, LAMENT], [WALTZ, DIES, LAMENT, WALTZ],      // cathedral, library, cloister, glasshouse
+  [DIES, LAMENT, PANGE, DIES], [LAMENT, PANGE, WALTZ, LAMENT], [PANGE, WALTZ, DIES, PANGE], [WALTZ, DIES, PANGE, WALTZ],      // foundry, bell tower, observatory, mirrors
+];
 // recordings of real animals, cut to length by tools/voices/build.py: loudness, then one file for each take
 const VOICES = {
   lionRoar: [1, 'lion-roar-1', 'lion-roar-2'], lionSnap: [0.8, 'lion-snap-1', 'lion-snap-2'], lionGrowl: [0.5, 'lion-growl-1', 'lion-growl-2', 'lion-growl-3'], lionDying: [0.8, 'lion-dying'],
@@ -57,16 +64,22 @@ export class Audio {
     await Promise.all(Object.entries(VOICES).map(async ([name, [gain, ...files]]) => { this.sounds[name] = { gain, takes: await Promise.all(files.map((f) => this._load(`voices/${f}`))) }; })).catch((e) => console.error('The voices did not load.', e));
   }
 
-  async _score() {
-    const [opening, ...tracks] = await Promise.all(['opening', ...Object.keys(SCORE)].map(async (n) => [n, await this._load(`music/${n}`)]));
-    this.sounds.opening = { gain: 0.45, takes: [opening[1]] }; this.tracks = tracks;
+  async _score() { this.sounds.opening = { gain: 0.45, takes: [await this._load('music/opening')] }; }
+
+  /** Fetches the piece for a level. What is playing goes on until it is here. */
+  async _piece(level) {
+    const i = Math.max(0, ORDER.indexOf(level)), name = PLACES[Math.floor(i / 4) % PLACES.length][i % 4]; if (name === this.wanted) return; this.wanted = name; this.tracks = null;
+    try { const layers = await Promise.all(Object.keys(SCORE).map((n) => this._load(`music/${name}/${n}`))); if (this.wanted === name) this.tracks = { name, layers }; } catch (e) { console.error('The music did not load.', e); }
   }
 
-  /** Once the browser lets sound through: the opening chord, and the piece out of its echo. */
+  /** The first time, once the browser lets sound through: the opening chord, and the piece out of its echo. Later pieces come in as the one before dies away. */
   _begin() {
-    const ac = this.ac, tracks = this.tracks, start = ac.currentTime + PRELUDE; this.tracks = null; this.play('opening', null, { wet: 0, vary: 0 });      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
-    for (const [n, buffer] of tracks) { const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = buffer; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + LOOP; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(start, PAD); this.loops[n] = { src, g, base: SCORE[n] }; }
-    this.scored = true;
+    const ac = this.ac, { name, layers } = this.tracks, now = ac.currentTime, start = now + (this.scored ? CHANGE : PRELUDE); this.tracks = null; if (!this.scored) this.play('opening', null, { wet: 0, vary: 0 });
+    Object.keys(SCORE).forEach((n, i) => {      // the files repeat a little of themselves at both ends, so this loops cleanly inside them
+      const old = this.loops[n]; if (old) { old.g.gain.setTargetAtTime(0, now, 0.7); old.src.stop(now + 6); }
+      const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = layers[i]; src.loop = true; src.loopStart = PAD; src.loopEnd = PAD + PIECES[name]; g.gain.value = 0; src.connect(g).connect(this.mix); src.start(start, PAD); this.loops[n] = { src, g, base: SCORE[n] };
+    });
+    this.scored = true; this.playing = name; this.mood = null;
   }
 
   // ---------------------------------------------------------------- switching on, and volume
@@ -116,7 +129,7 @@ export class Audio {
   /** Call once a frame, after everything has moved. */
   follow(hero, foe, fx, world, camera, guards = [], half = null) {
     if (!this.ac) return;
-    if (this.tracks && this.on) this._begin();
+    this._piece(world.level); if (this.tracks && this.on && this.sounds.opening) this._begin();
     this.ear.setFromMatrixPosition(camera.matrixWorld); this.side.setFromMatrixColumn(camera.matrixWorld, 0);
     this._owl(hero); if (foe) this._enemy(foe); for (const g of guards) if (g.kind === 'glass') this._ghost(g, 0.6, 1.3); else this._enemy(g, KINDS[g.kind]); if (half?.bodies) for (const b of half.bodies) this._enemy(b, KINDS[b.kind]); else if (half && KINDS[half.kind]) this._enemy(half, KINDS[half.kind]); else if (half) this._ghost(half); this._effects(fx); this._sky(world); this._beds(hero, foe, fx); this._music(hero, foe ?? half, guards);
   }
