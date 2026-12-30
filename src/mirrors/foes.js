@@ -15,10 +15,10 @@ const box = (w, h, d, x = 0, y = 0, z = 0) => new THREE.BoxGeometry(w, h, d).tra
 const GILT = as('gilt', [0.78, 0.46, 0.17]), WINE = as('leather', [0.36, 0.02, 0.07]), PEARL = as('porcelain', [0.80, 0.76, 0.86]), LIT = [1.5, 0.55, 2.1];
 
 // ================================================================ the dancers
-const WALTZER = { kind: 'waltzer', tint: [0.40, 0.40, 0.45], hp: 11, pace: 0.9, scale: 1.0, size: 0.62, wakeRange: 9, near: 2.0, body: 0.5, tall: 1.9, walk: 3.0, run: 10.5, turn: 7, poise: 7, dust: 0.35, fx: 'frost', ail: 'bleed', edge: 0.55, dodge: 0, end: 0.32, smoke: [[0.3, 0.3, 0.36]],
+const WALTZER = { kind: 'waltzer', tint: [0.40, 0.40, 0.45], hp: 14, pace: 0.9, scale: 1.0, size: 0.62, wakeRange: 9, near: 2.0, body: 0.5, tall: 1.9, walk: 3.0, run: 10.5, turn: 7, poise: 7, dust: 0.35, fx: 'frost', ail: 'bleed', edge: 0.55, dodge: 0, end: 0.32, smoke: [[0.3, 0.3, 0.36]],
   ring: 3.7, whirl: { damage: 9, reach: 1.35, speed: 5.2, time: 3.4 }, swipe: { damage: 10, reach: 2.4, arc: 1.2, from: 2.2 }, lunge: { damage: 12, reach: 1.5, from: [2.6, 7.5] }, pounce: { damage: 11, reach: 1.3, high: 5.2 } };
 /** The host and hostess are a head taller, and turn twice before they part. */
-const HOST = { ...WALTZER, hp: 25, scale: 1.3, size: 0.85, wakeRange: 11, near: 2.6, body: 0.7, tall: 2.4, ring: 4.4, run: 11.5, poise: 11, dust: 0.6, whirl: { damage: 13, reach: 1.75, speed: 5.4, time: 4.4 }, swipe: { damage: 14, reach: 3.0, arc: 1.2, from: 2.8 }, lunge: { damage: 16, reach: 1.9, from: [3.0, 8.5] }, pounce: { damage: 15, reach: 1.6, high: 5.6 } };
+const HOST = { ...WALTZER, hp: 31, scale: 1.3, size: 0.85, wakeRange: 11, near: 2.6, body: 0.7, tall: 2.4, ring: 4.4, run: 11.5, poise: 11, dust: 0.6, whirl: { damage: 13, reach: 1.75, speed: 5.4, time: 4.4 }, swipe: { damage: 14, reach: 3.0, arc: 1.2, from: 2.8 }, lunge: { damage: 16, reach: 1.9, from: [3.0, 8.5] }, pounce: { damage: 15, reach: 1.6, high: 5.6 } };
 const J = ['hips', 'chest', 'head', 'armR', 'foreR', 'handR', 'armL', 'foreL', 'handL'];
 /** How they hold themselves, in turns of the joints about x, y and z. */
 const POSES = {
