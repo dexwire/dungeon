@@ -1,5 +1,6 @@
 {
-  "about": "Pange lingua, a Gregorian hymn, public domain: the first phrase follows the chant tune, the rest is new.",
+  "about": "Pange lingua, a Gregorian hymn, public domain: the first phrase follows the chant tune, the rest is new. trim: decibels taken off a layer whose loudest notes would pass those of Dies irae.",
+  "trim": {"calm": -1},
   "seconds": 66,
   "beats": 72,
   "phrases": [
