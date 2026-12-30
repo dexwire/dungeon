@@ -1,22 +1,27 @@
-"""Plays score.json on a real pipe organ, pipe by pipe, inside a cathedral: python3 tools/music/build.py PIPES SOUNDFONT
+"""Plays the pieces in scores/ on a real pipe organ, pipe by pipe, inside a cathedral: python3 tools/music/build.py PIPES SOUNDFONT [PIECE ...]
 
 PIPES: the GrandOrgue demo organ (Debian package grandorgue-demo; unzip the .orgue file and wvunpack every sample), recorded by Lars Palo.
 SOUNDFONT: MuseScore_General (package musescore-general-soundfont) for the timpani and bells.
-Needs numpy, fluidsynth and ffmpeg. Writes the opening chord and the three layers to assets/music."""
+Needs numpy, fluidsynth and ffmpeg. Writes three layers of each piece to assets/music/PIECE, or of the named ones only; all of them also gives the opening chord."""
 import glob, json, os, struct, subprocess, sys, tempfile, wave
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 
-HERE = os.path.dirname(os.path.abspath(__file__)); S = json.load(open(os.path.join(HERE, 'score.json')))
-SR, LENGTH, TAIL, PAD = 44100, S['seconds'], 9, 0.25                     # PAD: what the game skips at both ends of a file
-N = int((LENGTH + TAIL) * SR); PIPES, FONT = sys.argv[1:3]
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../assets/music')
+SR, TAIL, PAD = 44100, 9, 0.25                                            # PAD: what the game skips at both ends of a file
+PIPES, FONT = sys.argv[1:3]; ALL = ['dies-irae', 'pange-lingua', 'lament', 'mirror-waltz']
+LOUD = {'calm': -14.6, 'drive': -15.1, 'full': -15.2}                      # the same for every piece, so the game can treat them alike
 
 # ---------------------------------------------------------------- time: each phrase broadens a little at its end, like a player breathing with the room
-_b = np.linspace(0, S['beats'], 6401); _slow = np.ones_like(_b)
-for p in S['phrases']:
-    end = p['at'] + sum(p['beats']); _slow += .22 * np.exp(-((_b - end + .8) / 1.3) ** 2)
-_t = np.concatenate([[0], np.cumsum((_slow[1:] + _slow[:-1]) / 2)]); _t *= LENGTH / _t[-1]
+def pick(name):
+    global S, LENGTH, N, _b, _t
+    S = json.load(open(os.path.join(HERE, 'scores', name + '.json'))); LENGTH = S['seconds']; N = int((LENGTH + TAIL) * SR)
+    _b = np.linspace(0, S['beats'], 6401); slow = np.ones_like(_b)
+    for p in S['phrases']:
+        end = p['at'] + sum(p['beats']); slow += .22 * np.exp(-((_b - end + .8) / 1.3) ** 2)
+    _t = np.concatenate([[0], np.cumsum((slow[1:] + slow[:-1]) / 2)]); _t *= LENGTH / _t[-1]
 when = lambda beat: float(np.interp(beat, _b, _t)) if beat <= S['beats'] else LENGTH + when(beat - S['beats'])
+
 
 
 class Pipe:
@@ -64,24 +69,25 @@ def notes_calm():
     """A flute sings the tune over held stopped pipes."""
     out = []
     for p in S['phrases']:
-        out += tune(p, 'oboe' if p['at'] in (20, 52) else 'flute', .62, 12 if p['at'] < 32 else 0)
+        out += tune(p, p.get('solo', 'flute'), .62, p.get('lift', 0))
     for v, stop, level in ((0, 'pedal', .55), (1, 'soft', .34), (2, 'soft', .34)): out += held(v, stop, level)
     return out
 
 def notes_drive():
     """Running figures in the hands over a deep pedal: what makes a fight feel like one."""
-    out = held(0, 'thirtytwo', .6)
+    out = held(0, 'thirtytwo', .6); k = S['figure']['notes']
     for b, n, c in chords():
         up = sorted({c[1], c[2], c[3], c[1] + 12, c[2] + 12}); path = up + up[-2:0:-1]
-        for i in range(round(n * 4)): out.append((when(b + i / 4), when(b + (i + .92) / 4), path[(i + int(b * 4)) % len(path)], 'run', .42 if i % 4 else .55))
+        for i in range(round(n * k)): out.append((when(b + i / k), when(b + (i + .92) / k), path[(i + int(b * k)) % len(path)], 'run', .42 if i % k else .55))
+        if S['figure'].get('waltz'): out += [(when(b + i), when(b + i + .5), m, 'great', .3) for i in range(int(n)) if i % 3 for m in c[1:]]
     return out
 
 def notes_full():
     """Everything drawn: the tune on trumpets, great chords, and the lowest pipes underneath."""
     out = held(0, 'depths', .6) + held(1, 'great', .42) + held(2, 'great', .42)
     for p in S['phrases']:
-        out += tune(p, 'reeds', .95, 12 if p['at'] < 32 else 0)
-        if p['at'] < 32: out += tune(p, 'great', .5, 0)
+        out += tune(p, 'reeds', .95, p.get('lift', 0))
+        if p.get('lift'): out += tune(p, 'great', .5, 0)
     return out
 
 def tune(p, stop, level, lift):
@@ -93,17 +99,18 @@ def tune(p, stop, level, lift):
     return out
 
 def chords():
-    out = [(b, n, c) for b, n, c in S['chantChords']]
-    for p in S['phrases']:
+    out = [(b, n, c) for b, n, c in S['chords']]
+    grand = [p for p in S['phrases'] if 'under' in p]
+    for p, z in zip(grand, [p['at'] for p in grand[1:]] + [S['beats']]):
         b = p['at']
-        for i, u in enumerate(p.get('under', [])): last = i == len(p['under']) - 1; n = {42: 10, 32: 10, 52: 12}[p['at']] + p['at'] - b if last else p['beats'][i]; t = p['tune'][i]; out.append((b, n, u + [t])); b += p['beats'][i]
+        for i, u in enumerate(p['under']): last = i == len(p['under']) - 1; n = z - b if last else p['beats'][i]; t = p['tune'][i]; out.append((b, n, u + [t])); b += p['beats'][i]
     return out
 
 def held(v, stop, level):
     """One inner voice, tied over wherever the note stays the same."""
-    out = []
+    out = []; fresh = [p['at'] for p in S['phrases'] if 'under' in p]
     for b, n, c in chords():
-        if out and out[-1][2] == c[v] and abs(out[-1][1] - b) < 1e-6 and b not in (32, 42, 52): out[-1][1] = b + n
+        if out and out[-1][2] == c[v] and abs(out[-1][1] - b) < 1e-6 and b not in fresh: out[-1][1] = b + n
         else: out.append([b, b + n, c[v]])
     return [(when(a), when(z) - .05, m, stop, level) for a, z, m in out]
 
@@ -156,32 +163,46 @@ def voice(x):
     return np.fft.irfft(np.fft.rfft(x, axis=0) * 10 ** (gain / 20)[:, None], len(x), axis=0)
 
 
-def layer(name):
+def level(y, want):
+    """Brings a layer to its loudness; the few peaks that would not fit are rounded off."""
+    log = subprocess.run(['ffmpeg', '-hide_banner', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-af', 'ebur128', '-f', 'null', '-'], input=y.astype('<f4').tobytes(), capture_output=True, check=True).stderr.decode()
+    y = y * 10 ** ((want - float(log.rsplit('I:', 1)[1].split()[0])) / 20); a = np.abs(y); return np.where(a > .7, np.sign(y) * (.7 + .25 * np.tanh((a - .7) / .25)), y)
+
+
+def ride(y):
+    """A hand on the swell pedal: evens out half of the difference between loud and soft stretches, round and round like the loop itself."""
+    k = 4 * SR; w = np.zeros(len(y)); w[:k] = np.hanning(k); w = np.roll(w / w.sum(), -k // 2); loud = np.sqrt(np.maximum(np.fft.irfft(np.fft.rfft((y ** 2).mean(1)) * np.fft.rfft(w), len(y)), 1e-9))
+    return y * np.sqrt(np.median(loud) / loud)[:, None]
+
+
+def layer(job):
+    piece, name = job; pick(piece)
     dry = np.zeros((N, 2)); keys = {'calm': notes_calm, 'drive': notes_drive, 'full': notes_full}[name]()
     for a in enumerate(keys):
         for at, x, l, r in ring(a): e = min(N, at + len(x)); dry[at:e, 0] += x[:e - at] * l; dry[at:e, 1] += x[:e - at] * r
     dry /= np.sqrt((dry[:LENGTH * SR] ** 2).mean()) * 8
-    if name == 'calm': dry += .16 * struck([(when(b), 62 if b % 4 == 0 else 57, 70) for b in (0, 20, 32, 52)], 14)
-    if name == 'drive': dry += .30 * struck([(when(b), 38 if b % 8 < 4 else 45, 78 if b % 4 == 0 else 60) for b in range(0, 64, 2)] + [(when(b + 1.5), 38, 48) for b in range(0, 64, 4)], 47)
+    on = lambda marks: [(when(b), n, v) for b, n, v in marks]
+    if name == 'calm': dry += .16 * struck(on(S['bells']), 14)
+    if name == 'drive': dry += .30 * struck(on(S['drums']), 47)
     if name == 'full':
-        roll = [(when(a + i / 8), 45, int(30 + 60 * i / 8 / (b - a))) for a, b in ((30.5, 32), (40.5, 42), (50.5, 52), (62.5, 64)) for i in range(round((b - a) * 8))]
-        dry += .34 * struck(roll + [(when(b), 38, v) for b, v in ((0, 100), (10, 90), (20, 95), (32, 115), (42, 105), (52, 115), (61, 110))], 47) + .10 * struck([(when(b), 50, 90) for b in (0, 32, 61)], 14)
+        roll = [(when(a + i / 8), n, int(30 + 60 * i / 8 / (b - a))) for a, b, n in S['rolls'] for i in range(round((b - a) * 8))]
+        dry += .34 * struck(roll + on(S['strokes']), 47) + .10 * struck(on(S['peals']), 14)
     x = place(dry, *{'calm': (1.0, .28), 'drive': (.55, .55), 'full': (.85, .5)}[name]); x = voice(x); n = LENGTH * SR; y = x[:n].copy(); y[:N - n] += x[n:]      # the last echo falls over the start, so the loop has no seam
-    y *= .8 / np.abs(y).max(); p = int(PAD * SR); y = np.concatenate([y[-p:], y, y[:p]]); out = os.path.join(HERE, '../../assets/music', name + '.mp3')
-    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return name, len(keys), os.path.getsize(out)
+    y = ride(y); y *= .8 / np.abs(y).max(); p = int(PAD * SR); y = np.concatenate([y[-p:], y, y[:p]]); y = level(y, LOUD[name]); os.makedirs(os.path.join(OUT, piece), exist_ok=True); out = os.path.join(OUT, piece, name + '.mp3')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return piece, name, len(keys), os.path.getsize(out)
 
 
 def opening():
     """Before the piece begins: one low pipe, then a chord of D minor that builds upwards and is let go into the echo."""
-    keys = [(0, 6.4, 38, 'pedal', .8), (.9, 6.4, 50, 'soft', .5), (1.7, 6.3, 57, 'soft', .5), (2.5, 6.3, 62, 'soft', .5), (3.2, 6.2, 65, 'flute', .5), (3.9, 6.2, 69, 'flute', .55), (4.5, 6.1, 74, 'oboe', .4)]; dry = np.zeros((N, 2))
+    keys = [(0, 6.4, 38, 'pedal', .8), (.9, 6.4, 50, 'soft', .5), (1.7, 6.3, 57, 'soft', .5), (2.5, 6.3, 62, 'soft', .5), (3.2, 6.2, 65, 'flute', .5), (3.9, 6.2, 69, 'flute', .55), (4.5, 6.1, 74, 'oboe', .4)]; n = 20 * SR; dry = np.zeros((n, 2))
     for a in enumerate(keys):
-        for at, x, l, r in ring(a): e = min(N, at + len(x)); dry[at:e, 0] += x[:e - at] * l; dry[at:e, 1] += x[:e - at] * r
-    y = voice(place(dry, 1.0, .28))[:11 * SR]; y *= .6 / np.abs(y).max(); y[-3 * SR:] *= np.linspace(1, 0, 3 * SR)[:, None] ** 2; out = os.path.join(HERE, '../../assets/music/opening.mp3')
+        for at, x, l, r in ring(a): e = min(n, at + len(x)); dry[at:e, 0] += x[:e - at] * l; dry[at:e, 1] += x[:e - at] * r
+    y = voice(place(dry, 1.0, .28))[:11 * SR]; y *= .6 / np.abs(y).max(); y[-3 * SR:] *= np.linspace(1, 0, 3 * SR)[:, None] ** 2; out = os.path.join(OUT, 'opening.mp3')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return 'opening', len(keys), os.path.getsize(out)
 
 
 if __name__ == '__main__':
     for d in sorted(glob.glob(os.path.join(PIPES, '*8')) + glob.glob(os.path.join(PIPES, '*2'))): RANKS[os.path.basename(d)] = [Pipe(f) for f in sorted(glob.glob(d + '/*.wav'))]
-    print(*opening())
+    if not sys.argv[3:]: print(*opening())
     with ProcessPoolExecutor(3) as ex:
-        for r in ex.map(layer, ['calm', 'drive', 'full']): print(*r)
+        for r in ex.map(layer, [(p, n) for p in sys.argv[3:] or ALL for n in ('calm', 'drive', 'full')]): print(*r)
