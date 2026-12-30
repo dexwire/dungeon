@@ -31,8 +31,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1218; col
 #deck :is(#shots, #stamina) i { height: 9px; }
 #stamina b { background: linear-gradient(90deg, #b469ff, #58b4ff 60%, #a8e4ff); transition: transform .12s; }
 :is(#shots, #stamina) i::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, #0000 0 calc(var(--dash) - 2px), #05080d calc(var(--dash) - 2px) var(--dash)); }
-#shots b { background: linear-gradient(90deg, #ff8a2b, #ffd07a 45%, #cfeaff 60%, #58b4ff); transition: transform .12s; }
-:is(#shots, #stamina).low b { background: #5b6f8c; }
+/* fire on the left and lightning on the right, each running out toward its own trigger */
+#deck #shots { display: flex; gap: 6px; } #deck #shots i { flex: 1; clip-path: polygon(7px 0, 100% 0, 100% 100%, 7px 100%, 0 50%); } #deck #shots i + i { clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%); }
+#deck #shots b { clip-path: none; background: linear-gradient(90deg, #ff8a2b, #ffd07a); transition: transform .08s; } #deck #shots i + i b { transform-origin: right; background: linear-gradient(90deg, #cfeaff, #58b4ff); }
+#stamina.low b { background: #5b6f8c; }
 #deck.touch { --w: min(260px, 40vw); left: max(18px, env(safe-area-inset-left)); top: max(18px, env(safe-area-inset-top)); bottom: auto; translate: none; align-items: flex-start; }
 #deck.touch .life { width: 100%; } #deck.touch #shots { width: 93%; } #deck.touch #stamina { width: 86%; } #deck.touch #ails { order: 1; justify-content: flex-start; width: min(320px, 46vw); }
 #deck text { font: 700 11px "Avenir Next", "Segoe UI", system-ui, sans-serif; fill: #f4ecdd; text-anchor: middle; }

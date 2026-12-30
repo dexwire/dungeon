@@ -71,9 +71,11 @@ export class Deck {
     this._set('hp', Math.ceil(1000 * hero.hp / TUNE.health) / 1000, (v) => { this.hp.querySelector('b').style.transform = `scaleX(${v})`; this.hp.classList.toggle('low', v < 0.3); });
     this._set('stamina', Math.floor(200 * hero.stamina / TUNE.stamina) / 200, (v) => this.stamina.querySelector('b').style.transform = `scaleX(${v})`);
     this._set('spent', hero.stamina < TUNE.dashCost, (v) => this.stamina.classList.toggle('low', v));
-    this._set('shots', hero.shots / TUNE.shots, (v) => this.shots.querySelector('b').style.transform = `scaleX(${v})`);
-    this._set('dry', hero.shots < 1, (v) => { this.shots.classList.toggle('low', v); for (const k of 'LR') this.discs[k].g.classList.toggle('dry', v); });
-    if (hero.aim[hero.denied] && !hero._loaded(hero.denied)) this._pulse(this.shots, 'no');
+    for (const [i, k] of ['L', 'R'].entries()) {
+      const bar = this.shots.children[i], n = hero.shots[k];
+      this._set(`shots${k}`, n, (v) => bar.firstChild.style.transform = `scaleX(${v / TUNE.shots})`); this._set(`dry${k}`, !n, (v) => this.discs[k].g.classList.toggle('dry', v));
+      if (hero.denied === k && !n) this._pulse(bar, 'no');
+    }
     if (hero.denied === 'dash') this._pulse(this.stamina, 'no');
   }
 
