@@ -387,9 +387,10 @@ The boss of the glasshouse, rooted under the dome. 110 health, but nothing touch
 | Attack | Damage | How to avoid it |
 | --- | --- | --- |
 | Lash | 14, Bleeding | A vine comes down along a marked line. Step aside, or be in the air |
-| Snatch | 12, Bleeding | A vine reaches for an owl on the wing and pulls him down. Dash as it glows |
+| Snatch | 12, Bleeding | Two vines, one after the other, reach for an owl on the wing and pull him down; three below half health. Dash as each one glows |
+| Seeds | 11, Bleeding | Five of them, seven below half health, fly up round an owl on the wing, hang there glowing and burst. Leave the sparks that close in on them, or dash as they go off |
 | Thorns | 13, Bleeding | Up through the floor where the rings are |
-| Petals | 8 each | A fan of them, two when she is past half. Slip between, or stand behind a rose arch |
+| Petals | 8 each | A fan of them, two when she is past half, with a column up and down as well if the owl is in the air. Slip between, or stand behind a rose arch |
 | Pollen | 4, Poisoned | Slow clouds. Fire burns them off, along with any vine that is close |
 
 She is `src/glasshouse/rose.js`, with her numbers in `ROSE`.
