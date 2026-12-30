@@ -1,15 +1,15 @@
-"""Plays the pieces in scores/ on a real pipe organ, pipe by pipe, inside a cathedral: python3 tools/music/build.py PIPES SOUNDFONT [PIECE ...]
+"""Plays the pieces in scores/ on the organ in organ.py, inside a cathedral: python3 tools/music/build.py TIMPANI [PIECE ...]
 
-PIPES: the GrandOrgue demo organ (Debian package grandorgue-demo; unzip the .orgue file and wvunpack every sample), recorded by Lars Palo.
-SOUNDFONT: MuseScore_General (package musescore-general-soundfont) for the timpani and bells.
-Needs numpy, fluidsynth and ffmpeg. Writes three layers of each piece to assets/music/PIECE, or of the named ones only; all of them also gives the opening chord."""
-import glob, json, os, struct, subprocess, sys, tempfile, wave
+TIMPANI: the folder Percussion/Timpani of VSCO 2 Community Edition by Versilian Studios (CC0). Everything else is computed.
+Needs numpy and ffmpeg. Writes three layers of each piece to assets/music/PIECE, or of the named ones only; all of them also gives the opening chord."""
+import json, os, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
+from organ import SR, STOPS, bell, drums, pipe, stroke
 
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../assets/music')
-SR, TAIL, PAD = 44100, 9, 0.25                                            # PAD: what the game skips at both ends of a file
-PIPES, FONT = sys.argv[1:3]; ALL = ['dies-irae', 'pange-lingua', 'lament', 'mirror-waltz']
+TAIL, PAD = 9, 0.25                                                       # PAD: what the game skips at both ends of a file
+TIMPANI, ALL = sys.argv[1], ['vigil', 'pange-lingua', 'lament', 'mirror-waltz']
 LOUD = {'calm': -14.6, 'drive': -15.1, 'full': -15.2}                      # the same for every piece, so the game can treat them alike
 
 # ---------------------------------------------------------------- time: each phrase broadens a little at its end, like a player breathing with the room
@@ -22,47 +22,6 @@ def pick(name):
     _t = np.concatenate([[0], np.cumsum((slow[1:] + slow[:-1]) / 2)]); _t *= LENGTH / _t[-1]
 when = lambda beat: float(np.interp(beat, _b, _t)) if beat <= S['beats'] else LENGTH + when(beat - S['beats'])
 
-
-
-class Pipe:
-    """One recorded pipe: its speech, its loops and its own release."""
-    def __init__(self, path):
-        d = open(path, 'rb').read(); p = 12; self.loops = []; cues = []
-        while p + 8 <= len(d):
-            tag, n = d[p:p + 4], struct.unpack('<I', d[p + 4:p + 8])[0]; b = d[p + 8:p + 8 + n]
-            if tag == b'fmt ': _, ch, self.rate, _, _, bits = struct.unpack('<HHIIHH', b[:16])
-            elif tag == b'data':
-                raw = np.frombuffer(b[:len(b) // (bits // 8 * ch) * (bits // 8 * ch)], np.uint8)
-                x = np.frombuffer(raw.tobytes(), '<i2').astype(np.float32) / 32768 if bits == 16 else (raw.reshape(-1, 3).astype(np.int32) @ np.array([1, 256, 65536]) + 2 ** 23) % 2 ** 24 / 2.0 ** 23 - 1
-                self.x = x.reshape(-1, ch).mean(1).astype(np.float32)
-            elif tag == b'smpl': self.loops = [struct.unpack('<II', b[44 + 24 * i:52 + 24 * i]) for i in range(struct.unpack('<I', b[28:32])[0])]
-            elif tag == b'cue ': cues = [struct.unpack('<I', b[4 + 24 * i + 20:28 + 24 * i])[0] for i in range(struct.unpack('<I', b[:4])[0])]
-            p += 8 + n + (n & 1)
-        self.end = max([c for c in cues if c] or [max(l[1] for l in self.loops)]); self.note = int(os.path.basename(path)[:3])
-        # the ranks come from different organs, so each pipe is measured and brought to one pitch and an even strength
-        a, b = max(self.loops, key=lambda l: l[1] - l[0]); y = self.x[max(0, b - 60000):b]; n = 2 ** 20; m = np.abs(np.fft.rfft(y * np.hanning(len(y)), n)); f0 = 440 * 2 ** ((self.note - 69) / 12) * (4 if 'Octavin2' in path else 1); best = (0, 0)
-        for h in (1, 2, 3):
-            lo, hi = (int(f0 * h * 2 ** (k / 20) * n / self.rate) for k in (-1, 1))
-            if hi < len(m): k = lo + int(m[lo:hi].argmax()); best = max(best, (m[k], np.log2(k * self.rate / n / (f0 * h))))
-        self.tune = 2 ** -best[1]; self.x *= .05 / np.sqrt((y ** 2).mean()) * 2 ** ((60 - self.note) / 40)
-
-    def play(self, ratio, seconds):
-        ratio *= self.tune
-        need = int(seconds * self.rate * ratio) + 8; a, b = max(self.loops, key=lambda l: l[1] - l[0]); parts = [self.x[:b + 1]]; have = b + 1
-        while have < need: parts.append(self.x[a:b + 1]); have += b + 1 - a
-        held, off = np.concatenate(parts)[:need], self.x[self.end:]; f = min(len(off), int(.05 * self.rate), need); k = np.linspace(0, 1, f)
-        y = np.concatenate([held, off[f:]]); y[need - f:need] = held[need - f:] * np.cos(k * np.pi / 2) + off[:f] * np.sin(k * np.pi / 2)
-        pos = np.arange(int(len(y) * SR / self.rate / ratio) - 4) * self.rate * ratio / SR + 1; i = pos.astype(int); i = np.minimum(i, len(y) - 3); u = (pos - i).astype(np.float32); p0, p1, p2, p3 = y[i - 1], y[i], y[i + 1], y[i + 2]
-        return p1 + .5 * u * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0)))
-
-
-# stops: rank, octaves above or below the written note, loudness
-STOPS = {
-    'soft': [('Bourdon8', 0, 1), ('Gamba8', 0, .7)], 'flute': [('FlHarm8', 0, 1), ('Bourdon8', 0, .4)], 'oboe': [('Hautbois8', 0, .9), ('FlHarm8', 0, .6)],
-    'pedal': [('Bourdon8', -12, 1.2), ('Bourdon8', 0, .5)], 'great': [('Montre8', 0, 1), ('Bourdon8', 0, .4), ('Montre8', 12, .65), ('Octavin2', 0, .35), ('Trompette8', 0, .6)],
-    'reeds': [('Trompette8', 0, 1.3), ('Montre8', 0, .6), ('Montre8', 12, .5), ('Octavin2', 0, .4)], 'depths': [('Montre8', -12, .9), ('Bourdon8', -12, .7), ('Trompette8', -12, 1), ('Montre8', 0, .6)],
-    'run': [('Montre8', 0, .7), ('FlHarm8', 12, .55), ('Octavin2', 0, .35)], 'thirtytwo': [('Bourdon8', -12, 1), ('Montre8', -12, .6)],
-}
 
 
 def notes_calm():
@@ -115,14 +74,12 @@ def held(v, stop, level):
     return [(when(a), when(z) - .05, m, stop, level) for a, z, m in out]
 
 
-RANKS = {}
 def ring(a):
     """One key pressed: every drawn stop speaks, slightly apart, from its own side of the case."""
     i, (t, off, m, stop, level) = a; r = np.random.default_rng(i); out = []
-    for rank, shift, k in STOPS[stop]:
-        q = m + shift; pipe = min(RANKS[rank], key=lambda p: (abs(p.note - q), p.note)); cents = np.random.default_rng(q * 131 + sum(map(ord, rank))).normal(0, 1.5)
-        x = pipe.play(2 ** ((q - pipe.note) / 12 + cents / 1200), off - t); side = (.45 if q % 2 else -.45) * (1 if rank != 'Hautbois8' else .4); g = (side + 1) * np.pi / 4
-        out.append((int((t + abs(r.normal(0, .006)) + .012) * SR), x * k * level, np.cos(g), np.sin(g)))
+    for j, (shift, kind, k) in enumerate(STOPS[stop]):
+        q = m + shift; own = int(q) * 1009 + j * 31 + sum(map(ord, stop)); side = (.5 if int(q) % 2 else -.5) * (.3 if stop in ('flute', 'oboe') else 1) + .15 * np.random.default_rng(own).normal(); g = (np.clip(side, -.9, .9) + 1) * np.pi / 4
+        out.append((int((t + abs(r.normal(0, .006)) + .008) * SR), pipe(q, kind, off - t, own, i * 101 + j) * k * level, np.cos(g), np.sin(g)))
     return out
 
 
@@ -145,16 +102,12 @@ def place(dry, wet, direct):
     return dry * direct + out * wet
 
 
-def struck(events, prog):
-    """Timpani and bells: (seconds, note, velocity) through fluidsynth."""
-    ev = b''; last = 0; var = lambda v: bytes([v >> 14 & 127 | 128, v >> 7 & 127 | 128, v & 127]); marks = sorted([(int(t * 960), 0x90, n, v) for t, n, v in events] + [(int((t + 4) * 960), 0x80, n, 0) for t, n, v in events])
-    for t, s, n, v in marks: ev += var(t - last) + bytes([s, n, v]); last = t
-    trk = b'\0\xff\x51\x03\x0f\x42\x40' + b'\0' + bytes([0xc0, prog]) + ev + b'\0\xff\x2f\0'
-    with tempfile.TemporaryDirectory() as d:
-        open(f'{d}/a.mid', 'wb').write(b'MThd' + struct.pack('>IHHH', 6, 0, 1, 960) + b'MTrk' + struct.pack('>I', len(trk)) + trk)
-        subprocess.run(['fluidsynth', '-ni', '-R', '0', '-C', '0', '-g', '0.6', '-r', str(SR), '-F', f'{d}/a.wav', FONT, f'{d}/a.mid'], check=True, capture_output=True)
-        w = wave.open(f'{d}/a.wav'); x = np.frombuffer(w.readframes(w.getnframes()), '<i2').reshape(-1, 2) / 32768
-    out = np.zeros((N, 2)); k = min(N, len(x)); out[:k] = x[:k]; return out / np.abs(out).max()
+def struck(events, what):
+    """Kettledrum or bell: (seconds, note, how hard from 0 to 127)."""
+    out = np.zeros((N, 2)); r = np.random.default_rng(5); kit = drums(TIMPANI) if what == 'drum' else None
+    for t, m, v in events:
+        x = stroke(kit[r.integers(len(kit))], m) if kit else bell(m); a = max(0, int((t + r.normal(0, .004)) * SR)); e = min(N, a + len(x)); out[a:e] += (x[:e - a] * (v / 127) ** 1.6)[:, None] * [.75, .66]
+    return out / np.abs(out).max()
 
 
 def voice(x):
@@ -184,11 +137,11 @@ def layer(job):
         for at, x, l, r in ring(a): e = min(N, at + len(x)); dry[at:e, 0] += x[:e - at] * l; dry[at:e, 1] += x[:e - at] * r
     dry /= np.sqrt((dry[:LENGTH * SR] ** 2).mean()) * 8
     on = lambda marks: [(when(b), n, v) for b, n, v in marks]
-    if name == 'calm': dry += .16 * struck(on(S['bells']), 14)
-    if name == 'drive': dry += .30 * struck(on(S['drums']), 47)
+    if name == 'calm': dry += .16 * struck(on(S['bells']), 'bell')
+    if name == 'drive': dry += .30 * struck(on(S['drums']), 'drum')
     if name == 'full':
         roll = [(when(a + i / 8), n, int(30 + 60 * i / 8 / (b - a))) for a, b, n in S['rolls'] for i in range(round((b - a) * 8))]
-        dry += .34 * struck(roll + on(S['strokes']), 47) + .10 * struck(on(S['peals']), 14)
+        dry += .34 * struck(roll + on(S['strokes']), 'drum') + .10 * struck(on(S['peals']), 'bell')
     x = place(dry, *{'calm': (1.0, .28), 'drive': (.55, .55), 'full': (.85, .5)}[name]); x = voice(x); n = LENGTH * SR; y = x[:n].copy(); y[:N - n] += x[n:]      # the last echo falls over the start, so the loop has no seam
     y = ride(y); y *= .8 / np.abs(y).max(); p = int(PAD * SR); y = np.concatenate([y[-p:], y, y[:p]]); y = level(y, LOUD[name] + S.get('trim', {}).get(name, 0)); os.makedirs(os.path.join(OUT, piece), exist_ok=True); out = os.path.join(OUT, piece, name + '.mp3')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 's16le', '-ar', str(SR), '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '112k', out], input=(y * 32767).astype('<i2').tobytes(), check=True); return piece, name, len(keys), os.path.getsize(out)
@@ -204,7 +157,6 @@ def opening():
 
 
 if __name__ == '__main__':
-    for d in sorted(glob.glob(os.path.join(PIPES, '*8')) + glob.glob(os.path.join(PIPES, '*2'))): RANKS[os.path.basename(d)] = [Pipe(f) for f in sorted(glob.glob(d + '/*.wav'))]
-    if not sys.argv[3:]: print(*opening())
+    if not sys.argv[2:]: print(*opening())
     with ProcessPoolExecutor(3) as ex:
-        for r in ex.map(layer, [(p, n) for p in sys.argv[3:] or ALL for n in ('calm', 'drive', 'full')]): print(*r)
+        for r in ex.map(layer, [(p, n) for p in sys.argv[2:] or ALL for n in ('calm', 'drive', 'full')]): print(*r)
